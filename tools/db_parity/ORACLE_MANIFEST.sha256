@@ -1,10 +1,14 @@
-# Manifesto dos oráculos (Golden Master, fixtures e oráculos dos 42 cenários).
-# VAZIO de propósito: será preenchido no B1, quando o código do Sander entrar.
+# Manifesto dos oráculos (fixtures, matriz V3 e Golden Master V3 do motor).
+# Preenchido no B2 (porte do núcleo V3, commit 6b83059 do protótipo).
 #
 # Formato: saída de "sha256sum", um arquivo por linha, caminho relativo à RAIZ
 # do repositório. Linhas começando com "#" e linhas vazias são ignoradas.
-#   <sha256>  backend/tests/fixtures/golden_master_sio_12.json
+# Os arquivos abaixo têm "-text" no .gitattributes: os bytes (CRLF do PC do Sander)
+# são os mesmos no Windows e no CI Linux.
 #
 # Conferência (local e CI): scripts/check_oracle_manifest.sh
 # Falha se algum arquivo listado mudou ou sumiu. Mudar uma linha aqui exige
 # decisão do Sander registrada (regra 2: não se altera oráculo para teste passar).
+b6bbc00fa16222c6e5e9f522a489177919fc7c5e9f2589dee94d4fb007b88fb8  backend/tests/fixtures/p3_controlled_e41.json
+3f97899d99fc0ca2bf86c88333781f1929c630dce768a50c39ff37bb97880aa4  backend/tests/fixtures/p3_controlled_e41.sha256
+288c54514b50fd0b58cfb0d88e8a898f7365a70d38245e05f6f98e6869727828  backend/app/motor/data/approved_service_levels_v3.json

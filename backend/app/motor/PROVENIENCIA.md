@@ -24,3 +24,23 @@ caminho do JSON da matriz e a assinatura de `calculate_approved` (decisão 5). N
 | `backend/app/motor/analysis_context.py` | `backend/app/analysis_context.py` | `528472ac18f5bfe24494fac8986e8354e4fb7b0d77239323508e5ddfcef72bec` | `b378ea2e89a1c2fc95ac1bedd178c9edd65cd9921e78f0bd310af343d9fe183e` | `528472ac18f5bfe24494fac8986e8354e4fb7b0d77239323508e5ddfcef72bec` | nenhuma |
 | `backend/app/motor/classifications.py` | `backend/app/classifications.py` | `18a253bcc47dd145204cd9470226f518e9ca02d0b4994be9002fe1d7b3c36dd8` | `67ad73123d094125a0af8ac95577484d1ce812e53df5182f8fbc3b067d98e5d3` | `18a253bcc47dd145204cd9470226f518e9ca02d0b4994be9002fe1d7b3c36dd8` | nenhuma |
 | `backend/app/motor/approved_classifications.py` | `backend/app/approved_classifications.py` | `c2e0bf128fba6832045519c870c65ad01c82b2d72ec77ffba39ca43c388ff5be` | `92737a0590053225ef763bc04c7479575d6546861896e988fabef287b865cf31` | `c2e0bf128fba6832045519c870c65ad01c82b2d72ec77ffba39ca43c388ff5be` | nenhuma |
+| `backend/app/motor/approved_service.py` | `backend/app/approved_service.py` | `6591835f29eff6b8e753e8943ca56545fb58a2db21325fb0749526d24076753e` | `bfdb5d7dd90af30ded37981e512d4b7c17a12357b6e9788f5aab1a67e9c2a288` | `6591835f29eff6b8e753e8943ca56545fb58a2db21325fb0749526d24076753e` | nenhuma |
+
+## Dados do motor
+
+| Arquivo portado | Origem (6b83059) | sha256 original (commit) | sha256 original (PC) | sha256 portado | Linhas alteradas |
+|---|---|---|---|---|---|
+| `backend/app/motor/data/approved_service_levels_v3.json` | `backend/app/data/approved_service_levels_v3.json` | `dc660be387c94c6e26d8425ccf38c21afc9f77c0d553840034a497ca61816310` | `288c54514b50fd0b58cfb0d88e8a898f7365a70d38245e05f6f98e6869727828` | `288c54514b50fd0b58cfb0d88e8a898f7365a70d38245e05f6f98e6869727828` | nenhuma (cópia `cp` dos bytes do PC) |
+
+O caminho do JSON em `approved_service.py` (`Path(__file__).parent / "data/approved_service_levels_v3.json"`)
+não precisou mudar: `app/motor/data/` repete a posição relativa de `app/data/` no protótipo.
+
+## Oráculos (backend/tests/fixtures)
+
+| Arquivo portado | Origem (6b83059) | sha256 original (commit) | sha256 original (PC) | sha256 portado | Linhas alteradas |
+|---|---|---|---|---|---|
+| `backend/tests/fixtures/p3_controlled_e41.json` | `backend/tests/fixtures/p3_controlled_e41.json` | `95383c4ef77d53466f6bcc93b6a5bade79a15db97e146f250e7348816a6c6bd7` | `b6bbc00fa16222c6e5e9f522a489177919fc7c5e9f2589dee94d4fb007b88fb8` | `b6bbc00fa16222c6e5e9f522a489177919fc7c5e9f2589dee94d4fb007b88fb8` | nenhuma (cópia `cp` dos bytes do PC) |
+| `backend/tests/fixtures/p3_controlled_e41.sha256` | `backend/tests/fixtures/p3_controlled_e41.sha256` | `7ce6b007626fd1794672dff1dcc5c26f65abab5184996819e06e6616dc5f545b` | `3f97899d99fc0ca2bf86c88333781f1929c630dce768a50c39ff37bb97880aa4` | `3f97899d99fc0ca2bf86c88333781f1929c630dce768a50c39ff37bb97880aa4` | nenhuma (cópia `cp` dos bytes do PC) |
+
+O hash dentro de `p3_controlled_e41.sha256` (`b6bbc00f...`) confere com os bytes CRLF do PC, não
+com o blob LF do git do protótipo (`95383c4e...`).
