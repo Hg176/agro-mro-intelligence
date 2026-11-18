@@ -21,3 +21,4 @@ caminho do JSON da matriz e a assinatura de `calculate_approved` (decisão 5). N
 | Arquivo portado | Origem (6b83059) | sha256 original (commit) | sha256 original (PC) | sha256 portado | Linhas alteradas |
 |---|---|---|---|---|---|
 | `backend/app/motor/approved_quantity.py` | `backend/app/approved_quantity.py` | `2b90a71ee6925f03f6763c6d02d626708846e66a2352b2b591b76a1f525b75cb` | `c6a336c4b1d784746d68152960ce6508b2d237051dd1a4a5f49247b8755e7880` | `2b90a71ee6925f03f6763c6d02d626708846e66a2352b2b591b76a1f525b75cb` | nenhuma |
+| `backend/app/motor/analysis_context.py` | `backend/app/analysis_context.py` | `528472ac18f5bfe24494fac8986e8354e4fb7b0d77239323508e5ddfcef72bec` | `b378ea2e89a1c2fc95ac1bedd178c9edd65cd9921e78f0bd310af343d9fe183e` | `528472ac18f5bfe24494fac8986e8354e4fb7b0d77239323508e5ddfcef72bec` | nenhuma |
