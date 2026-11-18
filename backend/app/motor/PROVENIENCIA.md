@@ -57,3 +57,13 @@ não precisou mudar: `app/motor/data/` repete a posição relativa de `app/data/
 
 O hash dentro de `p3_controlled_e41.sha256` (`b6bbc00f...`) confere com os bytes CRLF do PC, não
 com o blob LF do git do protótipo (`95383c4e...`).
+
+## Oráculo gerado (Golden Master V3)
+
+| Arquivo | Origem | sha256 |
+|---|---|---|
+| `backend/tests/fixtures/golden_master_v3.json` | gerado por `tools/golden_v3/gerar.py` | `16b52b412781986827851b37be11d0e8e3861ceb0ccc0b26ab3d066ab8f4d539` |
+
+Gerado uma vez, rodando `tools/golden_v3/casos.py` no código ORIGINAL do protótipo (6b83059), num
+processo isolado. O próprio JSON registra o commit e o sha256 de cada módulo executado. Só pode ser
+regerado a partir do protótipo, nunca do código portado (veja `tools/golden_v3/README.md`).
