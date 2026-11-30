@@ -14,10 +14,15 @@ export function clienteDeTeste() {
   });
 }
 
-/** Mostra a rota atual (para conferir redirecionamentos). */
+/** Mostra a rota atual (para conferir redirecionamentos) e a origem guardada em state.de. */
 export function RotaAtual() {
   const l = useLocation();
-  return <output data-testid="rota-atual">{`${l.pathname}${l.search}`}</output>;
+  const de = (l.state as { de?: unknown } | null)?.de;
+  return (
+    <output data-testid="rota-atual" data-de={typeof de === "string" ? de : undefined}>
+      {`${l.pathname}${l.search}`}
+    </output>
+  );
 }
 
 type Opcoes = {

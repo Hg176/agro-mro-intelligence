@@ -3,10 +3,12 @@
  * F1-10. Tudo vem de GET /api/v1/planejamento?filtro=: resumo, fila já filtrada, contagens,
  * frase (conclusao.tipo) e sugestões. O front não conta nem decide quem é exportável.
  * Um botão principal: "Baixar Excel de mudanças (N)". Exportar não confirma aplicação.
+ * O filtro fica na URL (?filtro=), para o "Voltar" da análise do material voltar com ele.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 
 import { chaves } from "@/api/chaves";
 import { ApiErro } from "@/api/cliente";
@@ -475,8 +477,32 @@ function Carregando() {
   );
 }
 
+const FILTROS: readonly FiltroPlanejamento[] = [
+  "active",
+  "todo",
+  "testing",
+  "ready",
+  "validated",
+  "exported",
+  "all",
+];
+
+/** Filtro da fila na URL. Ausente ou inválido = "Em aberto" (o padrão da tela). */
+function useFiltroNaUrl() {
+  const [busca, setBusca] = useSearchParams();
+  const lido = busca.get("filtro");
+  const filtro = FILTROS.find((f) => f === lido) ?? "active";
+  const mudar = (f: FiltroPlanejamento) => {
+    const proxima = new URLSearchParams(busca);
+    if (f === "active") proxima.delete("filtro");
+    else proxima.set("filtro", f);
+    setBusca(proxima, { replace: true });
+  };
+  return [filtro, mudar] as const;
+}
+
 export default function TelaPlanejamento() {
-  const [filtro, setFiltro] = useState<FiltroPlanejamento>("active");
+  const [filtro, setFiltro] = useFiltroNaUrl();
   const consulta = usePlanejamento(filtro);
   if (consulta.isPending) return <Carregando />;
   if (!consulta.data) {

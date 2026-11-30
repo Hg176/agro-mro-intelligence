@@ -2,16 +2,17 @@
  * Um caso da fila (Planejamento.dc.html): código · local, descrição, motivo, aviso de dados
  * novos, rodapé, proposta ES / PP / EM antes → depois (valores da API) e selo do estado.
  * Exportado: referência externa opcional + "Confirmar aplicação no ERP" (com confirmação).
+ * "Examinar e planejar" abre a análise do material; o "Voltar" de lá usa state.de (a URL do
+ * Planejamento com o filtro), o mesmo contrato da busca global.
  */
 import { useId, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import type { AntesDepois, CasoPlanejamento } from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
 import { SeloEstadoCaso } from "@/componentes/Selos";
 import { codigoEmBlocos, decimal } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { linkMateriais } from "@/rotas/links";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 
 import { rodapeDoCaso } from "./textos";
@@ -46,6 +47,7 @@ function Parametro({ sigla, valor }: { sigla: string; valor: AntesDepois }) {
 
 export function CartaoCaso({ caso: c, ordem, destacado, aoConfirmarAplicacao }: Props) {
   const idRef = useId();
+  const local = useLocation();
   const [referencia, setReferencia] = useState("");
   const rodape = rodapeDoCaso(c);
 
@@ -110,7 +112,8 @@ export function CartaoCaso({ caso: c, ordem, destacado, aoConfirmarAplicacao }: 
           </div>
         )}
         <Link
-          to={linkMateriais({ q: c.code })}
+          to={`/app/materiais/${c.material_id}/analise`}
+          state={{ de: `${local.pathname}${local.search}` }}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm leading-5 font-semibold text-verde-700 no-underline hover:text-verde-800"
         >
           Examinar e planejar <span aria-hidden="true">›</span>
