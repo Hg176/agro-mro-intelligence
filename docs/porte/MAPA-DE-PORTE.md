@@ -120,7 +120,24 @@ legado (anterior ao motor aprovado) ou de itens que o Sander disse que vão sair
 | `legacy_transition.py` | 30 | — | via `main` |
 | `private_cache.py` | 22 | — (starlette) | via `main` (D11-A06) |
 
-## 3. Ordem de porte — PROPOSTA (aguarda aprovação do Hugo)
+## 3. Ordem de porte — APROVADA pelo Hugo em 18/11/2026
+
+### Estado (atualizado no B2, 18/11/2026)
+
+| Passo | Estado | Onde |
+|---|---|---|
+| P-1 `approved_quantity` | ✅ feito no B2 | `backend/app/motor/approved_quantity.py`, `tests/motor/test_p1_quantidade.py` |
+| P-2 `analysis_context` | ✅ feito no B2 | `backend/app/motor/analysis_context.py`, `tests/motor/test_p2_contexto.py` (3 de 8 testes; os 5 que usam o legado ficaram de fora) |
+| P-3 `classifications` + `approved_classifications` | ✅ feito no B2 | `tests/motor/test_classifications.py`, `test_p3_classificacao.py` (`test_p3b_frequency_coverage.py` foi para o P-5 porque também chama `calculate_approved`) |
+| P-4 `approved_service` + matriz V3 | ✅ feito no B2 | `backend/app/motor/data/`, `tests/motor/test_p4_servico.py`, oráculos do E41 no manifesto |
+| P-5 `approved_inventory` | ✅ feito no B2 | `tests/motor/test_p5_estoque.py`, `test_p5_e41.py` (42 casos), `test_assinatura_r_lt.py` |
+| Golden Master V3 (régua do porte) | ✅ feito no B2 | `tools/golden_v3/`, `backend/tests/fixtures/golden_master_v3.json` (124 casos, igualdade exata) |
+| P-6 a P-9 | ⚪ pendentes | — |
+
+Proveniência e sha256 de cada arquivo portado: `backend/app/motor/PROVENIENCIA.md`. Única linha de
+código alterada no núcleo: `approved_inventory.py:45` (assinatura, decisão 5).
+
+### Plano original dos passos
 
 Cada passo é um PR próprio, com os testes do protótipo correspondentes portados junto e
 rodando no PostgreSQL quando tocarem banco. Oráculo entra byte a byte e com linha no
@@ -148,7 +165,9 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
 - `models.py:135`: `review_period_days: Mapped[int] = mapped_column(default=30)`.
 - O motor já trata R ausente corretamente: `approved_inventory.py:55`, `:107`, `:155`,
   `:165` e `:180` deixam EM-02 (Agro MRO), EM-03 (empírico, `Q(R)`) e os comparativos
-  EM-04 a EM-07 (horizonte `H = LT + R`) sem valor, com motivo `review_period_missing`.
+  EM-04 a EM-07 (horizonte `H = LT + R`) sem valor. Motivos devolvidos (medido no B2):
+  EM-02 e EM-04 a EM-07 `review_period_missing`; EM-03 `complete_lead_or_review_window_missing`
+  (o motivo do EM-03 não diz que foi o R; ver 4.10).
 - Mas, como a coluna nasce com 30, **R nunca chega ausente ao motor**: o EM é calculado
   com R = 30 sem o cliente ter informado. Isso contraria "ausente ≠ zero ≠ padrão"
   (regra 3) e a pendência 9 do CONTEXTO §14 ("LT 15, R 30 e UN padrão não são
@@ -159,7 +178,9 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
 - Mesmo caso, mesma tabela: `lead_time_days` com default 15 (`models.py:132`) e
   `selected_scenario` com default `"engine"` (`models.py:141`); e a assinatura
   `calculate_approved(..., lead_time_days=15, ...)` (`approved_inventory.py:44-45`). Vão
-  para o Sander junto. O `service_level` default 0.95 com origem `"default"`
+  para o Sander junto. **Feito no B2 (decisão 5 do Hugo):** no motor, `lead_time_days` virou
+  obrigatório (sem o padrão 15) e `review_period_days` continua `None`; `selected_scenario="engine"`
+  ficou (é a precedência aprovada). Os defaults de banco (`models.py`) são do P-7. O `service_level` default 0.95 com origem `"default"`
   (`models.py:133-134`) não chega ao cálculo: `resolve_approved_service` só usa valor
   gravado quando a origem é `customer` e, nos outros casos, vai para a matriz.
 
@@ -171,8 +192,11 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
   **legado** (`analytics.calculate_material_batch`), não com o motor aprovado V3.
 - CONTEXTO §15.3: "Diferença numérica é bug, não tolerância", e `tools/db_parity/compare.py`
   não tem opção de tolerância.
-- **Decisão pendente (Hugo + Sander):** o Golden Master no produto é oráculo de qual
-  motor, e com que critério de igualdade? Até lá, o passo P-6 não entra.
+- **Decisão do Hugo (18/11/2026, B2):** o oráculo do porte é o **V3 original do Sander**, com
+  igualdade exata (Decimal por `==`/`str`, float por bit, str/None/bool por `==`). Implementado
+  como `golden_master_v3.json`, gerado do protótipo por `tools/golden_v3/gerar.py`. O SIO 12
+  (`golden_master_sio_12.json`, R × legado com tolerância de 0,01) continua fora: é o P-6 e depende
+  de decisão do Sander sobre o que ele compara.
 
 ### 4.3 E41 também tem tolerância (com Decimal)
 
@@ -180,8 +204,18 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
   (identidade exata só para aplicados, manuais e classes), e `test_p3_closure_e41.py:62-63`
   aplica isso em `Decimal`.
 - É bem mais estreita que a do Golden Master, mas é tolerância. Portar como está não
-  altera o oráculo. **Hugo/Sander confirmam** se a tolerância do bruto (antes do quantum)
-  fica registrada como decisão, para não parecer exceção à regra do §15.3.
+  altera o oráculo. **Decisão do Hugo (18/11/2026, B2):** é a única tolerância permitida, só no
+  bruto, aplicada em Decimal como no teste original.
+- **Medido no B2:** no código original, 233 de 588 `raw` e **70 de 714 métricas físicas** do E41 só
+  passam com essa tolerância (os oráculos físicos têm 50 dígitos; o motor devolve float). O
+  `compare()` original aplica a tolerância também às físicas (menos `observation_days`), e foi
+  portado igual. Aplicados, selecionados e quantum continuam exatos. O valor exato do original
+  fica travado, bit a bit, pelo Golden Master V3.
+- `test_approved_math_p3.py` usava `pytest.approx` (abs 1e-10) em 3 lugares. As linhas 67 e 70
+  viraram igualdade exata (que vale no original). Na linha 57, 5 de 14 `raw_value` diferem do
+  oráculo escrito à mão em até 2e-15, então ela passou a usar a regra do E41 (1e-9/1e-12).
+  **Para o Hugo confirmar:** é a regra do E41 aplicada fora do E41, e é mais larga (1e-9) que a
+  original (1e-10).
 
 ### 4.4 Testes do protótipo presos a SQLite e ao diretório de trabalho
 
@@ -192,6 +226,9 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
   `work/2026-10-12_E41`, e grava `e41-comparisons.jsonl` no `cwd`. No porte, a **trava**
   muda (vira `assert_safe_test_database` e saída em `reports/`), o **fixture não muda**.
   Mudança no harness de oráculo: registrar a decisão do Hugo no PR.
+  **Feito no B2:** `require_disposable` confere só `synthetic_only`,
+  `do_not_import_into_customer_workspaces` e o sha256 do fixture contra o `.sha256`; o jsonl vai
+  para `backend/reports/` (ignorado pelo git).
 - `test_approved_math_p3.py:20` importa o helper `inputs` de `test_analysis_context.py`,
   que importa `analytics` e `workspace_rules` (legado). Para portar o P-1..P-5 sem trazer
   o legado, o helper vai para um módulo de apoio de teste. Não muda nenhum valor esperado.
@@ -207,6 +244,32 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
   fronteira (persistência/DTO), com regra de arredondamento a definir. A regra de
   arredondamento na fronteira é **decisão do Sander** se mudar algum número exibido.
 
+**Campos que saem como float do motor (para o passo da fronteira Decimal, P-8/P-9).** Levantado
+no B2 lendo o código portado (idêntico ao 6b83059):
+
+- `calculate_approved` termina em `numeric_result()` (`approved_inventory.py:227-234`), que converte
+  **todo** `Decimal` do resultado em `float`: nenhum número sai como Decimal.
+  - Já em float explícito (`approved_inventory.py:198-207`): `incoming_quantity`, `outgoing_quantity`,
+    `opening_declared`, `inferred_opening`, `opening_used`, `stock_quantity`,
+    `reconstructed_final_from_declared`, `reconciliation_delta`, `stock_value`, `accounting_price`,
+    `average_stock`.
+  - Convertidos por `numeric_result` (eram Decimal): `average_daily_consumption`,
+    `daily_demand_std_dev`, `turnover`, `coverage_days`, `annualized_consumption`,
+    `maximum_daily_consumption`, `tmea_days`, `service_factor` (Z), `B_days`, `lead_time_demand`,
+    `lead_time_std_dev`, `safety_stock`, `reorder_point`, `dispersion_ratio`.
+  - Métodos (`calculation_methods.*` e `additional_maximum_methods`): `raw_value` (`float(raw)`,
+    linha 111), `value` e `effective_if_selected` (`apply_quantity` devolve float,
+    `approved_quantity.py:39`); na linha "client", `raw_value` e `value` = `float(manual)`
+    (linhas 190-191).
+  - `maximum_selected`, `maximum_stock` e `scenarios.*` (vêm de `apply_quantity` ou de `float(manual)`).
+- `approved_service.py:42`: `effective_value=float(level)` (o NS resolvido).
+- `approved_classifications.py:33-34` (`approved_abc`): `daily_consumption_value` e `cumulative_share`
+  (`round(float(Fraction), …)`); no resultado de `classify_approved` viram `abc_daily_value` e
+  `cumulative_share`.
+- `classifications.pqr_frequency` (entra no resultado de `classify_approved`):
+  `entry_frequency_year`, `output_frequency_year`, `tmer_days`, `tmea_days` (`round(float, 4)`).
+- Fica como texto: `quantity_policy.quantum` (`str`).
+
 ### 4.6 `workspace_id` anulável no protótipo
 
 - `models.py:23` (`users`): `workspace_id` anulável. Vira tabela de membros (tarefa de login).
@@ -217,6 +280,11 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
   escopada.
 - As demais tabelas declaram `workspace_id` com FK sem `ON DELETE`; no porte, todas usam
   `WorkspaceScoped` (RESTRICT + índice).
+- **Regra para o P-7 (decisão do Hugo, 18/11/2026, B2):** os padrões globais (matriz NS V3,
+  unidades de medida, grupos de mercadoria) são **copiados para cada workspace na criação do
+  workspace**. Nenhuma tabela escopada aceita `workspace_id` NULL como "global", e não há exceção de
+  `workspace_id` na allowlist para isso. A matriz V3 de referência fica como arquivo só leitura em
+  `backend/app/motor/data/approved_service_levels_v3.json` (fonte da cópia), não como tabela.
 
 ### 4.7 Startup cria tabelas e usa `on_event`
 
@@ -237,7 +305,53 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
 - `tools/db_parity/ORACLE_MANIFEST.sha256` diz "será preenchido no B1", mas o B1 não copia
   oráculo: o preenchimento passa para os passos P-4 a P-6.
 
-## 5. Depende de quem
+### 4.10 Estranhezas vistas no código original durante o B2 (não corrigidas)
+
+Nenhuma foi alterada: o porte é fiel. Ficam para decisão (do Sander, se for regra; do Hugo, se for técnica).
+
+1. **Motivo do EM-03 sem R** (`approved_inventory.py:157-158`): com `review_period_days=None`, o EM
+   Motor (`Q(LT) + Q(R)`) devolve `complete_lead_or_review_window_missing`, e não
+   `review_period_missing` como o EM-02 e os comparativos. Só por esse motivo, a tela não consegue
+   dizer "falta o R".
+2. **Tudo vira float no fim** (`numeric_result`, linhas 227-234): o motor calcula em Decimal e devolve
+   float, inclusive saldos e valores em BRL (`stock_value`). Ver a lista em 4.5.
+3. **Comparação entre tipos misturados** (`approved_inventory.py:162` e `:182`): `selected < reorder`
+   e `max(row["value"], reorder)` comparam float com Decimal. Funciona em Python, mas
+   `effective_if_selected` sai como Decimal ou float conforme o maior (o `numeric_result` iguala depois).
+4. **`resolve_approved_service` relê o JSON da matriz do disco a cada chamada**
+   (`approved_service.py:10` e `:29`): cerca de 0,3 ms por item na medição da seção 5. É desempenho,
+   não correção; cache só com aceite, porque muda o caminho do dado de referência.
+5. **`classify_approved` refaz `prepare_analysis`** de cada item (`approved_classifications.py:51`),
+   mesmo quando o chamador já preparou. Desempenho.
+6. **O `.sha256` do E41 só confere com os bytes CRLF**: no git do protótipo o blob do
+   `p3_controlled_e41.json` está em LF (`95383c4e…`), e o hash gravado é o do arquivo CRLF
+   (`b6bbc00f…`). Num checkout Linux do protótipo, o `require_disposable` original falharia. Aqui
+   foi resolvido com `-text` no `.gitattributes`.
+7. **Oráculos do `test_approved_math_p3.py` escritos à mão em float** divergem do motor em ~1e-15 em
+   5 métodos (ver 4.3); o docstring do teste já declarava a tolerância de 1e-10/1e-12.
+8. **Padrão de assinatura no original** (`lead_time_days=15` em `calculate_approved`): corrigido no
+   porte pela decisão 5; `PlanningParameter` ainda tem os defaults de banco (é o P-7).
+
+## 5. Tempo medido (B2)
+
+`tools/golden_v3/medir_tempo.py`: 1.000 posições sintéticas × 365 dias (159.279 movimentos, uma
+coorte), `prepare_analysis` + `classify_approved` + `resolve_approved_service` + `calculate_approved`
+no `app.motor` portado, sem banco. Máquina do Hugo (Windows 11, Intel 64 Family 6 Model 165,
+Python 3.12.10), 3 execuções em 18/11/2026:
+
+| Etapa | Faixa (s, 1.000 itens) |
+|---|---|
+| `prepare_analysis` | 1,37 a 1,51 |
+| `classify_approved` | 1,74 a 2,84 |
+| `resolve_approved_service` | 0,29 a 0,49 |
+| `calculate_approved` | 1,80 a 2,45 |
+| **Total** | **5,38 a 7,28 s (5,4 a 7,3 ms por item)** |
+
+Mede só o motor em memória: não inclui leitura do banco, linhagem, serialização nem HTTP. É a
+referência para o P-8 (o protótipo tinha limite de 120 s / 1 GiB por processo, e o N3344 não foi
+certificado).
+
+## 6. Depende de quem
 
 | Item | Quem decide |
 |---|---|
@@ -247,4 +361,6 @@ fora se o Sander confirmar a remoção (TMER, gráfico antigo, períodos de rela
 | Tolerância do bruto no E41 (4.3) | Hugo + Sander |
 | Adaptação do harness E41 (4.4) | Hugo |
 | Arredondamento na fronteira Decimal (4.5) | Sander, se mudar número exibido |
-| Tabelas globais de referência (4.6) | Hugo |
+| Tabelas globais de referência (4.6) | Hugo (decidido no B2: cópia por workspace) |
+| Tolerância do E41 aplicada à linha 57 do math_p3 (4.3) | Hugo |
+| Motivo do EM-03 sem R; cache da matriz; float no resultado (4.10) | Sander (regra e texto) e Hugo (técnica) |

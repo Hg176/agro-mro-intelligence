@@ -1,0 +1,533 @@
+{
+  "version": "agro-mro-ns-sander-v3-2026-10-10",
+  "source_sha256": "7f93e3a09c92240524866afbef2468254ea38540bdd148c4d5fcb33725521861",
+  "source_sheet": "Matriz_NS",
+  "business_approval": "Sander 2026-10-10; V3; formula approval not per-item applicability",
+  "rows": [
+    {
+      "case": "PAX",
+      "pqr": "P",
+      "abc": "A",
+      "xyz": "X",
+      "service_level": "0.707"
+    },
+    {
+      "case": "PAY",
+      "pqr": "P",
+      "abc": "A",
+      "xyz": "Y",
+      "service_level": "0.839"
+    },
+    {
+      "case": "PAZ",
+      "pqr": "P",
+      "abc": "A",
+      "xyz": "Z",
+      "service_level": "0.84"
+    },
+    {
+      "case": "PBX",
+      "pqr": "P",
+      "abc": "B",
+      "xyz": "X",
+      "service_level": "0.821"
+    },
+    {
+      "case": "PBY",
+      "pqr": "P",
+      "abc": "B",
+      "xyz": "Y",
+      "service_level": "0.975"
+    },
+    {
+      "case": "PBZ",
+      "pqr": "P",
+      "abc": "B",
+      "xyz": "Z",
+      "service_level": "0.976"
+    },
+    {
+      "case": "PCX",
+      "pqr": "P",
+      "abc": "C",
+      "xyz": "X",
+      "service_level": "0.839"
+    },
+    {
+      "case": "PCY",
+      "pqr": "P",
+      "abc": "C",
+      "xyz": "Y",
+      "service_level": "0.996"
+    },
+    {
+      "case": "PCZ",
+      "pqr": "P",
+      "abc": "C",
+      "xyz": "Z",
+      "service_level": "0.997"
+    },
+    {
+      "case": "PDX",
+      "pqr": "P",
+      "abc": "D",
+      "xyz": "X",
+      "service_level": "0.839"
+    },
+    {
+      "case": "PDY",
+      "pqr": "P",
+      "abc": "D",
+      "xyz": "Y",
+      "service_level": "0.996"
+    },
+    {
+      "case": "PDZ",
+      "pqr": "P",
+      "abc": "D",
+      "xyz": "Z",
+      "service_level": "0.997"
+    },
+    {
+      "case": "PNX",
+      "pqr": "P",
+      "abc": "N",
+      "xyz": "X",
+      "service_level": "0.821"
+    },
+    {
+      "case": "PNY",
+      "pqr": "P",
+      "abc": "N",
+      "xyz": "Y",
+      "service_level": "0.975"
+    },
+    {
+      "case": "PNZ",
+      "pqr": "P",
+      "abc": "N",
+      "xyz": "Z",
+      "service_level": "0.976"
+    },
+    {
+      "case": "QAX",
+      "pqr": "Q",
+      "abc": "A",
+      "xyz": "X",
+      "service_level": "0.692"
+    },
+    {
+      "case": "QAY",
+      "pqr": "Q",
+      "abc": "A",
+      "xyz": "Y",
+      "service_level": "0.821"
+    },
+    {
+      "case": "QAZ",
+      "pqr": "Q",
+      "abc": "A",
+      "xyz": "Z",
+      "service_level": "0.822"
+    },
+    {
+      "case": "QBX",
+      "pqr": "Q",
+      "abc": "B",
+      "xyz": "X",
+      "service_level": "0.804"
+    },
+    {
+      "case": "QBY",
+      "pqr": "Q",
+      "abc": "B",
+      "xyz": "Y",
+      "service_level": "0.954"
+    },
+    {
+      "case": "QBZ",
+      "pqr": "Q",
+      "abc": "B",
+      "xyz": "Z",
+      "service_level": "0.955"
+    },
+    {
+      "case": "QCX",
+      "pqr": "Q",
+      "abc": "C",
+      "xyz": "X",
+      "service_level": "0.821"
+    },
+    {
+      "case": "QCY",
+      "pqr": "Q",
+      "abc": "C",
+      "xyz": "Y",
+      "service_level": "0.975"
+    },
+    {
+      "case": "QCZ",
+      "pqr": "Q",
+      "abc": "C",
+      "xyz": "Z",
+      "service_level": "0.976"
+    },
+    {
+      "case": "QDX",
+      "pqr": "Q",
+      "abc": "D",
+      "xyz": "X",
+      "service_level": "0.821"
+    },
+    {
+      "case": "QDY",
+      "pqr": "Q",
+      "abc": "D",
+      "xyz": "Y",
+      "service_level": "0.975"
+    },
+    {
+      "case": "QDZ",
+      "pqr": "Q",
+      "abc": "D",
+      "xyz": "Z",
+      "service_level": "0.976"
+    },
+    {
+      "case": "QNX",
+      "pqr": "Q",
+      "abc": "N",
+      "xyz": "X",
+      "service_level": "0.804"
+    },
+    {
+      "case": "QNY",
+      "pqr": "Q",
+      "abc": "N",
+      "xyz": "Y",
+      "service_level": "0.954"
+    },
+    {
+      "case": "QNZ",
+      "pqr": "Q",
+      "abc": "N",
+      "xyz": "Z",
+      "service_level": "0.955"
+    },
+    {
+      "case": "RAX",
+      "pqr": "R",
+      "abc": "A",
+      "xyz": "X",
+      "service_level": "0.596"
+    },
+    {
+      "case": "RAY",
+      "pqr": "R",
+      "abc": "A",
+      "xyz": "Y",
+      "service_level": "0.707"
+    },
+    {
+      "case": "RAZ",
+      "pqr": "R",
+      "abc": "A",
+      "xyz": "Z",
+      "service_level": "0.708"
+    },
+    {
+      "case": "RBX",
+      "pqr": "R",
+      "abc": "B",
+      "xyz": "X",
+      "service_level": "0.692"
+    },
+    {
+      "case": "RBY",
+      "pqr": "R",
+      "abc": "B",
+      "xyz": "Y",
+      "service_level": "0.821"
+    },
+    {
+      "case": "RBZ",
+      "pqr": "R",
+      "abc": "B",
+      "xyz": "Z",
+      "service_level": "0.822"
+    },
+    {
+      "case": "RCX",
+      "pqr": "R",
+      "abc": "C",
+      "xyz": "X",
+      "service_level": "0.707"
+    },
+    {
+      "case": "RCY",
+      "pqr": "R",
+      "abc": "C",
+      "xyz": "Y",
+      "service_level": "0.839"
+    },
+    {
+      "case": "RCZ",
+      "pqr": "R",
+      "abc": "C",
+      "xyz": "Z",
+      "service_level": "0.84"
+    },
+    {
+      "case": "RDX",
+      "pqr": "R",
+      "abc": "D",
+      "xyz": "X",
+      "service_level": "0.707"
+    },
+    {
+      "case": "RDY",
+      "pqr": "R",
+      "abc": "D",
+      "xyz": "Y",
+      "service_level": "0.839"
+    },
+    {
+      "case": "RDZ",
+      "pqr": "R",
+      "abc": "D",
+      "xyz": "Z",
+      "service_level": "0.84"
+    },
+    {
+      "case": "RNX",
+      "pqr": "R",
+      "abc": "N",
+      "xyz": "X",
+      "service_level": "0.692"
+    },
+    {
+      "case": "RNY",
+      "pqr": "R",
+      "abc": "N",
+      "xyz": "Y",
+      "service_level": "0.821"
+    },
+    {
+      "case": "RNZ",
+      "pqr": "R",
+      "abc": "N",
+      "xyz": "Z",
+      "service_level": "0.822"
+    },
+    {
+      "case": "NAX",
+      "pqr": "N",
+      "abc": "A",
+      "xyz": "X",
+      "service_level": "0.692"
+    },
+    {
+      "case": "NAY",
+      "pqr": "N",
+      "abc": "A",
+      "xyz": "Y",
+      "service_level": "0.821"
+    },
+    {
+      "case": "NAZ",
+      "pqr": "N",
+      "abc": "A",
+      "xyz": "Z",
+      "service_level": "0.822"
+    },
+    {
+      "case": "NBX",
+      "pqr": "N",
+      "abc": "B",
+      "xyz": "X",
+      "service_level": "0.804"
+    },
+    {
+      "case": "NBY",
+      "pqr": "N",
+      "abc": "B",
+      "xyz": "Y",
+      "service_level": "0.954"
+    },
+    {
+      "case": "NBZ",
+      "pqr": "N",
+      "abc": "B",
+      "xyz": "Z",
+      "service_level": "0.955"
+    },
+    {
+      "case": "NCX",
+      "pqr": "N",
+      "abc": "C",
+      "xyz": "X",
+      "service_level": "0.821"
+    },
+    {
+      "case": "NCY",
+      "pqr": "N",
+      "abc": "C",
+      "xyz": "Y",
+      "service_level": "0.975"
+    },
+    {
+      "case": "NCZ",
+      "pqr": "N",
+      "abc": "C",
+      "xyz": "Z",
+      "service_level": "0.976"
+    },
+    {
+      "case": "NDX",
+      "pqr": "N",
+      "abc": "D",
+      "xyz": "X",
+      "service_level": "0.821"
+    },
+    {
+      "case": "NDY",
+      "pqr": "N",
+      "abc": "D",
+      "xyz": "Y",
+      "service_level": "0.975"
+    },
+    {
+      "case": "NDZ",
+      "pqr": "N",
+      "abc": "D",
+      "xyz": "Z",
+      "service_level": "0.976"
+    },
+    {
+      "case": "NNX",
+      "pqr": "N",
+      "abc": "N",
+      "xyz": "X",
+      "service_level": "0.804"
+    },
+    {
+      "case": "NNY",
+      "pqr": "N",
+      "abc": "N",
+      "xyz": "Y",
+      "service_level": "0.954"
+    },
+    {
+      "case": "NNZ",
+      "pqr": "N",
+      "abc": "N",
+      "xyz": "Z",
+      "service_level": "0.955"
+    },
+    {
+      "case": "SAX",
+      "pqr": "S",
+      "abc": "A",
+      "xyz": "X",
+      "service_level": "0"
+    },
+    {
+      "case": "SAY",
+      "pqr": "S",
+      "abc": "A",
+      "xyz": "Y",
+      "service_level": "0"
+    },
+    {
+      "case": "SAZ",
+      "pqr": "S",
+      "abc": "A",
+      "xyz": "Z",
+      "service_level": "0"
+    },
+    {
+      "case": "SBX",
+      "pqr": "S",
+      "abc": "B",
+      "xyz": "X",
+      "service_level": "0"
+    },
+    {
+      "case": "SBY",
+      "pqr": "S",
+      "abc": "B",
+      "xyz": "Y",
+      "service_level": "0"
+    },
+    {
+      "case": "SBZ",
+      "pqr": "S",
+      "abc": "B",
+      "xyz": "Z",
+      "service_level": "0"
+    },
+    {
+      "case": "SCX",
+      "pqr": "S",
+      "abc": "C",
+      "xyz": "X",
+      "service_level": "0"
+    },
+    {
+      "case": "SCY",
+      "pqr": "S",
+      "abc": "C",
+      "xyz": "Y",
+      "service_level": "0"
+    },
+    {
+      "case": "SCZ",
+      "pqr": "S",
+      "abc": "C",
+      "xyz": "Z",
+      "service_level": "0"
+    },
+    {
+      "case": "SDX",
+      "pqr": "S",
+      "abc": "D",
+      "xyz": "X",
+      "service_level": "0"
+    },
+    {
+      "case": "SDY",
+      "pqr": "S",
+      "abc": "D",
+      "xyz": "Y",
+      "service_level": "0"
+    },
+    {
+      "case": "SDZ",
+      "pqr": "S",
+      "abc": "D",
+      "xyz": "Z",
+      "service_level": "0"
+    },
+    {
+      "case": "SNX",
+      "pqr": "S",
+      "abc": "N",
+      "xyz": "X",
+      "service_level": "0"
+    },
+    {
+      "case": "SNY",
+      "pqr": "S",
+      "abc": "N",
+      "xyz": "Y",
+      "service_level": "0"
+    },
+    {
+      "case": "SNZ",
+      "pqr": "S",
+      "abc": "N",
+      "xyz": "Z",
+      "service_level": "0"
+    }
+  ]
+}
