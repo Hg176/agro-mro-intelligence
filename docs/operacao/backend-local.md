@@ -17,6 +17,7 @@ pelo `uvicorn --env-file` ou pelo `dotenv run` (seções 3 e 4).
 | `DATABASE_URL` | API | `postgresql+psycopg://agro_app:troque-me@127.0.0.1:55432/agro_mro` |
 | `DATABASE_URL_MIGRATIONS` | Alembic | `postgresql+psycopg://agro_owner:troque-me@127.0.0.1:55432/agro_mro` |
 | `APP_DISPLAY_TIMEZONE` | API | `America/Cuiaba` (só apresentação; banco e API gravam em UTC) |
+| `UPLOAD_DIR` | API | `../uploads` (fotos dos materiais; relativo a `backend/`). Obrigatória. |
 | `TEST_DATABASE_URL` | testes | igual a `DATABASE_URL`, mas no banco `agro_mro_test` |
 | `TEST_DATABASE_URL_MIGRATIONS` | testes | igual a `DATABASE_URL_MIGRATIONS`, mas no banco `agro_mro_test` |
 
@@ -28,8 +29,27 @@ Regras:
 - Só `postgresql+psycopg://` é aceito. Não existe modo SQLite.
 - A API conecta como **agro_app** (só DML). O Alembic conecta como **agro_owner**
   (dono do schema). A API não recebe a senha do dono.
+- `UPLOAD_DIR` também não tem padrão. A pasta tem de **existir, ser pasta e aceitar
+  escrita** pelo usuário que roda a API; senão o processo não sobe
+  (`ConfigError: ... UPLOAD_DIR: a pasta não existe ...`). A mensagem não mostra o caminho.
 - Senhas só com letras, números, `-` e `_` (vão dentro da URL). A mesma senha aparece
   em `AGRO_APP_PASSWORD` e dentro de `DATABASE_URL`: trocou uma, troque a outra.
+
+### Pasta das fotos (`UPLOAD_DIR`)
+
+```bash
+mkdir -p uploads          # na raiz do repositório; "uploads/" está no .gitignore
+```
+
+- Dentro dela a API grava `{workspace_id}/{material_id}/{uuid}.webp` e a miniatura
+  `..._thumb.webp`. O nome original do arquivo fica só no banco, nunca no caminho.
+- **Fora de qualquer pasta servida como estática** (Nginx, Vite, `public/`). A leitura
+  é só pela rota `GET /api/v1/materials/{id}/images/{image_id}`, que filtra o workspace.
+- Permissão: só o usuário da API lê e grava (Linux: `chmod 700`, dono = usuário do serviço).
+- Os testes usam uma pasta temporária própria e apagam no fim (`backend/tests/conftest.py`).
+- Arquivo sem registro no banco (sobra de exclusão) é limpo por
+  `scripts/limpar_imagens_orfas.py` (veja o cabeçalho do script).
+- **Entra no backup** junto com o banco (`backup-restauracao.md`).
 
 ## 2. Instalar
 

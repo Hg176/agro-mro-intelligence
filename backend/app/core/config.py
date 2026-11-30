@@ -2,8 +2,8 @@
 
 Duas classes, uma por processo, para cada um receber só a credencial de que precisa:
 
-- ``AppSettings`` (API): APP_ENV, DATABASE_URL (papel agro_app, só DML) e
-  APP_DISPLAY_TIMEZONE.
+- ``AppSettings`` (API): APP_ENV, DATABASE_URL (papel agro_app, só DML),
+  APP_DISPLAY_TIMEZONE e UPLOAD_DIR (fotos dos materiais, fora de pasta servida).
 - ``MigrationSettings`` (Alembic): APP_ENV e DATABASE_URL_MIGRATIONS (papel
   agro_owner, dono do schema). A API não recebe a senha do dono.
 
@@ -12,12 +12,17 @@ Regras:
 - Só ``postgresql+psycopg://`` é aceito. Não existe modo SQLite.
 - Nenhuma mensagem de erro mostra a URL, o usuário ou a senha: as URLs são
   ``SecretStr`` e a mensagem é montada aqui, sem o valor recebido.
-- Nenhum arquivo é lido. Local: ``uvicorn --env-file ../.env`` ou
+- UPLOAD_DIR não tem padrão: tem de existir, ser pasta e aceitar escrita. A
+  mensagem de erro diz só o nome da variável, nunca o caminho.
+- Nenhum arquivo de configuração é lido. Local: ``uvicorn --env-file ../.env`` ou
   ``dotenv -f ../.env run -- alembic ...`` (docs/operacao/backend-local.md).
 """
 
 from __future__ import annotations
 
+import os
+import tempfile
+from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -63,9 +68,26 @@ class _Base(BaseSettings):
     APP_ENV: Literal["dev", "test", "prod"]
 
 
+def _check_upload_dir(value: Path) -> Path:
+    # As mensagens não repetem o caminho: ele revelaria a estrutura do servidor.
+    if not value.exists():
+        raise ValueError("a pasta não existe; crie-a antes de subir a API")
+    if not value.is_dir():
+        raise ValueError("não é uma pasta")
+    try:
+        fd, teste = tempfile.mkstemp(prefix=".escrita-", dir=value)
+    except OSError:
+        raise ValueError("a API não consegue gravar nesta pasta (permissão)") from None
+    os.close(fd)
+    os.unlink(teste)
+    return value.resolve()
+
+
 class AppSettings(_Base):
     DATABASE_URL: SecretStr
     APP_DISPLAY_TIMEZONE: str = Field(default="America/Cuiaba")
+    # Fotos dos materiais ({workspace_id}/{material_id}/{uuid}.webp). Entra no backup.
+    UPLOAD_DIR: Path
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -80,6 +102,11 @@ class AppSettings(_Base):
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError(f"fuso {value!r} desconhecido (exemplo: America/Cuiaba)") from None
         return value
+
+    @field_validator("UPLOAD_DIR")
+    @classmethod
+    def valida_upload_dir(cls, value: Path) -> Path:
+        return _check_upload_dir(value)
 
     def database_url(self) -> URL:
         return make_url(self.DATABASE_URL.get_secret_value())

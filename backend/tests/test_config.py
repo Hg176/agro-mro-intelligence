@@ -124,6 +124,42 @@ def test_app_env_fora_do_dominio_e_recusado(env: pytest.MonkeyPatch) -> None:
         load_settings()
 
 
+def test_sem_upload_dir_a_api_nao_sobe(env: pytest.MonkeyPatch) -> None:
+    env.setenv("DATABASE_URL", URL_OK)
+    env.delenv("UPLOAD_DIR", raising=False)
+    with pytest.raises(ConfigError) as info:
+        load_settings()
+    assert "UPLOAD_DIR" in str(info.value) and "ausente" in str(info.value)
+
+
+def test_upload_dir_inexistente_ou_arquivo_e_recusado_sem_mostrar_o_caminho(
+    env: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    env.setenv("DATABASE_URL", URL_OK)
+    secreto = tmp_path / "caminho-interno-do-servidor"
+    env.setenv("UPLOAD_DIR", str(secreto))
+    with pytest.raises(ConfigError) as info:
+        load_settings()
+    assert "UPLOAD_DIR" in str(info.value) and "não existe" in str(info.value)
+    assert "caminho-interno-do-servidor" not in str(info.value)
+
+    secreto.write_text("não é pasta", encoding="utf-8")
+    with pytest.raises(ConfigError) as info:
+        load_settings()
+    assert "não é uma pasta" in str(info.value)
+    assert "caminho-interno-do-servidor" not in str(info.value)
+
+
+def test_upload_dir_valido_fica_resolvido_e_sem_arquivo_de_teste(
+    env: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    env.setenv("DATABASE_URL", URL_OK)
+    env.setenv("UPLOAD_DIR", str(tmp_path))
+    settings = load_settings()
+    assert settings.UPLOAD_DIR == tmp_path.resolve()
+    assert list(tmp_path.iterdir()) == []  # o teste de escrita não deixa sobra
+
+
 def test_america_cuiaba_disponivel_via_tzdata() -> None:
     """D08: o fuso de apresentação precisa existir em imagem slim (pacote tzdata)."""
     from datetime import datetime
