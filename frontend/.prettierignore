@@ -3,3 +3,5 @@ coverage
 node_modules
 package-lock.json
 mock-worker
+# Gerado por tools/mock_analise_material.py (não formatar à mão)
+src/mocks/dados/analiseMaterial.json

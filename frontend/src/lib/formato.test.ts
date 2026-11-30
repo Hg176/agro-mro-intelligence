@@ -6,6 +6,8 @@ import {
   dataDoInstante,
   dataHora,
   decimal,
+  decimalComCasas,
+  fracaoDoPercentualDigitado,
   haDias,
   inteiro,
   larguraDaFracao,
@@ -111,5 +113,32 @@ describe("formato", () => {
     expect(haDias(2)).toBe("há 2 dias");
     expect(haDias(1)).toBe("há 1 dia");
     expect(haDias(0)).toBe("hoje");
+  });
+});
+
+describe("análise do material", () => {
+  const d = (v: string) => v as Decimal;
+
+  it("decimalComCasas só formata (cobertura 1 casa, giro 2)", () => {
+    expect(decimalComCasas(d("8.333333"), 1)).toBe("8,3");
+    expect(decimalComCasas(d("-1.7"), 1)).toBe("-1,7");
+    expect(decimalComCasas(d("21.26"), 2)).toBe("21,26");
+    expect(decimalComCasas(d("10"), 1)).toBe("10,0");
+    expect(decimalComCasas(null, 1)).toBe("—");
+  });
+
+  it.each([
+    ["95", "0.95"],
+    ["97,5", "0.975"],
+    ["99.99", "0.9999"],
+    ["50", "0.50"],
+    ["0", "0"],
+    ["0,00", "0"],
+  ])("NS digitado %s%% vira a fração %s mexendo só no texto", (texto, fracao) => {
+    expect(fracaoDoPercentualDigitado(texto)).toBe(fracao);
+  });
+
+  it.each(["40", "100", "49,99", "95,555", "abc", "", "-95"])("rejeita %s", (texto) => {
+    expect(fracaoDoPercentualDigitado(texto)).toBeNull();
   });
 });

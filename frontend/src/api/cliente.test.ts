@@ -105,6 +105,19 @@ describe("request()", () => {
     expect(erro.codigo).toBe("servidor");
     expect(erro.mensagem).not.toMatch(/Traceback|psycopg/);
     expect(erro.message).toBe(erro.mensagem);
+    expect(erro.detalhe).toBeNull();
+  });
+
+  it("4xx de regra guarda o detail para a tela (ex.: motivos do 422)", async () => {
+    const detail = { code: "analysis_unavailable", issues: [{ code: "missing_date" }] };
+    servidorMock.use(
+      http.post(rota("/teste"), () => HttpResponse.json({ detail }, { status: 422 })),
+    );
+    const erro = (await request("/teste", { metodo: "POST", corpo: {} }).catch(
+      (e: unknown) => e,
+    )) as ApiErro;
+    expect(erro.codigo).toBe("validacao");
+    expect(erro.detalhe).toEqual(detail);
   });
 
   it("falha de rede vira ApiErro rede", async () => {

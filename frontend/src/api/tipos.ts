@@ -730,3 +730,207 @@ export type ResultadoBusca = {
   /** Só com q vazio: os 3 atalhos com contagem. */
   atalhos: AtalhoBusca[] | null;
 };
+
+/* ------------------------------------------------------------------------------------------
+ * Análise do material (movigrama + 4 perfis)
+ * Rota: POST /api/v1/materials/{material_id}/analysis (backend/app/api/materials.py).
+ * Leitura: não grava nada. Nomes de campo iguais aos do backend. Mock gerado pelo serviço
+ * real: tools/mock_analise_material.py → src/mocks/dados/analiseMaterial.json.
+ * ---------------------------------------------------------------------------------------- */
+
+export type PerfilDecisao = "engine" | "conservative" | "protection" | "risk";
+
+/** Estado de um campo calculado (approved_material_sheet.state). */
+export type EstadoCampo = "available" | "zero" | "unavailable" | "conflict";
+
+/** Campo com valor, estado, motivo (NC/ND sempre com motivo), regra R01–R26 e origem. */
+export type CampoAnalise = {
+  value: Decimal | null;
+  state: EstadoCampo;
+  reason: string | null;
+  rule: string | null;
+  source: string | null;
+};
+
+/** Situação do saldo frente ao PP/EM do perfil (contrato 0.4 §13.3). */
+export type SituacaoSaldo =
+  | { code: "AM-EST-001" | "AM-REP-001" | "AM-EST-002" | "within_limits"; reason: null }
+  | { code: "not_evaluated"; reason: string };
+
+export type LinhaMetodo = {
+  key: string;
+  label: string;
+  formula: string | null;
+  rule: string;
+  method_id: string | null;
+  raw_value: Decimal | null;
+  value: Decimal | null;
+  state: EstadoCampo;
+  raw_state: EstadoCampo;
+  reason: string | null;
+  warning: string | null;
+  selection_role: "automatic" | "manual" | "comparison_only";
+  applicability: string;
+  /** O backend marca a linha escolhida pelo perfil; a tela não decide. */
+  selected?: boolean;
+};
+
+export type FamiliaMetodos = {
+  selected_source: string | null;
+  /** Conservador/Maior proteção/Com risco: a regra R25 que compôs o valor. */
+  aggregate: {
+    kind: "mean_of_applied" | "largest_applied" | "smallest_positive_applied";
+    rule: "R25";
+    value: Decimal | null;
+  } | null;
+  rows: LinhaMetodo[];
+};
+
+export type FamiliaPolitica = "safety_stock" | "reorder_point" | "maximum_stock";
+
+export type DiferencaMotor = {
+  delta: Decimal | null;
+  state: "available" | "zero" | "unavailable";
+  reason: string | null;
+};
+
+/** Trecho da frase de conclusão (gerada por regra no backend); ênfase nos números. */
+export type TrechoFrase = { text: string; emphasis: boolean };
+
+export type PerfilAnalise = {
+  name: string;
+  safety_stock: CampoAnalise;
+  reorder_point: CampoAnalise;
+  maximum_stock: CampoAnalise;
+  /** EM escolhido antes do piso pelo PP (pode diferir do efetivo). */
+  maximum_selected: Decimal | null;
+  manual_conflict: boolean;
+  selected_sources: Record<FamiliaPolitica, string | null>;
+  calculation_methods: Record<FamiliaPolitica, FamiliaMetodos>;
+  comparison_maximum_methods: LinhaMetodo[];
+  situation: SituacaoSaldo;
+  difference_to_engine: Record<FamiliaPolitica, DiferencaMotor>;
+  summary_sentence: TrechoFrase[];
+};
+
+export type DiaTrilha = {
+  date: DataIso;
+  opening: Decimal | null;
+  entries: Decimal | null;
+  outputs: Decimal | null;
+  closing: Decimal | null;
+  /** Saldo oficial dos Dados Mestres: só no último dia do período. */
+  official: Decimal | null;
+  state: "available" | "partial" | "unavailable";
+  reason: string | null;
+};
+
+export type OrigemParametro = {
+  value: Decimal | number | null;
+  source: string | null;
+  availability: "available" | "not_declared" | null;
+};
+
+export type AnaliseMaterial = {
+  version: string;
+  mode: "read_only";
+  identity: {
+    workspace_id: number;
+    id: number;
+    code: string;
+    location: string;
+    unit: string;
+    description: string;
+    /** O mesmo SKU nos locais do workspace (filtro "Local"). */
+    locations: { material_id: number; location: string; current: boolean }[];
+  };
+  period: { start: DataIso; end: DataIso; days: number };
+  classes: {
+    abc: {
+      value: ClasseAbc | null;
+      status: string;
+      reason: string | null;
+      source: string;
+      customer_declared: string | null;
+    };
+    pqr_output: { value: ClassePqr | null; frequency_year: Decimal | null };
+    pqr_entry: { value: string | null; frequency_year: Decimal | null };
+    n_state: string;
+    xyz: { value: ClasseXyz; source: OrigemDeclarada; declared: ClasseXyz | null };
+    purchasability: {
+      value: Comprabilidade;
+      source: OrigemDeclarada;
+      declared: Comprabilidade | null;
+    };
+    warnings: string[];
+  };
+  parameters: {
+    lead_time_days: OrigemParametro;
+    lead_time_std_dev: OrigemParametro;
+    review_period_days: OrigemParametro;
+    service_level: {
+      value: Decimal | null;
+      status: string;
+      source: string | null;
+      case: string | null;
+      reason: string | null;
+      matrix_version: string | null;
+      simulated: boolean;
+      warnings: string[];
+    };
+    quantity_policy: {
+      quantum: string | null;
+      nature: string | null;
+      state: string;
+      reason: string | null;
+      origin: string | null;
+    };
+    physical_only: boolean;
+    physical_only_reason: string | null;
+  };
+  trail: {
+    status: "available" | "partial" | "unavailable";
+    reason: string | null;
+    period: { start: DataIso; end: DataIso; days: number };
+    visual_period: { start: DataIso; end: DataIso; days: number; kind: string };
+    daily: DiaTrilha[];
+    warnings: string[];
+  };
+  scenarios: Record<PerfilDecisao, PerfilAnalise>;
+  physical: Record<
+    | "incoming_quantity"
+    | "outgoing_quantity"
+    | "average_daily_consumption"
+    | "daily_demand_std_dev"
+    | "maximum_daily_consumption"
+    | "tmea_days"
+    | "stock_quantity"
+    | "average_stock"
+    | "coverage_days"
+    | "turnover"
+    | "stock_value"
+    | "accounting_price"
+    | "observation_days"
+    | "annualized_consumption",
+    CampoAnalise
+  > & {
+    movement_counts: { IN: number; OUT: number };
+    entry_interval_days: Decimal | null;
+  };
+  memory: {
+    mode: "read_only";
+    analysis_id: null;
+    source_version: string;
+    dependency_fingerprint: string;
+  };
+};
+
+/** Corpo do POST. NS como fração ("0.95"); sem NS = o gravado ou a matriz. */
+export type OpcoesAnalise = {
+  service_level: Decimal | null;
+  visual_start: DataIso | null;
+  visual_end: DataIso | null;
+};
+
+/** 422 da análise: indisponível com os motivos do motor (ex.: sem datas no MD). */
+export type MotivoIndisponivel = { code: string; field: string; message: string };
