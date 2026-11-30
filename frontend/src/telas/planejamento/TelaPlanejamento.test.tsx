@@ -78,7 +78,7 @@ describe("Planejamento: fila com o mock", () => {
     expect(rolamento).toHaveTextContent("▲A validar");
     expect(within(rolamento).getByRole("link", { name: /Examinar e planejar/ })).toHaveAttribute(
       "href",
-      "/app/materiais?q=000000123456",
+      "/app/materiais/501/analise",
     );
 
     expect(caso("Filtro de ar primário")).toHaveTextContent(
@@ -95,6 +95,34 @@ describe("Planejamento: fila com o mock", () => {
       "Lote 2026-11-04-01 · exportado em 04/11/2026",
     );
     expect(within(caso("Junta homocinética")).queryByLabelText(/Proposta/)).not.toBeInTheDocument();
+  });
+
+  it("Examinar e planejar abre a análise do material e guarda a volta com o filtro", async () => {
+    await abrirComFila();
+    const usuario = userEvent.setup();
+    await usuario.click(screen.getByRole("button", { name: /^Exportados/ }));
+    await waitFor(() => expect(casos()).toHaveLength(1));
+    expect(screen.getByTestId("rota-atual")).toHaveTextContent("/app/planejamento?filtro=exported");
+
+    await usuario.click(
+      within(caso("Filtro separador de combustível")).getByRole("link", {
+        name: /Examinar e planejar/,
+      }),
+    );
+    const rota = screen.getByTestId("rota-atual");
+    await waitFor(() => expect(rota).toHaveTextContent("/app/materiais/507/analise"));
+    expect(rota).toHaveAttribute("data-de", "/app/planejamento?filtro=exported");
+  });
+
+  it("o Voltar para state.de reabre o Planejamento no mesmo filtro", async () => {
+    renderizarApp("/app/planejamento?filtro=exported");
+    await screen.findByRole("list", { name: "Casos" });
+    expect(screen.getByRole("button", { name: /^Exportados/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await waitFor(() => expect(casos()).toHaveLength(1));
+    expect(caso("Filtro separador de combustível")).toBeInTheDocument();
   });
 
   it("trocar o filtro pede a fila filtrada à API", async () => {
