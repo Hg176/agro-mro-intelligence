@@ -87,6 +87,8 @@ const MOTIVOS: Record<string, string> = {
   required_input_missing: "NC · falta um dado de entrada",
   required_field_unavailable: "NC · faltam dados para avaliar",
   opening_reference_missing: "NC · sem abertura qualificada",
+  analysis_unavailable: "NC · sem datas nos Dados Mestres",
+  temporal_projection_unavailable: "NC · período dos Dados Mestres inválido",
   source_completeness_unproven_without_eligible_movements:
     "NC · sem movimentos e sem declaração de completude",
 };
