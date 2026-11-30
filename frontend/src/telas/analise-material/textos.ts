@@ -72,6 +72,7 @@ const MOTIVOS: Record<string, string> = {
   service_level_zero: "NC · nível de serviço zero",
   service_level_invalid: "NC · nível de serviço inválido",
   service_origin_unconfirmed: "NC · origem do nível de serviço não confirmada",
+  service_level_unresolved: "NC · nível de serviço indisponível",
   matrix_key_missing: "NC · combinação fora da matriz de nível de serviço",
   classification_missing_or_invalid: "NC · sem classes para a matriz",
   manual_maximum_below_reorder: "Conflito · EM manual abaixo do PP",

@@ -61,6 +61,7 @@ MOTIVO_TEXTO = {
     "movements_insufficient": "o histórico não tem movimentos suficientes",
     "service_level_zero": "o nível de serviço é zero",
     "service_origin_unconfirmed": "a origem do nível de serviço não foi confirmada",
+    "service_level_unresolved": "o nível de serviço está indisponível (sem origem confirmada)",
     "quantity_quantum_missing": "falta o múltiplo de embalagem ou o passo fracionável",
 }
 
@@ -153,10 +154,9 @@ def _servico(parameter, master, classes, service_level: Decimal | None) -> dict:
     else:
         stored_value = getattr(parameter, "service_level", None)
         stored_source = getattr(parameter, "service_level_source", None)
-        # Tabela nova (P-7): sem NS e sem origem = não declarado → matriz (precedência do motor:
-        # manual do cliente > matriz). Origem nula COM valor continua "não confirmada".
-        if stored_value is None and stored_source is None:
-            stored_source = "default"
+        # Como no protótipo (decisão do Hugo, 30/11/2026): origem do NS nula, inclusive sem
+        # parâmetro gravado, NÃO cai na matriz. O motor devolve NS indisponível com o motivo
+        # service_origin_unconfirmed e a política fica NC. Se deve haver padrão, é do Sander.
     xyz = None if getattr(master, "xyz_source", None) == "agro_mro_default" else getattr(master, "xyz_criticality", None)
     return resolve_approved_service(stored_value=stored_value, stored_source=stored_source,
                                     pqr=classes["output_grade"], abc=classes["abc_consumption"], xyz=xyz)

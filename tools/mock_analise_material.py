@@ -27,9 +27,10 @@ DESTINO = RAIZ / "frontend" / "src" / "mocks" / "dados" / "analiseMaterial.json"
 
 
 def _parametros(**troca):
-    # Como na tabela nova: NS, origem do NS e cenário não declarados (matriz e 4 perfis).
-    return {k: Row(**{**vars(v), "service_level": None, "service_level_source": None,
-                      "selected_scenario": None, **troca}) for k, v in L.PARAMETERS.items()}
+    # Como no lab.py: NS não declarado com origem "default" (vai para a matriz) e cenário não
+    # gravado (a análise calcula os 4 perfis). Sem origem, o NS ficaria indisponível.
+    return {k: Row(**{**vars(v), "service_level": None, "selected_scenario": None, **troca})
+            for k, v in L.PARAMETERS.items()}
 
 
 def main() -> None:

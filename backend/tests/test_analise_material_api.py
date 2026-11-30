@@ -24,7 +24,8 @@ TABELAS = ("workspaces", "materials", "material_master_data", "movements", "plan
 MASTER_COLS = ("registered_on", "initial_stock", "initial_stock_date", "opening_balance_timing", "final_stock",
                "final_stock_date", "maximum_stock", "average_price", "customer_abc", "xyz_criticality", "xyz_source",
                "purchasability", "purchasability_source", "lead_time_days")
-PARAM_COLS = ("lead_time_days", "review_period_days", "lead_time_std_dev", "package_multiple",
+# service_level_source="default" como no lab.py: sem origem, o NS fica indisponível (protótipo).
+PARAM_COLS = ("service_level_source", "lead_time_days", "review_period_days", "lead_time_std_dev", "package_multiple",
               "manual_safety_stock", "manual_reorder_point", "manual_maximum_stock")
 MOVE_COLS = ("occurred_on", "direction", "quantity", "unit_price", "source", "external_system", "external_type",
              "mapping_version", "fingerprint")
@@ -221,7 +222,7 @@ def test_historico_menor_que_lt_fisica_disponivel_politica_nc(client: TestClient
         _master(conn, ws, mid, initial_stock=Decimal(10), final_stock=Decimal(7), initial_stock_date=inicio,
                 final_stock_date=inicio + timedelta(days=2), average_price=Decimal(2),
                 opening_balance_timing="before_movements", xyz_criticality="Y", xyz_source="customer")
-        _parametros(conn, ws, mid, lead_time_days=5, review_period_days=10)
+        _parametros(conn, ws, mid, service_level_source="default", lead_time_days=5, review_period_days=10)
         _movimentos(conn, ws, mid, [{"occurred_on": inicio + timedelta(days=i), "direction": "OUT",
                                      "quantity": Decimal(1), "source": "synthetic_test"} for i in range(3)])
     d = _post(client, ws, mid).json()
@@ -250,6 +251,28 @@ def test_sem_parametros_leitura_so_fisica(client: TestClient, app_engine: Engine
     assert "falta o prazo de reposição (LT)" in frase
 
 
+def test_ns_sem_origem_fica_indisponivel_e_nao_cai_na_matriz(client: TestClient, app_engine: Engine) -> None:
+    """Como no protótipo (decisão do Hugo, 30/11): sem origem gravada, NS indisponível com motivo."""
+    with app_engine.begin() as conn:
+        ids = semear_lab(conn)
+        conn.execute(text("UPDATE planning_parameters SET service_level = NULL, service_level_source = NULL "
+                          "WHERE workspace_id = :ws AND material_id = :mid"), {"ws": ids["workspace"], "mid": ids[1]})
+    d = _post(client, ids["workspace"], ids[1]).json()
+    ns = d["parameters"]["service_level"]
+    assert (ns["value"], ns["status"], ns["case"], ns["reason"]) ==         (None, "unavailable", None, "service_origin_unconfirmed")
+    for cenario in d["scenarios"].values():
+        for familia in ("safety_stock", "reorder_point", "maximum_stock"):
+            assert cenario[familia]["value"] is None
+            assert cenario[familia]["reason"] == "service_level_unresolved"
+        assert cenario["situation"] == {"code": "not_evaluated", "reason": "service_level_unresolved"}
+    assert d["physical"]["stock_quantity"]["value"] == "10"
+    frase = "".join(t["text"] for t in d["scenarios"]["engine"]["summary_sentence"])
+    assert "o nível de serviço está indisponível" in frase
+    # Simular um NS continua possível (origem customer): a política volta a ser calculada.
+    simulado = _post(client, ids["workspace"], ids[1], {"service_level": "0.95"}).json()
+    assert _politica(simulado, "engine") == ("2", "8", "20")
+
+
 def test_leitura_nao_grava_nada(client: TestClient, lab: dict, owner_engine: Engine) -> None:
     def contagem() -> dict:
         with owner_engine.connect() as conn:
@@ -268,7 +291,8 @@ def test_tempo_com_365_dias(client: TestClient, app_engine: Engine, capsys: pyte
         _master(conn, ws, mid, initial_stock=Decimal(200), final_stock=Decimal(120), initial_stock_date=inicio,
                 final_stock_date=inicio + timedelta(days=364), average_price=Decimal(3),
                 opening_balance_timing="before_movements", xyz_criticality="Z", xyz_source="customer")
-        _parametros(conn, ws, mid, lead_time_days=15, review_period_days=30, lead_time_std_dev=Decimal(3))
+        _parametros(conn, ws, mid, service_level_source="default", lead_time_days=15, review_period_days=30,
+                    lead_time_std_dev=Decimal(3))
         linhas = [{"occurred_on": inicio + timedelta(days=i), "direction": "OUT",
                    "quantity": Decimal(1 + i % 4), "source": "synthetic_test"} for i in range(365) if i % 3]
         linhas += [{"occurred_on": inicio + timedelta(days=i), "direction": "IN", "quantity": Decimal(60),

@@ -15,7 +15,7 @@ Origem: protótipo do Sander, pasta `../Ambiente de Teste/prototipo-sander`, bra
 Mudanças permitidas (decisão do Hugo, 18/11/2026): imports relativos dentro de `app.motor`,
 caminho do JSON da matriz e a assinatura de `calculate_approved` (decisão 5). Nenhuma outra.
 Em 30/11/2026, nas projeções de leitura: retirada do adaptador `temporal_read` e extração das duas
-funções puras do `lineage` (nenhuma fórmula; **aguarda aceite do Hugo** no PR da análise do material).
+funções puras do `lineage` (nenhuma fórmula; **aceito pelo Hugo em 30/11/2026**, revisão da análise do material).
 `tests/motor/test_proveniencia.py` confere esta tabela, o disco e o `ORACLE_MANIFEST.sha256`.
 
 ## Módulos
