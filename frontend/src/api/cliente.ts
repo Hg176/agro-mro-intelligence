@@ -47,14 +47,21 @@ export class ApiErro extends Error {
   readonly status: number;
   readonly codigo: CodigoErro;
   readonly mensagem: string;
+  /**
+   * O `detail` do FastAPI, só em erro de regra (403, 404, 409, 413, 422). Em 5xx e 401 é
+   * sempre null: nada do servidor vaza. Ex.: a análise do material indisponível manda
+   * { code, issues } para a tela mostrar o motivo.
+   */
+  readonly detalhe: unknown;
 
-  constructor(status: number, codigo: CodigoErro, mensagem?: string) {
+  constructor(status: number, codigo: CodigoErro, mensagem?: string, detalhe: unknown = null) {
     const texto = mensagem ?? MENSAGENS[codigo];
     super(texto);
     this.name = "ApiErro";
     this.status = status;
     this.codigo = codigo;
     this.mensagem = texto;
+    this.detalhe = detalhe;
   }
 
   get sessaoExpirada() {
@@ -83,6 +90,12 @@ export function codigoPorStatus(status: number): CodigoErro {
  * { detail: { message: "..." } }) e o erro é de regra (403, 404, 409, 413, 422).
  * Em 5xx a mensagem é sempre a nossa: nada do servidor vaza para a tela.
  */
+function detalheDoCorpo(corpo: unknown, status: number): unknown {
+  if (status >= 500 || status === 401) return null;
+  if (typeof corpo !== "object" || corpo === null || !("detail" in corpo)) return null;
+  return (corpo as { detail: unknown }).detail ?? null;
+}
+
 function mensagemDoCorpo(corpo: unknown, status: number): string | undefined {
   if (status >= 500 || status === 401) return undefined;
   if (typeof corpo !== "object" || corpo === null || !("detail" in corpo)) return undefined;
@@ -189,7 +202,12 @@ export async function request<T>(caminho: string, opcoes: OpcoesRequest = {}): P
   if (!resposta.ok) {
     const corpoErro: unknown = await resposta.json().catch(() => undefined);
     const codigo = codigoPorStatus(resposta.status);
-    const erro = new ApiErro(resposta.status, codigo, mensagemDoCorpo(corpoErro, resposta.status));
+    const erro = new ApiErro(
+      resposta.status,
+      codigo,
+      mensagemDoCorpo(corpoErro, resposta.status),
+      detalheDoCorpo(corpoErro, resposta.status),
+    );
     if (erro.sessaoExpirada && !opcoes.ignorar401) {
       for (const ouvinte of ouvintesSessao) ouvinte(erro);
     }

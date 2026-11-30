@@ -14,6 +14,8 @@ Origem: protótipo do Sander, pasta `../Ambiente de Teste/prototipo-sander`, bra
 
 Mudanças permitidas (decisão do Hugo, 18/11/2026): imports relativos dentro de `app.motor`,
 caminho do JSON da matriz e a assinatura de `calculate_approved` (decisão 5). Nenhuma outra.
+Em 30/11/2026, nas projeções de leitura: retirada do adaptador `temporal_read` e extração das duas
+funções puras do `lineage` (nenhuma fórmula; **aceito pelo Hugo em 30/11/2026**, revisão da análise do material).
 `tests/motor/test_proveniencia.py` confere esta tabela, o disco e o `ORACLE_MANIFEST.sha256`.
 
 ## Módulos
@@ -38,6 +40,28 @@ Detalhe da única linha alterada (`approved_inventory.py:45`, dentro da assinatu
 `TypeError`. Com `physical_only=True` continua aceitando `lead_time_days=None` (linha 53, intacta).
 `review_period_days=None` e `selected_scenario="engine"` não mudaram. Nos demais módulos os imports
 já eram relativos (`from .approved_quantity import ...`), então nenhuma linha de import mudou.
+
+### Projeções de leitura (análise do material, 30/11/2026)
+
+Mesma origem (`6b83059`). Conferido também contra o Laboratório de Planejamento R01 do Sander
+(zip `Agro_MRO_Laboratorio_Planejamento_R01_Desenvolvedor.zip`, sha256 `399ec7e7…cf20a0`): com
+CRLF trocado por LF, `approved_temporal.py` e `approved_material_sheet.py` do zip são iguais ao
+commit, e o `motor/lineage.py` do zip tem as mesmas `canonical` e `hash_value` (AST igual).
+
+| Arquivo portado | Origem (6b83059) | sha256 original (commit) | sha256 original (PC) | sha256 portado | Linhas alteradas |
+|---|---|---|---|---|---|
+| `backend/app/motor/approved_material_sheet.py` | `backend/app/approved_material_sheet.py` | `5e901ee1a4e8607bdc3363ace1910c1cc2f9d38b50da39ee342925402677265b` | `61b5f00c75b9bcc3b80582ce9974a4c0d089e1572cc6f7e59735e01764a4e6b3` | `5e901ee1a4e8607bdc3363ace1910c1cc2f9d38b50da39ee342925402677265b` | nenhuma |
+| `backend/app/motor/approved_temporal.py` | `backend/app/approved_temporal.py` | `5ff76c025ac49f316eda555636e864c7b35d52c6d6786d64f09a912cb6b47458` | `d666ef11cfc534e7c31ffa7271becef351041697ae5242bf3efa8580ca572cea` | `45e444ebd6dc350c304bf1666cb096f1de38680f51c7157e091a69c6001a7a72` | linhas 124-134 removidas: `temporal_read` (adaptador de banco/HTTP) |
+| `backend/app/motor/lineage.py` | `backend/app/lineage.py` | `eca7d286c7c1a28cb3bbb7eadf15b206377b4463c5af083b322c53e2a1cd05b0` | `fd04c634ee0c61788748f2d248649a738ee77f39445764a651b02d7ecc42f317` | `eee5110c3aef204cb63a53d05c49cd217ee051691bc3bfd3729d8ec98367d03a` | só as linhas 25-36 (`canonical`, `hash_value`), sem mudança; imports reduzidos aos que elas usam |
+
+- **`approved_temporal.py`**: as linhas 1-123 são as do commit, byte a byte. As linhas 124-134
+  (duas em branco e `temporal_read`) saíram: a função importa `fastapi` e `approved_math_api`
+  (camada d, não portada) e chama o banco; o guarda `test_motor_puro.py` reprova isso. Ela só
+  envolve `build_temporal`, que ficou intacta. O equivalente vai para a rota da análise do
+  material (fora do motor). Conferido no porte com `git show 6b83059:backend/app/approved_temporal.py
+  | head -n 123`, que dá os mesmos bytes do arquivo portado; o sha256 portado acima trava o resultado.
+- **`lineage.py`**: `approved_temporal` usa só `lineage.hash_value`. O original tem 329 linhas
+  de linhagem com banco (P-8); aqui entram só as duas funções puras, com a mesma AST.
 
 ## Dados do motor
 

@@ -9,7 +9,7 @@
  */
 import { ArrowRight, Clock, Search, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { useBuscaPosicoes } from "@/api/hooks";
 import type { AtalhoBusca, PosicaoBusca } from "@/api/tipos";
@@ -81,6 +81,7 @@ function Grupo({ id, titulo, children }: { id: string; titulo: string; children:
 
 export function BuscaGlobal() {
   const navegar = useNavigate();
+  const local = useLocation();
   const recentes = useBuscasRecentes();
   const base = useId();
   const idLista = `${base}-lista`;
@@ -145,10 +146,14 @@ export function BuscaGlobal() {
   const carregandoTexto = temTexto && resultado === null;
   const nada = temTexto && !carregandoTexto && total === 0;
 
-  const irPara = (destino: string, lembrar: string | null) => {
+  const irPara = (destino: string, lembrar: string | null, guardarOrigem = false) => {
     if (lembrar) registrarBusca(lembrar);
     setAberto(false);
-    void navegar(destino);
+    // A análise do material volta para a página de onde a busca foi usada (com os filtros).
+    void navegar(
+      destino,
+      guardarOrigem ? { state: { de: `${local.pathname}${local.search}` } } : undefined,
+    );
   };
 
   const escolher = (opcao: Opcao) => {
@@ -162,8 +167,9 @@ export function BuscaGlobal() {
         return;
       case "posicao":
         irPara(
-          `/app/materiais?q=${encodeURIComponent(opcao.posicao.code)}`,
+          `/app/materiais/${opcao.posicao.material_id}/analise`,
           opcao.posicao.short_description,
+          true,
         );
         return;
       case "tela":

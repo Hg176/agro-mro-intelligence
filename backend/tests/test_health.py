@@ -47,6 +47,8 @@ def test_health_db_503_depois_de_downgrade(client: TestClient, owner_engine: Eng
         _sem_segredo(r.text)
 
         # Sem a tabela alembic_version (banco nunca migrado): mesma resposta.
+        # Desce até base antes: com mais de uma migração, "-1" deixa tabelas da 0001.
+        alembic_downgrade("base")
         with owner_engine.begin() as conn:
             conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
         r = client.get("/api/v1/health/db")

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { limparBuscasRecentes } from "@/componentes/busca/recentes";
+import { POSICOES } from "@/mocks/dados/posicoes";
 
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
 import { renderizarApp } from "../../../tests/utils/renderizar";
@@ -24,6 +25,11 @@ async function abrirBusca() {
 afterEach(() => limparBuscasRecentes());
 
 describe("BuscaGlobal", () => {
+  // Escolher uma posição abre a análise do material (lazy, com Recharts): pré-carrega.
+  beforeAll(async () => {
+    await import("@/telas/analise-material/TelaAnaliseMaterial");
+  }, 60_000);
+
   it("combobox ARIA fechado no início", async () => {
     const { campo } = await abrirBusca();
     expect(campo).toHaveAttribute("aria-expanded", "false");
@@ -107,7 +113,12 @@ describe("BuscaGlobal", () => {
       "true",
     );
     await usuario.keyboard("{Enter}");
-    await waitFor(() => expect(rotaAtual()).toBe("/app/materiais?q=000000660410"));
+    const id = POSICOES.find((p) => p.code === "000000660410")?.material_id;
+    await waitFor(() => expect(rotaAtual()).toBe(`/app/materiais/${id}/analise`));
+    // O "Voltar" da análise leva de volta para onde a busca foi usada.
+    expect(
+      await screen.findByRole("link", { name: "Voltar" }, { timeout: 10_000 }),
+    ).toHaveAttribute("href", "/app/visao-geral");
     expect(campo).toHaveAttribute("aria-expanded", "false");
   });
 
