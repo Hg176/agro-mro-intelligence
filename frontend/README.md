@@ -102,6 +102,15 @@ Dois assuntos separados, que podem ser combinados:
 
 Exemplo: `/app/materiais?plano=somente_leitura&mock=vazio`. O `?mock=` só afeta a rota da tela, não o `/me` nem a busca.
 
+**Analisar material** (`/app/materiais/:id/analise`): o mock é a saída do serviço real sobre a massa
+sintética do Laboratório R01, gerada por `tools/mock_analise_material.py` (rode de novo se a rota
+mudar). O material `6` abre o ALMOX-02 (saldo negativo); qualquer outro, o ALMOX-01. Só o NS de 95%
+foi gravado para a simulação. Estados extras: `?analise=sem_md` (422 sem datas nos Dados Mestres),
+`?analise=sem_lt` (leitura só física) e `?analise=nao_encontrado` (404).
+A rota real (`POST /api/v1/materials/{id}/analysis`) ainda não serve o front: sem login, o backend
+lê o workspace do cabeçalho `X-Workspace-Id` (só em dev/test), que o front não manda. Por isso
+`VITE_API_REAL="/materials"` responde 401 até o login existir.
+
 ### Ligar, desligar e trocar pela API real
 
 - `npm run dev` liga o mock (padrão).
