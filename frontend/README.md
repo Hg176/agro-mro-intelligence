@@ -109,6 +109,15 @@ No Importar dados, `?carga=falha` faz a gravação parar no meio: a tela mostra 
 
 Exceção de propósito: em Materiais, `?mock=erro` é o estado **erro de métricas** do design (o catálogo responde, sem saldo, PP nem classe). A falha do catálogo inteiro (500) é coberta pelo teste da tela.
 
+**Analisar material** (`/app/materiais/:id/analise`): o mock é a saída do serviço real sobre a massa
+sintética do Laboratório R01, gerada por `tools/mock_analise_material.py` (rode de novo se a rota
+mudar). O material `6` abre o ALMOX-02 (saldo negativo); qualquer outro, o ALMOX-01. Só o NS de 95%
+foi gravado para a simulação. Estados extras: `?analise=sem_md` (422 sem datas nos Dados Mestres),
+`?analise=sem_lt` (leitura só física) e `?analise=nao_encontrado` (404).
+A rota real (`POST /api/v1/materials/{id}/analysis`) ainda não serve o front: sem login, o backend
+lê o workspace do cabeçalho `X-Workspace-Id` (só em dev/test), que o front não manda. Por isso
+`VITE_API_REAL="/materials"` responde 401 até o login existir.
+
 ### Filtros de Materiais na URL
 
 Materiais lê a busca e os filtros da URL. É por ela que a Visão geral, a busca global e os cartões abrem a lista já filtrada (`src/rotas/links.ts`, `linkMateriais()`).

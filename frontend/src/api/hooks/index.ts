@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { analisarMaterial } from "@/api/analiseMaterial";
 import { buscarPosicoes } from "@/api/busca";
 import { listarGruposPadrao, listarUnidades } from "@/api/cadastros";
 import { obterColunas, obterPainelImportacao, obterProgresso } from "@/api/importacao";
@@ -9,7 +10,7 @@ import { obterImpacto, obterNivelServico, obterPreviaAdocao } from "@/api/nivelS
 import { obterPlanejamento } from "@/api/planejamento";
 import { obterRegras } from "@/api/regras";
 import { obterSessao } from "@/api/sessao";
-import type { Decimal, FiltroPlanejamento, NovoMaterial } from "@/api/tipos";
+import type { Decimal, FiltroPlanejamento, NovoMaterial, OpcoesAnalise } from "@/api/tipos";
 import { obterVisaoGeral } from "@/api/visaoGeral";
 
 /** GET /me. Usado pelo ProvedorSessao (F1-4); as telas leem a sessão por useSessao(). */
@@ -151,5 +152,18 @@ export function usePreviaAdocaoV3(aberta: boolean) {
     queryFn: ({ signal }) => obterPreviaAdocao(signal),
     enabled: aberta,
     staleTime: 0,
+  });
+}
+
+/**
+ * Análise do material. Mantém a resposta anterior na tela enquanto a nova chega (troca de NS
+ * ou de recorte), para o gráfico não piscar. Trocar de perfil não passa por aqui.
+ */
+export function useAnaliseMaterial(materialId: number | null, opcoes: OpcoesAnalise) {
+  return useQuery({
+    queryKey: chaves.analiseMaterial(materialId ?? 0, opcoes),
+    queryFn: ({ signal }) => analisarMaterial(materialId ?? 0, opcoes, signal),
+    placeholderData: keepPreviousData,
+    enabled: materialId !== null,
   });
 }

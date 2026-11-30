@@ -186,3 +186,31 @@ const relativoNumerico = new Intl.RelativeTimeFormat("pt-BR", { numeric: "always
 export function haDias(dias: number): string {
   return dias === 0 ? relativoAuto.format(0, "day") : relativoNumerico.format(-dias, "day");
 }
+
+const casasFmt = [0, 1, 2, 3, 4].map((casas) =>
+  comoTexto(
+    new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }),
+  ),
+);
+
+/**
+ * Exibição com casas fixas (só apresentação, contrato 0.4 §4.2: cobertura com 1 casa, giro
+ * com 2). "8.3333" → "8,3" com 1 casa. Não muda o valor da API nem entra em conta.
+ */
+export function decimalComCasas(valor: Decimal | null, casas: 0 | 1 | 2 | 3 | 4): string {
+  return valido(valor) ? (casasFmt[casas]?.format(valor) ?? TRACO) : TRACO;
+}
+
+/**
+ * Nível de serviço digitado em % → fração que a API espera, mexendo só no texto (sem conta):
+ * "95" → "0.95"; "97,5" → "0.975"; "50" → "0.50"; "0" → "0". Aceita zero ou de 50 a 99,99 com
+ * até duas casas, vírgula ou ponto. Fora do formato → null. A regra de verdade é do backend
+ * (422 com a mensagem).
+ */
+export function fracaoDoPercentualDigitado(texto: string): Decimal | null {
+  const limpo = texto.trim().replace(",", ".");
+  if (/^0(?:\.0{1,2})?$/.test(limpo)) return "0" as Decimal;
+  const m = /^([5-9]\d)(?:\.(\d{1,2}))?$/.exec(limpo);
+  if (!m) return null;
+  return `0.${m[1]}${m[2] ?? ""}` as Decimal;
+}

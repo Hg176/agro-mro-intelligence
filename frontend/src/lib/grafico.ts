@@ -10,3 +10,9 @@ export function alturaNoGrafico(valor: Decimal | null): number | null {
   if (valor === null || !/^-?\d+(?:\.\d+)?$/.test(valor)) return null;
   return Number(valor);
 }
+
+/** Saída desenhada para baixo do eixo (barras de entradas e saídas). Só geometria. */
+export function abaixoDoEixo(valor: Decimal | null): number | null {
+  const altura = alturaNoGrafico(valor);
+  return altura === null ? null : -altura;
+}

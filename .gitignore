@@ -43,3 +43,6 @@ frontend/coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Saídas de teste do backend (ex.: e41-comparisons.jsonl)
+backend/reports/

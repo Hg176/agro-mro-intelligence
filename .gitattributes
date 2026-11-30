@@ -25,6 +25,12 @@ Dockerfile  text eol=lf
 *.pdf       binary
 *.dump      binary
 
+# Oráculos e dados do motor copiados BYTE A BYTE do PC do Sander (CRLF).
+# Sem normalização de fim de linha: o .sha256 do E41 confere com os bytes CRLF.
+# (Estas linhas vêm depois de "*.json text eol=lf" e prevalecem.)
+backend/tests/fixtures/** -text
+backend/app/motor/data/** -text
+
 # Referência das telas aprovadas: cópia fiel de ../frontend-referencia.
 # Sem normalizar fim de linha (fica byte a byte como veio). Esta regra vem por
 # último para valer também sobre *.json acima.

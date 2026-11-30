@@ -1,5 +1,5 @@
 import type { ParametrosMateriais } from "@/api/materiais";
-import type { FiltroPlanejamento } from "@/api/tipos";
+import type { FiltroPlanejamento, OpcoesAnalise } from "@/api/tipos";
 
 /** Chaves do TanStack Query, num lugar só (para invalidar com segurança). */
 export const chaves = {
@@ -20,4 +20,6 @@ export const chaves = {
   adocaoV3: ["nivel-servico", "adocao-v3"] as const,
   colunasDoArquivo: (arquivoId: string) => ["importacao", "colunas", arquivoId] as const,
   progressoCarga: (cargaId: string) => ["importacao", "carga", cargaId] as const,
+  analiseMaterial: (id: number, o: OpcoesAnalise) =>
+    ["analise-material", id, o.service_level, o.visual_start, o.visual_end] as const,
 };

@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import health, materials
 from app.core.config import AppSettings, load_settings
 from app.db.base import make_engine, make_sessionmaker
 from app.db.migrations import code_head
@@ -48,4 +48,5 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.include_router(health.router, prefix=API_PREFIX)
+    app.include_router(materials.router, prefix=API_PREFIX)
     return app
