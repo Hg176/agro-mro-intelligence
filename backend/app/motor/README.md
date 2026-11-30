@@ -18,6 +18,10 @@ arquivos são os mesmos do protótipo.
 | `approved_service.py` + `data/approved_service_levels_v3.json` | approved_quantity | Nível de serviço: manual do cliente > matriz privada (chave ausente = sem valor) > matriz V3 de 75 casos; NS 0 é legítimo; XYZ ausente vira X efetivo, com aviso. |
 | `approved_inventory.py` | approved_quantity | `calculate_approved`: saldos e indicadores físicos, ES (5 métodos), PP (2), EM (3 na seleção + 4 só para comparação, incluindo o Poisson), cenários, precedência manual > cenário > Motor, quantum e conflito de EM manual abaixo do PP. |
 
+| `lineage.py` | — | Só `canonical` e `hash_value` (JSON canônico e sha256), extraídos do lineage do protótipo. |
+| `approved_temporal.py` | lineage | I05, a Trilha do estoque: projeta o resultado de `calculate_approved` em saldo diário (abertura, entradas, saídas, fechamento, oficial só no último dia) e meses, sem recalcular política. Saldo negativo fica negativo; sem abertura qualificada, o saldo é NC com motivo. |
+| `approved_material_sheet.py` | — | I03, a projeção da ficha: campos com regra (R01–R26), origem e estado (`available`/`zero`/`unavailable`/`conflict` com motivo) e os métodos por família com a regra R10–R23. Não tem fórmula. |
+
 Ordem do porte: P-1 `approved_quantity` → P-2 `analysis_context` → P-3 `classifications` +
 `approved_classifications` → P-4 `approved_service` + matriz → P-5 `approved_inventory`.
 
