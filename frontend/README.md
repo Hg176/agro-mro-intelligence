@@ -111,7 +111,9 @@ Exceção de propósito: em Materiais, `?mock=erro` é o estado **erro de métri
 
 **Analisar material** (`/app/materiais/:id/analise`): o mock é a saída do serviço real sobre a massa
 sintética do Laboratório R01, gerada por `tools/mock_analise_material.py` (rode de novo se a rota
-mudar). O material `6` abre o ALMOX-02 (saldo negativo); qualquer outro, o ALMOX-01. Só o NS de 95%
+mudar). Os ids são os do catálogo de Materiais (`src/mocks/dados/posicoes.ts`, 1 a 18), os mesmos da
+busca global e do Planejamento; id fora do catálogo responde 404. O material `6` abre o ALMOX-02
+(saldo negativo); qualquer outro, o ALMOX-01, com o "Rolamento fictício" do laboratório. Só o NS de 95%
 foi gravado para a simulação. Estados extras: `?analise=sem_md` (422 sem datas nos Dados Mestres),
 `?analise=sem_lt` (leitura só física) e `?analise=nao_encontrado` (404).
 A rota real (`POST /api/v1/materials/{id}/analysis`) ainda não serve o front: sem login, o backend

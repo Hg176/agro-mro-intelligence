@@ -2,6 +2,8 @@
  * Planejamento: os 13 casos e as 4 sugestões de Planejamento.dc.html. Códigos como texto
  * (zeros à esquerda), datas do design em UTC. É a fonte do handler, que guarda uma cópia
  * mutável para as ações (iniciar, exportar, confirmar aplicação).
+ * O material_id de cada caso e sugestão é o da posição no catálogo de Materiais (posicoes.ts),
+ * pelo código: o mesmo id da busca global, de Materiais e da análise do material.
  */
 import type {
   AntesDepois,
@@ -11,6 +13,7 @@ import type {
 } from "@/api/tipos";
 
 import { nomeDoLocal } from "./locais";
+import { posicao } from "./posicoes";
 import { d, iso } from "./util";
 
 const R = "Saldo abaixo do ponto de pedido; avaliar reposição e parâmetros.";
@@ -38,7 +41,7 @@ type Base = Pick<
 
 function caso(b: Base): CasoPlanejamento {
   return {
-    material_id: 500 + b.id,
+    material_id: posicao(b.code).material_id,
     location_name: nomeDoLocal(b.location),
     stale: false,
     motivo_desatualizado: null,
@@ -189,7 +192,7 @@ export const CASOS_PLANEJAMENTO: CasoPlanejamento[] = [
 
 export const SUGESTOES_PLANEJAMENTO: ItemParaIniciar[] = [
   {
-    material_id: 601,
+    material_id: posicao("000000472210").material_id,
     code: "000000472210",
     short_description: "Bucha do braço oscilante",
     location: "2001",
@@ -198,7 +201,7 @@ export const SUGESTOES_PLANEJAMENTO: ItemParaIniciar[] = [
     reorder_point: d("4"),
   },
   {
-    material_id: 602,
+    material_id: posicao("000001200083").material_id,
     code: "000001200083",
     short_description: "Sensor de rotação",
     location: "1001",
@@ -207,7 +210,7 @@ export const SUGESTOES_PLANEJAMENTO: ItemParaIniciar[] = [
     reorder_point: d("2"),
   },
   {
-    material_id: 603,
+    material_id: posicao("000000643391").material_id,
     code: "000000643391",
     short_description: "Mola do assento do operador",
     location: "2001",
@@ -216,7 +219,7 @@ export const SUGESTOES_PLANEJAMENTO: ItemParaIniciar[] = [
     reorder_point: d("5"),
   },
   {
-    material_id: 604,
+    material_id: posicao("000000159920").material_id,
     code: "000000159920",
     short_description: "Retentor 45 × 62 × 8",
     location: "1001",
