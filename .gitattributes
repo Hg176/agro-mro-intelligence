@@ -30,3 +30,8 @@ Dockerfile  text eol=lf
 # (Estas linhas vêm depois de "*.json text eol=lf" e prevalecem.)
 backend/tests/fixtures/** -text
 backend/app/motor/data/** -text
+
+# Referência das telas aprovadas: cópia fiel de ../frontend-referencia.
+# Sem normalizar fim de linha (fica byte a byte como veio). Esta regra vem por
+# último para valer também sobre *.json acima.
+docs/design/**  -text
