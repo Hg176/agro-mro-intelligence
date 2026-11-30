@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { reiniciarImagens } from "@/mocks/dados/imagensMaterial";
 import { servidorMock } from "@/mocks/servidor";
 
 // findBy*/waitFor esperam até 4 s: a suíte roda em paralelo e a busca tem debounce.
@@ -16,6 +17,8 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   servidorMock.resetHandlers();
+  // As fotos do mock vivem em memória: cada teste começa com as 2 do material 1.
+  reiniciarImagens();
   // Volta a URL da página (os parâmetros ?mock=, ?plano=, ?sessao= moram nela).
   globalThis.history?.replaceState(null, "", "/");
 });

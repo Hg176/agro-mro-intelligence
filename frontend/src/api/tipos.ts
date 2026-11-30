@@ -372,7 +372,12 @@ export type Posicao = {
    * null até o Sander decidir, e a tela mostra "—". Rota nova, a criar no backend.
    */
   abc_estoque: ClasseAbc | null;
+  /** Foto de capa (position 1) da ficha do material; null = sem foto. */
+  capa: CapaPosicao | null;
 };
+
+/** Miniatura da capa no cartão de Materiais (ImagemProtegida busca pela API). */
+export type CapaPosicao = { image_id: number; thumb_url: string };
 
 /** Filtros prontos de Materiais (chips com contagem). Contagem vem da API. */
 export type FiltroMateriais =
@@ -1220,3 +1225,151 @@ export type OpcoesAnalise = {
 
 /** 422 da análise: indisponível com os motivos do motor (ex.: sem datas no MD). */
 export type MotivoIndisponivel = { code: string; field: string; message: string };
+
+/* ------------------------------------------------------------------------------------------
+ * Ficha do material (GET /api/v1/materials/{id}/sheet) e fotos (/images)
+ * ---------------------------------------------------------------------------------------- */
+
+/** Foto de uma posição. position 1 = capa. URLs da própria API (com ?v= da versão). */
+export type ImagemMaterial = {
+  id: number;
+  position: number;
+  original_name: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  url: string;
+  thumb_url: string;
+};
+
+/** Valor do cadastro/MD: presente com origem, ou ND (não declarado), nunca zero. */
+export type ValorDeclarado = {
+  value: Decimal | number | string | null;
+  state: "available" | "zero" | "not_declared" | "unavailable";
+  source: string | null;
+  reason: string | null;
+};
+
+export type PerfilSalvo = {
+  value: PerfilDecisao;
+  name: string;
+  /** planning_parameter = gravado; reading_default = sem perfil salvo, lido no Motor. */
+  source: "planning_parameter" | "reading_default";
+  reason: string | null;
+};
+
+export type FaixaTermometro = {
+  kind: "below_safety" | "below_reorder" | "within_limits" | "above_maximum";
+  from_percent: Decimal;
+  to_percent: Decimal;
+};
+
+/** Régua do termômetro, pronta do backend (posições em % da largura). */
+export type EscalaTermometro = {
+  min: Decimal | null;
+  max: Decimal | null;
+  marks: { key: FamiliaPolitica; value: Decimal; percent: Decimal }[];
+  bands: FaixaTermometro[];
+  stock_percent: Decimal | null;
+};
+
+export type MesFicha = {
+  period: string;
+  start: DataIso;
+  end: DataIso;
+  days: number;
+  partial_month: boolean;
+  entries: Decimal | null;
+  outputs: Decimal | null;
+  closing: Decimal | null;
+  official: Decimal | null;
+  state: "available" | "partial" | "unavailable";
+  reason: string | null;
+};
+
+export type IndicadorFicha =
+  | "stock_quantity"
+  | "average_daily_consumption"
+  | "daily_demand_std_dev"
+  | "tmea_days"
+  | "average_stock"
+  | "coverage_days"
+  | "turnover";
+
+export type FichaMaterial = {
+  version: string;
+  mode: "read_only";
+  identity: {
+    id: number;
+    code: string;
+    location: string;
+    unit: string;
+    short_description: string;
+    locations: { material_id: number; location: string; current: boolean }[];
+  };
+  /** Cadastro técnico ainda não importado: null com motivo (a tela mostra o estado vazio). */
+  catalog: null;
+  catalog_reason: string;
+  saved_profile: PerfilSalvo;
+  images: ImagemMaterial[];
+  pending_orders: null;
+  pending_orders_reason: string;
+  availability: {
+    state: "available" | "partial" | "unavailable";
+    reason: string | null;
+    issues: MotivoIndisponivel[];
+    physical_only?: boolean;
+    physical_only_reason?: string | null;
+  };
+  period: { start: DataIso; end: DataIso; days: number } | null;
+  classes: {
+    abc: AnaliseMaterial["classes"]["abc"];
+    pqr_output: { value: ClassePqr | null };
+    pqr_entry: { value: string | null };
+    n_state: string;
+    xyz: AnaliseMaterial["classes"]["xyz"] | null;
+    purchasability: AnaliseMaterial["classes"]["purchasability"] | null;
+    warnings: string[];
+  };
+  service_level: {
+    value: Decimal | null;
+    status: string;
+    source: string | null;
+    case: string | null;
+    reason: string | null;
+    matrix_version: string | null;
+  } | null;
+  master_data: {
+    initial_stock: ValorDeclarado;
+    initial_stock_date: ValorDeclarado;
+    opening_balance_timing: ValorDeclarado;
+    final_stock: ValorDeclarado;
+    final_stock_date: ValorDeclarado;
+    accounting_price: ValorDeclarado;
+    maximum_stock_md: ValorDeclarado;
+    lead_time_days: ValorDeclarado;
+    lead_time_std_dev: ValorDeclarado;
+    review_period_days: ValorDeclarado;
+    package_multiple: ValorDeclarado;
+    period: { start: DataIso; end: DataIso; days: number } | null;
+    stock_value: CampoAnalise;
+    quantity_policy: AnaliseMaterial["parameters"]["quantity_policy"] | null;
+  };
+  thermometer: {
+    state: "available" | "partial" | "unavailable";
+    missing: string[];
+    stock?: CampoAnalise;
+    limits: Record<FamiliaPolitica, CampoAnalise> | null;
+    scale: EscalaTermometro;
+    reason: string | null;
+  };
+  monthly: {
+    status: "available" | "partial" | "unavailable";
+    reason: string | null;
+    rows: MesFicha[];
+    warnings: string[];
+  };
+  physical: Record<IndicadorFicha, CampoAnalise>;
+  situation: SituacaoSaldo;
+  summary_sentence: TrechoFrase[];
+};
