@@ -132,7 +132,11 @@ legado (anterior ao motor aprovado) ou de itens que o Sander disse que vão sair
 | P-4 `approved_service` + matriz V3 | ✅ feito no B2 | `backend/app/motor/data/`, `tests/motor/test_p4_servico.py`, oráculos do E41 no manifesto |
 | P-5 `approved_inventory` | ✅ feito no B2 | `tests/motor/test_p5_estoque.py`, `test_p5_e41.py` (42 casos), `test_assinatura_r_lt.py` |
 | Golden Master V3 (régua do porte) | ✅ feito no B2 | `tools/golden_v3/`, `backend/tests/fixtures/golden_master_v3.json` (124 casos, igualdade exata) |
-| P-6 a P-9 | ⚪ pendentes | — |
+| I05 `approved_temporal` + I03 `approved_material_sheet` (+ `lineage` puro) | ✅ análise do material (30/11) | `backend/app/motor/`, `tests/motor/test_analise_material.py` (massa do Laboratório R01) |
+| P-6 | ⚪ pendente | — |
+| P-7 | 🟡 mínimo (análise do material, 30/11) | migração `0002`: `materials`, `material_master_data`, `movements`, `planning_parameters`, só as colunas que o motor lê; LT/R/NS/cenário sem default (4.1); FK composta (workspace_id, material_id). Faltam as demais tabelas e colunas do cadastro |
+| P-8 | 🟡 só a leitura da análise | `backend/app/services/analise_material.py` (sem linhagem P2, sem matriz privada, cortes padrão) |
+| P-9 | 🟡 uma rota | `POST /api/v1/materials/{id}/analysis`; workspace por `X-Workspace-Id` só em dev/test até existir login (`app/api/deps.py`) |
 
 Proveniência e sha256 de cada arquivo portado: `backend/app/motor/PROVENIENCIA.md`. Única linha de
 código alterada no núcleo: `approved_inventory.py:45` (assinatura, decisão 5).
