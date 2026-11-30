@@ -43,14 +43,7 @@ import {
   SelosDaPosicao,
   TabelaPerfis,
 } from "./Secoes";
-import {
-  MOTIVO_FICHA_EM_BREVE,
-  MOTIVO_PLANO_EM_BREVE,
-  NOTA_PLANO,
-  ORDEM_PERFIS,
-  PERFIS,
-  textoDoMotivo,
-} from "./textos";
+import { MOTIVO_PLANO_EM_BREVE, NOTA_PLANO, ORDEM_PERFIS, PERFIS, textoDoMotivo } from "./textos";
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ERRO_NS = "Informe zero ou um nível de 50% a menos de 100%, com até duas casas.";
@@ -272,12 +265,13 @@ function Conteudo({ analise, perfil }: { analise: AnaliseMaterial; perfil: Perfi
       <TabelaPerfis analise={analise} ativo={perfil} />
       <ComoOMotorChegou perfil={p} unidade={analise.identity.unit} />
       <NumerosDaAnalise analise={analise} />
-      <Acoes perfil={perfil} />
+      <Acoes perfil={perfil} materialId={analise.identity.id} />
     </>
   );
 }
 
-function Acoes({ perfil }: { perfil: PerfilDecisao }) {
+function Acoes({ perfil, materialId }: { perfil: PerfilDecisao; materialId: number }) {
+  const local = useLocation();
   return (
     <section aria-label="Ações" className="flex flex-col gap-2 border-t border-borda pt-5">
       <div className="flex flex-wrap items-start gap-3">
@@ -290,21 +284,18 @@ function Acoes({ perfil }: { perfil: PerfilDecisao }) {
             Levar o perfil {PERFIS[perfil].nome} para o plano
           </Botao>
         </AcaoProtegida>
-        <Botao
-          variant="secundario"
-          aria-disabled="true"
-          aria-describedby="motivo-ficha"
-          onClick={(e) => e.preventDefault()}
-        >
-          Abrir a ficha do material
+        <Botao variant="secundario" asChild>
+          <Link
+            to={`/app/materiais/${materialId}`}
+            state={{ de: `${local.pathname}${local.search}` }}
+          >
+            Abrir a ficha do material
+          </Link>
         </Botao>
       </div>
       <p className="text-corpo-s text-tinta-600">{NOTA_PLANO}</p>
       <p id="motivo-plano" className="text-corpo-s text-tinta-500">
         Em breve: {MOTIVO_PLANO_EM_BREVE}
-      </p>
-      <p id="motivo-ficha" className="text-corpo-s text-tinta-500">
-        Em breve: {MOTIVO_FICHA_EM_BREVE}
       </p>
     </section>
   );

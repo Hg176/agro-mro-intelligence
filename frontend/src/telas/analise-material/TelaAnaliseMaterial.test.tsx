@@ -253,15 +253,16 @@ describe("Analisar material", () => {
     );
   });
 
-  it("ação principal única, em breve, sem gravar nada", async () => {
+  it("ação principal única, em breve, sem gravar nada; a ficha abre com volta para cá", async () => {
     await abrir();
     const acoes = screen.getByRole("region", { name: "Ações" });
     const principal = within(acoes).getByRole("button", { name: /Levar o perfil Motor Agro MRO/ });
     expect(principal).toHaveAttribute("aria-disabled", "true");
     expect(principal).toHaveAccessibleDescription(/Em breve/);
-    expect(
-      within(acoes).getByRole("button", { name: "Abrir a ficha do material" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    expect(within(acoes).getByRole("link", { name: "Abrir a ficha do material" })).toHaveAttribute(
+      "href",
+      "/app/materiais/1",
+    );
   });
 
   it("em 390 px as tabelas largas rolam dentro do próprio quadro, não a página", async () => {

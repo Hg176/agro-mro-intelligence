@@ -122,4 +122,3 @@ export const NOTA_PLANO =
   "Levar para o plano cria uma simulação no Planejamento. Nada é aplicado no ERP.";
 export const MOTIVO_PLANO_EM_BREVE =
   "Disponível quando o Planejamento entrar no produto. Por enquanto, nada é criado.";
-export const MOTIVO_FICHA_EM_BREVE = "A ficha do material ainda não existe.";
