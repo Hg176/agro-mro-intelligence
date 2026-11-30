@@ -5,12 +5,19 @@ import { http, HttpResponse } from "msw";
 
 import type { ConclusaoPlanejamento } from "@/api/tipos";
 import { fraseDaConclusao } from "@/componentes/FaixaConclusao";
+import { CASOS_PLANEJAMENTO, SUGESTOES_PLANEJAMENTO } from "@/mocks/dados/planejamento";
+import { POSICOES } from "@/mocks/dados/posicoes";
 import { reiniciarPlanejamento } from "@/mocks/handlers/planejamento";
 import { servidorMock } from "@/mocks/servidor";
 import { renderizarApp } from "../../../tests/utils/renderizar";
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
 
 import { FRASES_PLANEJAMENTO } from "./textos";
+
+// "Examinar e planejar" abre a análise do material (lazy, com Recharts): pré-carrega.
+beforeAll(async () => {
+  await import("@/telas/analise-material/TelaAnaliseMaterial");
+}, 60_000);
 
 beforeEach(() => {
   reiniciarPlanejamento();
@@ -32,6 +39,8 @@ async function abrirComFila(pagina = "") {
 const casos = () => within(screen.getByRole("list", { name: "Casos" })).getAllByRole("listitem");
 const caso = (descricao: string) =>
   casos().find((c) => within(c).queryByRole("heading", { name: descricao }))!;
+/** material_id da posição no catálogo de Materiais (o mesmo da busca e da análise). */
+const idNoCatalogo = (code: string) => POSICOES.find((p) => p.code === code)!.material_id;
 
 describe("Planejamento: fila com o mock", () => {
   it("frase, resumo, filtros com contagem da API e os 12 casos em aberto", async () => {
@@ -78,7 +87,7 @@ describe("Planejamento: fila com o mock", () => {
     expect(rolamento).toHaveTextContent("▲A validar");
     expect(within(rolamento).getByRole("link", { name: /Examinar e planejar/ })).toHaveAttribute(
       "href",
-      "/app/materiais/501/analise",
+      `/app/materiais/${idNoCatalogo("000000123456")}/analise`,
     );
 
     expect(caso("Filtro de ar primário")).toHaveTextContent(
@@ -97,25 +106,36 @@ describe("Planejamento: fila com o mock", () => {
     expect(within(caso("Junta homocinética")).queryByLabelText(/Proposta/)).not.toBeInTheDocument();
   });
 
-  it("Examinar e planejar abre a análise do material e guarda a volta com o filtro", async () => {
+  it("Planejamento → análise → Voltar: abre o mesmo material e volta no mesmo filtro", async () => {
     await abrirComFila();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("button", { name: /^Exportados/ }));
     await waitFor(() => expect(casos()).toHaveLength(1));
-    expect(screen.getByTestId("rota-atual")).toHaveTextContent("/app/planejamento?filtro=exported");
+    const rota = screen.getByTestId("rota-atual");
+    expect(rota).toHaveTextContent("/app/planejamento?filtro=exported");
 
+    // Ida: o link usa o id do catálogo, que a análise conhece (fora dele seria 404).
     await usuario.click(
       within(caso("Filtro separador de combustível")).getByRole("link", {
         name: /Examinar e planejar/,
       }),
     );
-    const rota = screen.getByTestId("rota-atual");
-    await waitFor(() => expect(rota).toHaveTextContent("/app/materiais/507/analise"));
-    expect(rota).toHaveAttribute("data-de", "/app/planejamento?filtro=exported");
-  });
+    const id = idNoCatalogo("000000660410");
+    await waitFor(() => expect(rota).toHaveTextContent(`/app/materiais/${id}/analise`));
+    expect(
+      await screen.findByRole(
+        "list",
+        { name: "O que o perfil escolhido propõe" },
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/não existe no seu espaço/)).not.toBeInTheDocument();
 
-  it("o Voltar para state.de reabre o Planejamento no mesmo filtro", async () => {
-    renderizarApp("/app/planejamento?filtro=exported");
+    // Volta: o "Voltar" da página da análise reabre o Planejamento no filtro Exportados.
+    const voltar = screen.getByRole("link", { name: "Voltar" });
+    expect(voltar).toHaveAttribute("href", "/app/planejamento?filtro=exported");
+    await usuario.click(voltar);
+    await waitFor(() => expect(rota).toHaveTextContent("/app/planejamento?filtro=exported"));
     await screen.findByRole("list", { name: "Casos" });
     expect(screen.getByRole("button", { name: /^Exportados/ })).toHaveAttribute(
       "aria-pressed",
@@ -123,6 +143,14 @@ describe("Planejamento: fila com o mock", () => {
     );
     await waitFor(() => expect(casos()).toHaveLength(1));
     expect(caso("Filtro separador de combustível")).toBeInTheDocument();
+  });
+
+  it("mock: casos e sugestões usam o material_id do catálogo, com o mesmo código e local", () => {
+    for (const item of [...CASOS_PLANEJAMENTO, ...SUGESTOES_PLANEJAMENTO]) {
+      const noCatalogo = POSICOES.find((p) => p.material_id === item.material_id);
+      expect(noCatalogo, item.code).toBeDefined();
+      expect([noCatalogo?.code, noCatalogo?.location]).toEqual([item.code, item.location]);
+    }
   });
 
   it("trocar o filtro pede a fila filtrada à API", async () => {

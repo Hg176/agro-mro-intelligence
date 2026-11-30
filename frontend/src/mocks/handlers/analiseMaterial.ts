@@ -4,6 +4,8 @@
  * As respostas são a saída do SERVIÇO REAL sobre a massa sintética do Laboratório R01, gravada
  * por tools/mock_analise_material.py: mesma forma e mesmos números da API. O mock só escolhe
  * qual resposta devolver:
+ *   - o id tem de existir no catálogo de Materiais (posicoes.ts, os mesmos ids da busca e do
+ *     Planejamento); id fora do catálogo → 404, como no backend;
  *   - material 6 → 000100 · ALMOX-02 (saldo negativo); qualquer outro → 000100 · ALMOX-01
  *     (no mock toda posição abre o "Rolamento fictício" do laboratório);
  *   - service_level "0.95" → NS simulado de 95%; outro valor válido → 422 do mock (só 95% foi
@@ -20,6 +22,7 @@ import { http, HttpResponse } from "msw";
 import type { AnaliseMaterial } from "@/api/tipos";
 import { aplicarEstadoTela } from "@/mocks/cenario";
 import gravado from "@/mocks/dados/analiseMaterial.json";
+import { POSICOES } from "@/mocks/dados/posicoes";
 
 type Gravado = Record<
   "almox01_matriz" | "almox01_ns95" | "almox02_matriz" | "almox02_ns95" | "almox01_sem_lt",
@@ -57,7 +60,9 @@ export const handlersAnaliseMaterial = [
     const pronto = await aplicarEstadoTela();
     if (pronto) return pronto;
     const cenario = cenarioDaPagina();
-    if (cenario === "nao_encontrado") {
+    const id = String(params.id);
+    const noCatalogo = POSICOES.some((p) => String(p.material_id) === id);
+    if (cenario === "nao_encontrado" || !noCatalogo) {
       return HttpResponse.json(
         { detail: { code: "material_not_found", message: "Material não encontrado." } },
         { status: 404 },
@@ -65,7 +70,6 @@ export const handlersAnaliseMaterial = [
     }
     if (cenario === "sem_md") return HttpResponse.json(SEM_MD, { status: 422 });
 
-    const id = String(params.id);
     const corpo = ((await request.json().catch(() => ({}))) ?? {}) as Corpo;
     const ns = corpo.service_level ?? null;
     if (ns !== null && ns !== "0.95") {
