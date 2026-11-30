@@ -11,7 +11,8 @@ No início da sessão:
      UPLOAD_DIR vira uma pasta temporária só desta sessão (apagada no fim);
   3. alembic downgrade base + upgrade head como agro_owner.
 Antes de cada teste: TRUNCATE ... RESTART IDENTITY CASCADE em todas as tabelas
-do schema public menos alembic_version, como agro_owner (o agro_app não tem TRUNCATE).
+do schema public menos alembic_version, como agro_owner (o agro_app não tem TRUNCATE),
+e a pasta UPLOAD_DIR esvaziada (os ids recomeçam, então os caminhos se repetiriam).
 Nada de banco por template (o agro_owner não tem CREATEDB) nem criação a partir da metadata.
 
 Teste pulado, xfail ou xpass faz a sessão falhar (pytest_sessionfinish).
@@ -131,9 +132,20 @@ def _truncate_all(owner_engine: Engine) -> None:
             conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
 
 
+def _esvaziar_uploads() -> None:
+    pasta = os.environ["UPLOAD_DIR"]
+    assert "agro-mro-uploads-teste-" in pasta, "UPLOAD_DIR dos testes não é a pasta temporária"
+    for item in os.scandir(pasta):
+        if item.is_dir(follow_symlinks=False):
+            shutil.rmtree(item.path)
+        else:
+            os.unlink(item.path)
+
+
 @pytest.fixture(autouse=True)
 def clean_data(migrated_schema: None, owner_engine: Engine) -> None:
     _truncate_all(owner_engine)
+    _esvaziar_uploads()
 
 
 # --- aplicação --------------------------------------------------------------------
