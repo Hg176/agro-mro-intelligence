@@ -11,7 +11,7 @@
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Package } from "lucide-react";
-import { useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 
 import { ApiErro } from "@/api/cliente";
 import { chaves } from "@/api/chaves";
@@ -68,6 +68,13 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
   const [erro, setErro] = useState<string | null>(null);
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
   const [arrastando, setArrastando] = useState(false);
+  // Depois de remover, o foco vai para o primeiro espaço da galeria quando a lista nova chegar.
+  const focarGaleria = useRef(false);
+  useEffect(() => {
+    if (!focarGaleria.current) return;
+    focarGaleria.current = false;
+    miniaturas.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [imagens]);
 
   const selecionada = imagens.find((f) => f.id === selecionadaId) ?? imagens[0] ?? null;
   const indice = selecionada ? imagens.indexOf(selecionada) : -1;
@@ -90,7 +97,10 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
       if (acao.tipo === "enviar" || acao.tipo === "trocar")
         setSelecionadaId(resultado[0]?.id ?? null);
       if (acao.tipo === "capa") setSelecionadaId(acao.ids[0] ?? null);
-      if (acao.tipo === "remover") setSelecionadaId(null);
+      if (acao.tipo === "remover") {
+        setSelecionadaId(null);
+        focarGaleria.current = true;
+      }
       setAviso(
         acao.tipo === "enviar" && imagens.length === 0
           ? "Foto enviada. Ela já é a capa do cartão em Materiais."
@@ -100,10 +110,6 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
         cliente.invalidateQueries({ queryKey: chaves.fichaMaterial(materialId) }),
         cliente.invalidateQueries({ queryKey: chaves.todosMateriais }),
       ]);
-      if (acao.tipo === "remover") {
-        // O botão "Remover" some com a foto: o foco volta para o primeiro espaço da galeria.
-        miniaturas.current?.querySelector<HTMLButtonElement>("button")?.focus();
-      }
     },
     onError: (e) => {
       setErro(
