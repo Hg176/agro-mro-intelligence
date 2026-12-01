@@ -105,7 +105,7 @@ legado (anterior ao motor aprovado) ou de itens que o Sander disse que vão sair
 | `report_periods.py` | 129 | models | `test_report_periods.py` (legado, substituído pela janela do MD, D-03) |
 | `reference_data.py` | 59 | models | — (semeia unidades/grupos no startup) |
 | `export_renderers.py` | 269 | approved_exports | `test_approved_exports_i07.py` (openpyxl, reportlab) |
-| `security.py` | 54 | — | `test_security_configuration.py` e 3 outros (token HMAC próprio, PBKDF2) |
+| `security.py` | 54 | — | `test_security_configuration.py` e 3 outros (token HMAC próprio, PBKDF2). **Não portado** (login de produção, 01/12/2026): sessão no servidor + Argon2id |
 | `notifications.py` | 43 | — | — (SMTP) |
 
 ### (d) Rotas e HTTP
@@ -136,7 +136,7 @@ legado (anterior ao motor aprovado) ou de itens que o Sander disse que vão sair
 | P-6 | ⚪ pendente | — |
 | P-7 | 🟡 mínimo (análise do material, 30/11) | migração `0002`: `materials`, `material_master_data`, `movements`, `planning_parameters`, só as colunas que o motor lê; LT/R/NS/cenário sem default (4.1); FK composta (workspace_id, material_id). Migração `0003` (ficha do material, 30/11): `material_images` (até 3 por posição, capa = position 1, UNIQUE da posição adiada para reordenar). Faltam as demais tabelas e colunas do cadastro |
 | P-8 | 🟡 só a leitura da análise | `backend/app/services/analise_material.py` (sem linhagem P2, sem matriz privada, cortes padrão) |
-| P-9 | 🟡 uma rota | `POST /api/v1/materials/{id}/analysis`; workspace por `X-Workspace-Id` só em dev/test até existir login (`app/api/deps.py`) |
+| P-9 | 🟡 auth/tenant de produção feito (login, 01/12/2026); rotas de domínio parciais | Migração `0004`: `users` + `workspace_members` (papel) + `user_sessions` + `login_attempts`, `workspaces.plan_state`. Sessão por cookie HttpOnly no servidor (sha256 do token), Argon2id, bloqueio de tentativas, CSRF por cabeçalho + Origin, cache privado. Workspace só da sessão (`app/api/deps.py`: `workspace_atual` → `Contexto`; `exigir(permissao)`); X-Workspace-Id extinto. Guardas: toda rota `/api/v1` exige login (`test_rotas_exigem_login.py`) e acesso cruzado 404 nas rotas de material e foto. Rotas: sessão, `/me`, análise, ficha e fotos. Faltam as rotas de matemática agregada, linhagem, planejamento e exportação, e RLS |
 
 Proveniência e sha256 de cada arquivo portado: `backend/app/motor/PROVENIENCIA.md`. Única linha de
 código alterada no núcleo: `approved_inventory.py:45` (assinatura, decisão 5).
@@ -276,7 +276,7 @@ no B2 lendo o código portado (idêntico ao 6b83059):
 
 ### 4.6 `workspace_id` anulável no protótipo
 
-- `models.py:23` (`users`): `workspace_id` anulável. Vira tabela de membros (tarefa de login).
+- `models.py:23` (`users`): `workspace_id` anulável. **Feito** (login, 01/12/2026): virou `users` (identidade global, sem CPF) + `workspace_members` (papel dono | analista | leitura).
 - `models.py:56` (`units_of_measure`) e `models.py:67` (`merchandise_groups`):
   `workspace_id` NULL significa "padrão global". O guarda do B1 exige `workspace_id NOT NULL`.
   **Decisão técnica do Hugo no P-7:** tabela global separada (na allowlist, com motivo)
@@ -305,7 +305,7 @@ no B2 lendo o código portado (idêntico ao 6b83059):
 ### 4.9 Outros pontos já conhecidos, confirmados no código
 
 - `database.py:7`: padrão `sqlite:///./agro_mro.db`. No produto não existe modo SQLite.
-- `security.py`: token próprio (HMAC) e PBKDF2; auth de produção é tarefa futura (CONTEXTO §20.1).
+- `security.py`: token próprio (HMAC) e PBKDF2. **Não portado**: o login de produção (01/12/2026) usa sessão no servidor com cookie HttpOnly e Argon2id (`app/core/senhas.py`, `app/services/autenticacao.py`).
 - `tools/db_parity/ORACLE_MANIFEST.sha256` diz "será preenchido no B1", mas o B1 não copia
   oráculo: o preenchimento passa para os passos P-4 a P-6.
 

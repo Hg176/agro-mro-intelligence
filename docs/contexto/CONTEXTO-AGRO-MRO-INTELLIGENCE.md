@@ -750,10 +750,12 @@ O que ainda depende do Sander ou de dados reais antes de recomendação comercia
 
 - O protótipo foi feito por IA e **nunca passou por revisão de segurança de produção**. O próprio plano lista "segurança e acessibilidade produtivas" como ressalva aberta.
 - Pontos a revisar antes de qualquer cliente real: autenticação (hoje e-mail e senha), sessão, CORS, CSP, rate limit, segredos e variáveis de ambiente, uploads de planilha (tamanho, tipo, fórmulas maliciosas em XLSX/CSV), injeção em exportações (CSV/Excel injection), logs sem dado sensível, dependências.
+- **Resolvido no login de produção (01/12/2026, decisões do Hugo):** sessão no servidor com cookie `agro_sessao` HttpOnly, SameSite=Lax, Path=/api, Secure em produção (o banco guarda só sha256 do token; 12 h / 7 dias, ou 30 / 90 dias com "manter conectado"); senha Argon2id (8 a 128); **bloqueio de tentativas** (5 por e-mail e 30 por IP em 15 min, e-mail guardado só como hash); CSRF por cabeçalho `X-Requested-With` + `Origin` em `APP_ORIGENS`, sem CORS; `Cache-Control: private, no-store` e `Vary: Cookie` em toda a API; 422 sem ecoar o corpo; log de login sem e-mail, senha ou token. Operação em `docs/operacao/usuarios.md`.
+- **Segue aberto:** recuperação de senha, link de acesso e verificação por e-mail, cadastro pelo site, convite pela tela, SSO/2FA, CSP e cabeçalhos do Nginx, `--proxy-headers` atrás do Nginx (anotado em `usuarios.md`), RLS, tela Minha conta, estados bloqueado/cancelado e a cobrança.
 - **Cache autenticado** foi apontado como risco na E50 (service worker / modo offline). Política offline autenticada ainda é decisão pendente.
 - Histórico do Hugo: no laboratório de pagamento, **uma chave de sandbox vazou no histórico do git**. Regra: nenhum segredo em commit, nunca.
 - Estorno no gateway exige confirmação por código no celular do administrador.
-- **Token Bearer em `localStorage`** (D01.2): vulnerável a XSS. Para produção, avaliar cookie `HttpOnly` + `Secure` + `SameSite` ou token curto com refresh, e CSP rígida.
+- **Token Bearer em `localStorage`** (D01.2): vulnerável a XSS. **Resolvido** (01/12/2026): o produto usa sessão no servidor com cookie HttpOnly; o front nunca vê o token. CSP rígida segue aberta.
 - `users.cpf` e e-mail são dados pessoais (LGPD): definir base legal, retenção e a exclusão em cascata no cancelamento.
 - Upload aceita até 15 MiB de XLSX/CSV/TXT e preserva o original: validar tipo real, limitar linhas e tratar o arquivo como não confiável.
 - Imagens de material em disco local (`UPLOAD_DIR`): em produção, storage privado com URL assinada e checagem de workspace.
@@ -761,6 +763,7 @@ O que ainda depende do Sander ou de dados reais antes de recomendação comercia
 
 ### 15.2 Multi-tenant
 
+- **Atualização (login, 01/12/2026):** o produto já tem `users` + `workspace_members` com papel (dono | analista | leitura), `workspaces.plan_state` (demonstracao | ativo | somente_leitura) e permissões papel ∩ plano calculadas só no backend. O workspace vem **só da sessão**, e a pertença é conferida a cada requisição (tirar alguém do espaço vale na hora). Toda rota `/api/v1` exige login (guarda no CI) e as rotas com recurso têm teste de acesso cruzado (404). O parágrafo abaixo descreve o **protótipo**.
 - Hoje o isolamento é por **workspace**, com `current_user` delimitando o espaço nas rotas. Quase toda tabela tem `workspace_id`, e as chaves compostas de linhagem (`id + workspace_id`) reforçam o vínculo. Mas é **um usuário por workspace** (`users.workspace_id`, que aceita NULL): convidar colegas para o mesmo espaço, papéis (admin, analista, leitura) e o estado "somente leitura" por inadimplência **não existem no modelo** e terão de ser criados. Funciona no protótipo, mas **não está certificado para operação** (D-01: "estrutura inspecionada; não é certificação de isolamento operacional").
 - Riscos: rota nova que esquece o filtro de workspace, consulta agregada que cruza espaços, cache compartilhado, arquivos exportados acessíveis por URL previsível, jobs em background sem contexto de tenant.
 - Recomendação: isolamento **no banco** (PostgreSQL com `workspace_id` em todas as tabelas + Row Level Security, ou schema por tenant), testes automatizados de "usuário A não vê dado de B" em toda rota, e o tenant vindo do token, nunca do corpo da requisição.
@@ -901,8 +904,8 @@ Para o **Sander** (domínio):
 
 Para o **Hugo** (técnico):
 - Manter FastAPI ou migrar o backend? Onde hospedar? PostgreSQL gerenciado ou próprio?
-- Estratégia de multi-tenant (RLS, schema por tenant, coluna + filtro obrigatório).
-- Autenticação de produção (e-mail e senha + verificação, magic link, OAuth?).
+- Estratégia de multi-tenant (RLS, schema por tenant, coluna + filtro obrigatório). *Parcial (01/12/2026): coluna + filtro obrigatório pelo workspace da sessão, guarda de login e acesso cruzado; RLS segue aberta.*
+- Autenticação de produção (e-mail e senha + verificação, magic link, OAuth?). *Parcial (01/12/2026): e-mail e senha com sessão por cookie, membros com papel e bloqueio de tentativas; verificação e recuperação por e-mail, magic link e OAuth seguem abertos.*
 - Limite técnico da demonstração (10 itens) e do plano pago (volume de SKU + Local por espaço).
 - Quando trazer a cobrança Asaas para o produto.
 - Organização do repositório: o Hugo trabalha num fork/clone próprio e sincroniza com o do Sander, ou um repositório único com branches?
