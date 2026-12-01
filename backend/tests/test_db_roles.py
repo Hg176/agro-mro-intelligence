@@ -47,7 +47,7 @@ def test_fuso_padrao_do_papel_e_do_banco_e_utc_sem_ajuda_da_conexao(app_engine: 
 def test_agro_app_faz_dml_em_workspaces(app_engine: Engine) -> None:
     with app_engine.begin() as conn:
         wid = conn.execute(
-            text("INSERT INTO workspaces (name) VALUES ('Espaço sintético') RETURNING id")
+            text("INSERT INTO workspaces (name, plan_state) VALUES ('Espaço sintético', 'ativo') RETURNING id")
         ).scalar_one()
         assert conn.execute(text("SELECT name FROM workspaces WHERE id = :i"), {"i": wid}).scalar_one() == (
             "Espaço sintético"

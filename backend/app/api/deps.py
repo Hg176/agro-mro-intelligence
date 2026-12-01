@@ -1,34 +1,105 @@
-"""Dependências comuns das rotas.
+"""Dependências comuns das rotas: sessão (cookie), espaço atual, permissões e relógio.
 
-``workspace_atual``: de qual workspace é a requisição. TEMPORÁRIO até existir login
-(decisão do Hugo, 30/11/2026): em APP_ENV dev/test o workspace vem do cabeçalho
-``X-Workspace-Id``; em prod a rota responde 503 e não lê nada, porque sem autenticação
-não há como saber de quem é o dado. Quando o login entrar, só esta função muda: as rotas
-já recebem o workspace por ela e filtram tudo por ele.
+O workspace vem SÓ da sessão (D11-A01, decisão do Hugo 01/12/2026). Não existe mais cabeçalho de
+workspace em nenhum ambiente, nem atalho de teste aqui.
+
+- ``sessao_atual``: lê o cookie ``agro_sessao``, valida a sessão no banco e renova o last_seen
+  (no máximo a cada 5 min). Faltou ou expirou: 401 ``sessao_expirada``.
+- ``workspace_atual``: exige espaço escolhido na sessão E confere, a cada requisição, que o
+  usuário ainda é membro (tirar alguém do espaço vale na hora). Sem espaço (ou não é mais
+  membro): 409 ``espaco_nao_escolhido``. Devolve o ``Contexto`` (user, workspace, papel, plano,
+  permissões).
+- ``exigir(permissao)``: 403 ``sem_permissao`` quando o papel ou o plano não permitem.
+- ``relogio``: o "agora" das rotas de autenticação (os testes trocam por dependency_overrides).
+
+Cada dependência termina a própria transação (commit da renovação ou rollback): as rotas de
+leitura abrem ``SET TRANSACTION READ ONLY``, que só vale antes de qualquer consulta.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy.orm import Session
 
-CABECALHO = "X-Workspace-Id"
+from app.core.permissoes import PERMISSOES
+from app.db.base import get_db
+from app.services import autenticacao as auth
+
+COOKIE_SESSAO = "agro_sessao"
+
+
+def relogio() -> datetime:
+    return auth.agora_utc()
+
+
+@dataclass(frozen=True)
+class SessaoAtual:
+    sessao_id: int
+    user_id: int
+    workspace_id: int | None
+    nome: str
+    email: str
+
+
+@dataclass(frozen=True)
+class Contexto:
+    user_id: int
+    workspace_id: int
+    papel: str
+    plan_state: str
+    permissoes: dict[str, bool]
+    sessao: SessaoAtual
+
+
+def sessao_atual(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    agora: Annotated[datetime, Depends(relogio)],
+) -> SessaoAtual:
+    lido = auth.ler_sessao(db, request.cookies.get(COOKIE_SESSAO), agora=agora)
+    if lido is None:
+        db.rollback()
+        raise HTTPException(
+            401, {"code": "sessao_expirada", "message": "Sua sessão terminou. Entre de novo para continuar."}
+        )
+    sessao, usuario = lido
+    renovou = auth.renovar(sessao, agora=agora)
+    dados = SessaoAtual(sessao.id, usuario.id, sessao.workspace_id, usuario.name, usuario.email)
+    if renovou:
+        db.commit()
+    else:
+        db.rollback()
+    return dados
 
 
 def workspace_atual(
-    request: Request,
-    x_workspace_id: Annotated[str | None, Header(alias=CABECALHO)] = None,
-) -> int:
-    if request.app.state.settings.APP_ENV == "prod":
+    sessao: Annotated[SessaoAtual, Depends(sessao_atual)],
+    db: Annotated[Session, Depends(get_db)],
+) -> Contexto:
+    espaco = (auth.espaco_do_membro(db, sessao.user_id, sessao.workspace_id)
+              if sessao.workspace_id is not None else None)
+    db.rollback()
+    if espaco is None:
         raise HTTPException(
-            503,
-            {"code": "authentication_unavailable",
-             "message": "Esta rota depende do login, que ainda não existe."},
+            409, {"code": "espaco_nao_escolhido", "message": "Escolha um espaço para continuar."}
         )
-    if x_workspace_id is None or not x_workspace_id.isdigit() or int(x_workspace_id) <= 0:
-        raise HTTPException(
-            401,
-            {"code": "workspace_missing", "message": f"Informe o workspace no cabeçalho {CABECALHO}."},
-        )
-    return int(x_workspace_id)
+    return Contexto(sessao.user_id, espaco.id, espaco.papel, espaco.plan_state, auth.permissoes_do(espaco), sessao)
+
+
+def exigir(permissao: str) -> Callable[[Contexto], Contexto]:
+    if permissao not in PERMISSOES:
+        raise ValueError(f"permissão desconhecida: {permissao}")
+
+    def dependencia(contexto: Annotated[Contexto, Depends(workspace_atual)]) -> Contexto:
+        if not contexto.permissoes[permissao]:
+            raise HTTPException(
+                403, {"code": "sem_permissao", "message": "Seu papel ou seu plano não permite esta ação."}
+            )
+        return contexto
+
+    return dependencia

@@ -160,6 +160,40 @@ def test_upload_dir_valido_fica_resolvido_e_sem_arquivo_de_teste(
     assert list(tmp_path.iterdir()) == []  # o teste de escrita não deixa sobra
 
 
+def test_sem_app_origens_a_api_nao_sobe(env: pytest.MonkeyPatch) -> None:
+    env.setenv("DATABASE_URL", URL_OK)
+    env.delenv("APP_ORIGENS", raising=False)
+    with pytest.raises(ConfigError) as info:
+        load_settings()
+    assert "APP_ORIGENS" in str(info.value) and "ausente" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [
+        "",
+        "http://segredo-interno.exemplo.test:5173/",
+        "segredo-interno.exemplo.test",
+        "ftp://segredo-interno.exemplo.test",
+        "http://segredo-interno.exemplo.test/caminho",
+        "http://a.exemplo.test,,http://b.exemplo.test",
+    ],
+)
+def test_app_origens_invalida_e_recusada_sem_mostrar_o_valor(env: pytest.MonkeyPatch, valor: str) -> None:
+    env.setenv("DATABASE_URL", URL_OK)
+    env.setenv("APP_ORIGENS", valor)
+    with pytest.raises(ConfigError) as info:
+        load_settings()
+    assert "APP_ORIGENS" in str(info.value)
+    assert "segredo-interno" not in str(info.value)
+
+
+def test_app_origens_valida_vira_conjunto(env: pytest.MonkeyPatch) -> None:
+    env.setenv("DATABASE_URL", URL_OK)
+    env.setenv("APP_ORIGENS", "http://localhost:5173, https://app.exemplo.test")
+    assert load_settings().origens() == frozenset({"http://localhost:5173", "https://app.exemplo.test"})
+
+
 def test_america_cuiaba_disponivel_via_tzdata() -> None:
     """D08: o fuso de apresentação precisa existir em imagem slim (pacote tzdata)."""
     from datetime import datetime

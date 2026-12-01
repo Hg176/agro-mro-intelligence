@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Identity, Integer, String, func
+from sqlalchemy import CheckConstraint, Identity, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -17,9 +17,17 @@ from app.db.types import DataHoraUTC
 
 class Workspace(Base):
     __tablename__ = "workspaces"
+    __table_args__ = (
+        CheckConstraint(
+            "plan_state IN ('demonstracao', 'ativo', 'somente_leitura')", name="plan_state_valido"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # Estado do plano (CONTEXTO §16.1, só os três desta etapa). SEM padrão: quem cria o
+    # workspace diz o estado. A mudança pela cobrança fica para o passo do Asaas.
+    plan_state: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DataHoraUTC, server_default=func.now(), nullable=False
     )

@@ -63,6 +63,8 @@ if [ -z "${TEST_DATABASE_URL_MIGRATIONS:-}" ]; then
   TEST_DATABASE_URL_MIGRATIONS="postgresql+psycopg://agro_owner:$(enc AGRO_OWNER_PASSWORD)@127.0.0.1:${PORT}/agro_mro_test"
   export TEST_DATABASE_URL_MIGRATIONS
 fi
+# Origem do front nos testes (CSRF). Mesma do CI e do conftest.
+export APP_ORIGENS="http://teste.local:5173"
 # O pytest não precisa das senhas soltas nem das URLs de desenvolvimento.
 unset AGRO_APP_PASSWORD AGRO_OWNER_PASSWORD POSTGRES_PASSWORD DATABASE_URL DATABASE_URL_MIGRATIONS
 

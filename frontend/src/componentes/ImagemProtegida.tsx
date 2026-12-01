@@ -1,8 +1,8 @@
 /**
- * Foto que só sai pela API (a rota filtra o workspace e, enquanto não há login, pede o
- * cabeçalho X-Workspace-Id). Por isso não é <img src="/api/..."> direto: busca o arquivo
- * pelo cliente, mostra por URL de objeto e revoga ao desmontar ou trocar de arquivo.
- * Quando o login por cookie existir, isto pode virar <img src> direto.
+ * Foto que só sai pela API (a rota filtra o workspace da sessão). Busca o arquivo pelo cliente,
+ * mostra por URL de objeto e revoga ao desmontar ou trocar de arquivo. Com o cookie de sessão
+ * (Path=/api) um <img src> direto também funcionaria; ficou o cliente porque mantém o mesmo
+ * tratamento de erro (401 derruba a sessão) e o cache do TanStack Query.
  */
 import { useEffect, useRef, type ReactNode } from "react";
 

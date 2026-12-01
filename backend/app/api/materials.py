@@ -9,6 +9,7 @@ GET  /api/v1/materials/{material_id}/sheet      (leitura; ficha técnica, app.se
 POST /api/v1/materials/{material_id}/analysis   (leitura; POST só porque leva opções no corpo)
   corpo opcional: {"service_level": "0.95", "visual_start": "2026-09-10", "visual_end": "2026-09-20"}
   200  identidade, classes, parâmetros, Trilha, os 4 perfis, física (app.services.analise_material)
+  401  sem sessão; 409 sessão sem espaço escolhido
   404  material de outro workspace ou inexistente (mesma resposta: não revela que existe)
   422  corpo inválido (NS fora de 0 ou [0,5; 1), recorte fora do período MD) ou análise
        indisponível com os motivos do motor (ex.: sem datas nos Dados Mestres)
@@ -28,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.deps import workspace_atual
+from app.api.deps import Contexto, workspace_atual
 from app.db.base import get_db
 from app.services.analise_material import AnaliseIndisponivel, MaterialNaoEncontrado, analisar
 from app.services.ficha_material import ficha as ler_ficha
@@ -68,14 +69,14 @@ class AnaliseIn(BaseModel):
 @router.post("/{material_id}/analysis")
 def analise(
     material_id: int,
-    workspace_id: Annotated[int, Depends(workspace_atual)],
+    contexto: Annotated[Contexto, Depends(workspace_atual)],
     db: Annotated[Session, Depends(get_db)],
     payload: Annotated[AnaliseIn | None, Body()] = None,
 ) -> dict:
     payload = payload or AnaliseIn()
     db.execute(text("SET TRANSACTION READ ONLY"))
     try:
-        return analisar(db, workspace_id, material_id, service_level=payload.service_level,
+        return analisar(db, contexto.workspace_id, material_id, service_level=payload.service_level,
                         visual_start=payload.visual_start, visual_end=payload.visual_end)
     except MaterialNaoEncontrado:
         raise HTTPException(404, {"code": "material_not_found", "message": "Material não encontrado."}) from None
@@ -88,12 +89,12 @@ def analise(
 @router.get("/{material_id}/sheet")
 def ficha(
     material_id: int,
-    workspace_id: Annotated[int, Depends(workspace_atual)],
+    contexto: Annotated[Contexto, Depends(workspace_atual)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     db.execute(text("SET TRANSACTION READ ONLY"))
     try:
-        return ler_ficha(db, workspace_id, material_id)
+        return ler_ficha(db, contexto.workspace_id, material_id)
     except MaterialNaoEncontrado:
         raise HTTPException(404, {"code": "material_not_found", "message": "Material não encontrado."}) from None
     finally:

@@ -3,7 +3,8 @@
 Duas classes, uma por processo, para cada um receber só a credencial de que precisa:
 
 - ``AppSettings`` (API): APP_ENV, DATABASE_URL (papel agro_app, só DML),
-  APP_DISPLAY_TIMEZONE e UPLOAD_DIR (fotos dos materiais, fora de pasta servida).
+  APP_DISPLAY_TIMEZONE, UPLOAD_DIR (fotos dos materiais, fora de pasta servida) e
+  APP_ORIGENS (origens aceitas no cabeçalho Origin das escritas; proteção CSRF).
 - ``MigrationSettings`` (Alembic): APP_ENV e DATABASE_URL_MIGRATIONS (papel
   agro_owner, dono do schema). A API não recebe a senha do dono.
 
@@ -21,6 +22,7 @@ Regras:
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Literal
@@ -83,11 +85,26 @@ def _check_upload_dir(value: Path) -> Path:
     return value.resolve()
 
 
+_ORIGEM = re.compile(r"^https?://[A-Za-z0-9.-]+(?::\d{1,5})?$")
+
+
+def _check_origens(value: str) -> str:
+    # A mensagem nunca repete o valor recebido.
+    itens = [o.strip() for o in value.split(",")]
+    if not value.strip() or any(not o for o in itens):
+        raise ValueError("vazia ou com item vazio (use http(s)://host[:porta] separados por vírgula)")
+    if any(not _ORIGEM.fullmatch(o) for o in itens):
+        raise ValueError("cada origem deve ser http(s)://host[:porta], sem caminho e sem barra no fim")
+    return ",".join(itens)
+
+
 class AppSettings(_Base):
     DATABASE_URL: SecretStr
     APP_DISPLAY_TIMEZONE: str = Field(default="America/Cuiaba")
     # Fotos dos materiais ({workspace_id}/{material_id}/{uuid}.webp). Entra no backup.
     UPLOAD_DIR: Path
+    # Origens do front aceitas nas escritas (POST/PUT/PATCH/DELETE com cabeçalho Origin).
+    APP_ORIGENS: str
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -102,6 +119,14 @@ class AppSettings(_Base):
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError(f"fuso {value!r} desconhecido (exemplo: America/Cuiaba)") from None
         return value
+
+    @field_validator("APP_ORIGENS")
+    @classmethod
+    def valida_origens(cls, value: str) -> str:
+        return _check_origens(value)
+
+    def origens(self) -> frozenset[str]:
+        return frozenset(self.APP_ORIGENS.split(","))
 
     @field_validator("UPLOAD_DIR")
     @classmethod

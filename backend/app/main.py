@@ -12,9 +12,12 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
-from app.api import health, material_images, materials
+from app.api import health, material_images, materials, me, sessao
+from app.api.middlewares import CachePrivado, ProtecaoCsrf
 from app.core.config import AppSettings, load_settings
 from app.db.base import make_engine, make_sessionmaker
 from app.db.migrations import code_head
@@ -47,7 +50,24 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         openapi_url=None if is_prod else f"{API_PREFIX}/openapi.json",
     )
     app.state.settings = settings
+
+    @app.exception_handler(RequestValidationError)
+    async def validacao(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Sem "input" nem "ctx": o 422 padrão ecoaria o corpo (ex.: a senha do login).
+        issues = [{"loc": list(e.get("loc", ())), "msg": e.get("msg"), "type": e.get("type")}
+                  for e in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": {
+            "code": "validacao",
+            "message": "Alguns dados não foram aceitos. Confira os campos e tente de novo.",
+            "issues": issues,
+        }})
+
     app.include_router(health.router, prefix=API_PREFIX)
+    app.include_router(sessao.router, prefix=API_PREFIX)
+    app.include_router(me.router, prefix=API_PREFIX)
     app.include_router(materials.router, prefix=API_PREFIX)
     app.include_router(material_images.router, prefix=API_PREFIX)
+    # O último adicionado é o mais externo: o cache privado cobre também os 403 do CSRF.
+    app.add_middleware(ProtecaoCsrf)
+    app.add_middleware(CachePrivado)
     return app

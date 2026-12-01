@@ -5,6 +5,34 @@
 
 export const PREFIXO_API = "/api/v1";
 
+/**
+ * Rotas que JÁ existem no backend FastAPI (caminho depois de /api/v1, com as filhas).
+ * No modo "misto" (padrão do dev) elas vão para o backend pelo proxy do Vite; o resto fica no
+ * mock. Rota nova no backend → acrescente aqui.
+ */
+export const ROTAS_NO_BACKEND: readonly string[] = ["/sessao", "/me", "/materials"];
+
+/**
+ * Modo da API no dev (VITE_API_MODO):
+ * - "misto" (padrão): ROTAS_NO_BACKEND (+ VITE_API_REAL) no backend real, o resto no mock;
+ * - "mock": tudo no mock (VITE_API_REAL ainda manda rotas avulsas para o backend);
+ * - "real": nada de mock; tudo para o backend.
+ * VITE_API_MOCK=false continua valendo como "real" (compatibilidade).
+ */
+export type ModoApi = "misto" | "mock" | "real";
+
+export function lerModo(env: { VITE_API_MODO?: string; VITE_API_MOCK?: string }): ModoApi {
+  if (env.VITE_API_MOCK === "false") return "real";
+  const modo = env.VITE_API_MODO?.trim();
+  return modo === "mock" || modo === "real" || modo === "misto" ? modo : "misto";
+}
+
+/** Rotas que vão para o backend real com o mock ligado (misto ou mock). */
+export function rotasReaisDoModo(modo: ModoApi, extras: readonly string[]): string[] {
+  const base = modo === "misto" ? ROTAS_NO_BACKEND : [];
+  return [...new Set([...base, ...extras])];
+}
+
 /** VITE_API_REAL="/me,/busca" → ["/me", "/busca"]. */
 export function lerRotasReais(valor: string | undefined): string[] {
   return (valor ?? "")

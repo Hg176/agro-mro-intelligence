@@ -8,6 +8,10 @@
  * - Erro sempre como ApiErro { status, codigo, mensagem }. A mensagem é curta e humana:
  *   nunca a stack nem a resposta crua do servidor.
  * - 401 de qualquer rota avisa quem estiver ouvindo (o ProvedorSessao derruba a sessão).
+ * - Escritas (POST/PUT/PATCH/DELETE) levam X-Requested-With: agro-mro (proteção CSRF do backend:
+ *   sem ele, 403 "csrf").
+ * - 429 vira "muitas_tentativas"; 409 com detail.code "espaco_nao_escolhido" vira esse código
+ *   (a área /app manda escolher o espaço); os outros 409 continuam "conflito".
  */
 
 export const BASE_API = "/api/v1";
@@ -18,6 +22,9 @@ export type CodigoErro =
   | "sem_permissao"
   | "nao_encontrado"
   | "conflito"
+  | "espaco_nao_escolhido"
+  | "credenciais_invalidas"
+  | "muitas_tentativas"
   | "arquivo_grande"
   | "validacao"
   | "servidor"
@@ -32,6 +39,9 @@ const MENSAGENS: Record<CodigoErro, string> = {
   sem_permissao: "Seu plano não permite esta ação.",
   nao_encontrado: "Não encontramos o que você procurou.",
   conflito: "Os dados mudaram desde a última leitura. Atualize a página e confira.",
+  espaco_nao_escolhido: "Escolha um espaço para continuar.",
+  credenciais_invalidas: "E-mail ou senha não conferem. Confira os dois e tente de novo.",
+  muitas_tentativas: "Muitas tentativas. Espere 15 minutos e tente de novo.",
   arquivo_grande: "O arquivo passa do limite de 15 MB.",
   validacao: "Alguns dados não foram aceitos. Confira os campos e tente de novo.",
   servidor: "Não foi possível concluir agora. Tente de novo em instantes.",
@@ -71,6 +81,10 @@ export class ApiErro extends Error {
   get semPermissao() {
     return this.codigo === "sem_permissao";
   }
+
+  get espacoNaoEscolhido() {
+    return this.codigo === "espaco_nao_escolhido";
+  }
 }
 
 export function codigoPorStatus(status: number): CodigoErro {
@@ -79,6 +93,7 @@ export function codigoPorStatus(status: number): CodigoErro {
   if (status === 404) return "nao_encontrado";
   if (status === 409) return "conflito";
   if (status === 413) return "arquivo_grande";
+  if (status === 429) return "muitas_tentativas";
   if (status === 400 || status === 422) return "validacao";
   if (status === 502 || status === 503 || status === 504) return "indisponivel";
   if (status >= 500) return "servidor";
@@ -90,14 +105,39 @@ export function codigoPorStatus(status: number): CodigoErro {
  * { detail: { message: "..." } }) e o erro é de regra (403, 404, 409, 413, 422).
  * Em 5xx a mensagem é sempre a nossa: nada do servidor vaza para a tela.
  */
-function detalheDoCorpo(corpo: unknown, status: number): unknown {
-  if (status >= 500 || status === 401) return null;
+/**
+ * Código pelo status e, em dois casos, pelo detail.code do backend:
+ * - 409 espaco_nao_escolhido (área /app sem espaço; backend deps.workspace_atual);
+ * - 401 credenciais_invalidas (só no login, onde o 401 é resposta de regra: ignorar401).
+ */
+function codigoDoErro(status: number, detalhe: unknown): CodigoErro {
+  if (
+    status === 401 &&
+    typeof detalhe === "object" &&
+    detalhe !== null &&
+    (detalhe as { code?: unknown }).code === "credenciais_invalidas"
+  ) {
+    return "credenciais_invalidas";
+  }
+  if (
+    status === 409 &&
+    typeof detalhe === "object" &&
+    detalhe !== null &&
+    (detalhe as { code?: unknown }).code === "espaco_nao_escolhido"
+  ) {
+    return "espaco_nao_escolhido";
+  }
+  return codigoPorStatus(status);
+}
+
+function detalheDoCorpo(corpo: unknown, status: number, regra401 = false): unknown {
+  if (status >= 500 || (status === 401 && !regra401)) return null;
   if (typeof corpo !== "object" || corpo === null || !("detail" in corpo)) return null;
   return (corpo as { detail: unknown }).detail ?? null;
 }
 
-function mensagemDoCorpo(corpo: unknown, status: number): string | undefined {
-  if (status >= 500 || status === 401) return undefined;
+function mensagemDoCorpo(corpo: unknown, status: number, regra401 = false): string | undefined {
+  if (status >= 500 || (status === 401 && !regra401)) return undefined;
   if (typeof corpo !== "object" || corpo === null || !("detail" in corpo)) return undefined;
   const detalhe = (corpo as { detail: unknown }).detail;
   const texto =
@@ -131,6 +171,9 @@ export function aoExpirarSessao(ouvinte: OuvinteSessao): () => void {
  * ---------------------------------------------------------------------------------------- */
 
 export type MetodoHttp = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Cabeçalho exigido pelo backend nas escritas (middleware ProtecaoCsrf). */
+export const CABECALHO_CSRF = { nome: "X-Requested-With", valor: "agro-mro" } as const;
 
 export type OpcoesRequest = {
   metodo?: MetodoHttp;
@@ -173,6 +216,7 @@ async function enviar(caminho: string, opcoes: OpcoesRequest, aceita: string): P
   }
 
   const cabecalhos = new Headers({ Accept: aceita });
+  if (metodo !== "GET") cabecalhos.set(CABECALHO_CSRF.nome, CABECALHO_CSRF.valor);
   let corpoEnviado: BodyInit | undefined;
   if (corpo instanceof FormData) {
     corpoEnviado = corpo;
@@ -202,12 +246,14 @@ async function enviar(caminho: string, opcoes: OpcoesRequest, aceita: string): P
 
   if (!resposta.ok) {
     const corpoErro: unknown = await resposta.json().catch(() => undefined);
-    const codigo = codigoPorStatus(resposta.status);
+    // Com ignorar401 (login), o 401 é resposta de regra: o detail e a mensagem valem.
+    const regra401 = opcoes.ignorar401 === true;
+    const detalhe = detalheDoCorpo(corpoErro, resposta.status, regra401);
     const erro = new ApiErro(
       resposta.status,
-      codigo,
-      mensagemDoCorpo(corpoErro, resposta.status),
-      detalheDoCorpo(corpoErro, resposta.status),
+      codigoDoErro(resposta.status, detalhe),
+      mensagemDoCorpo(corpoErro, resposta.status, regra401),
+      detalhe,
     );
     if (erro.sessaoExpirada && !opcoes.ignorar401) {
       for (const ouvinte of ouvintesSessao) ouvinte(erro);

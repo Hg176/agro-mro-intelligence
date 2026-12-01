@@ -1,0 +1,94 @@
+# Usuários, espaços e login (operação)
+
+> Login com workspace (01/12/2026). Ainda não existe cadastro pelo site, convite pela tela nem
+> recuperação de senha: usuários e membros são criados pelo comando `python -m app.cli`.
+> Comandos para o **Git Bash** do Windows, a partir da raiz do repositório.
+
+## Modelo em uma frase
+
+Um **usuário** (e-mail + senha Argon2id) pode ser **membro** de vários **espaços** (workspaces),
+com um papel em cada um: `dono`, `analista` ou `leitura`. O espaço tem um **estado do plano**:
+`demonstracao`, `ativo` ou `somente_leitura`. As permissões são **papel ∩ plano**, calculadas só
+no backend (`backend/app/core/permissoes.py`):
+
+| | dono | analista | leitura |
+|---|---|---|---|
+| plano `ativo` | tudo | tudo menos `gerenciar_espaco` | nada |
+| plano `demonstracao` | tudo menos `exportar_excel` | idem, menos `gerenciar_espaco` | nada |
+| plano `somente_leitura` | nada | nada | nada |
+
+"Nada" é nada de **escrita**: ler (Visão geral, Materiais, análise, ficha) só exige ser membro.
+`editar_fotos` é proposta do Hugo; quem pode enviar foto é pergunta aberta ao Sander.
+
+## Antes: ambiente
+
+O comando lê as mesmas variáveis da API (`DATABASE_URL`, `UPLOAD_DIR`, `APP_ORIGENS`...). No Git
+Bash, carregue o `.env` da raiz no shell:
+
+```bash
+set -a && . ./.env && set +a
+cd backend
+```
+
+E o banco precisa estar na última migração (`alembic upgrade head`, veja
+[backend-local.md](backend-local.md) seção 3).
+
+## Banco sem nenhum espaço: criar o espaço primeiro
+
+```bash
+../.venv/Scripts/python.exe -m app.cli criar-espaco --nome "Agro MRO Dev" --plano ativo
+```
+
+Saída: `Espaço criado: id N (...)`. Use esse `N` no `--workspace-id` abaixo. O plano é
+obrigatório e sem padrão (`demonstracao`, `ativo` ou `somente_leitura`).
+
+## Criar o primeiro usuário (num espaço que já existe)
+
+A senha vem **só pelo stdin**: o `getpass` não funciona bem no Git Bash (mintty). O `read -rs`
+lê sem mostrar na tela e sem ir para o histórico:
+
+```bash
+read -rs SENHA; printf '%s' "$SENHA" | ../.venv/Scripts/python.exe -m app.cli criar-usuario --email voce@exemplo.test --nome "Seu nome" --workspace-id 1 --papel dono --senha-stdin; unset SENHA
+```
+
+- Digite a senha e Enter (nada aparece). De 8 a 128 caracteres.
+- Saída: `Usuário criado: id 1, membro do espaço 1 (...) como dono.` A senha e o hash nunca
+  são impressos.
+- Troque `voce@exemplo.test` pelo seu e-mail **só no terminal**: e-mail real nunca entra em
+  código, teste, log de commit ou documentação.
+
+Espaço novo em vez de um existente:
+
+```bash
+read -rs SENHA; printf '%s' "$SENHA" | ../.venv/Scripts/python.exe -m app.cli criar-usuario --email voce@exemplo.test --nome "Seu nome" --espaco-novo "Nome do espaço" --plano ativo --papel dono --senha-stdin; unset SENHA
+```
+
+## Outros comandos
+
+```bash
+# Pôr um usuário que já existe em outro espaço
+../.venv/Scripts/python.exe -m app.cli adicionar-membro --email voce@exemplo.test --workspace-id 2 --papel leitura
+
+# Desativar (também encerra todas as sessões abertas dele, na hora)
+../.venv/Scripts/python.exe -m app.cli desativar-usuario --email voce@exemplo.test
+```
+
+Erros saem em `stderr` com código 1 e nada é gravado (e-mail repetido, espaço inexistente, senha
+fora do tamanho, já é membro).
+
+## Sessão e segurança (resumo)
+
+- Cookie `agro_sessao`: HttpOnly, SameSite=Lax, Path=/api, Secure em produção. O banco guarda só
+  o sha256 do token. Sem "manter conectado": 12 h sem uso, no máximo 7 dias; com: 30 dias sem
+  uso, no máximo 90 dias.
+- Bloqueio: 5 senhas erradas do mesmo e-mail em 15 min bloqueiam o e-mail por 15 min; 30 falhas
+  do mesmo IP em 15 min bloqueiam o IP. Para liberar antes do prazo (só em desenvolvimento), apague
+  as tentativas: `DELETE FROM login_attempts;` como `agro_owner`.
+- Tirar alguém de um espaço (`DELETE FROM workspace_members ...`) vale na próxima requisição.
+
+## Atrás do Nginx (produção, ainda não configurado)
+
+O bloqueio por IP usa `request.client.host`. Atrás do Nginx, o uvicorn tem de rodar com
+`--proxy-headers --forwarded-allow-ips=<IP do Nginx>` (e o Nginx mandar `X-Forwarded-For`);
+senão todo mundo aparece com o IP do proxy e 30 falhas de qualquer pessoa bloqueiam todas.
+Não aceite `X-Forwarded-For` de qualquer origem: só do proxy.

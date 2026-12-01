@@ -1,0 +1,186 @@
+"""Comandos de operação de usuários (rodar a partir de backend/):
+
+    python -m app.cli criar-usuario --email E --nome "Nome" (--espaco-novo "Nome" --plano P | --workspace-id N) \\
+        --papel dono|analista|leitura --senha-stdin
+    python -m app.cli adicionar-membro --email E --workspace-id N --papel dono|analista|leitura
+    python -m app.cli desativar-usuario --email E          (também revoga as sessões)
+    python -m app.cli criar-espaco --nome "Nome" --plano demonstracao|ativo|somente_leitura
+
+A senha vem SÓ do stdin (--senha-stdin): o getpass não funciona bem no Git Bash (mintty). No Git
+Bash, sem a senha aparecer na tela nem ficar no histórico:
+
+    read -rs SENHA; printf '%s' "$SENHA" | python -m app.cli criar-usuario ... --senha-stdin; unset SENHA
+
+Usa DATABASE_URL (papel agro_app), como a API. Nunca imprime a senha nem o hash.
+Veja docs/operacao/usuarios.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from typing import TextIO
+
+from sqlalchemy import func, select
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core import senhas
+from app.core.permissoes import ESTADOS_PLANO, PAPEIS
+from app.models import User, Workspace, WorkspaceMember
+from app.services.autenticacao import agora_utc, normalizar_email, revogar_todas_do_usuario
+
+
+class ErroDoComando(Exception):
+    """Erro para o operador (mensagem curta, sem senha)."""
+
+
+def _ler_senha(entrada: TextIO) -> str:
+    senha = entrada.read()
+    # printf '%s' não põe quebra de linha; echo põe. Tira só a quebra final.
+    if senha.endswith("\r\n"):
+        senha = senha[:-2]
+    elif senha.endswith("\n"):
+        senha = senha[:-1]
+    try:
+        senhas.validar(senha)
+    except senhas.SenhaInvalida as exc:
+        raise ErroDoComando(str(exc)) from None
+    return senha
+
+
+def _usuario(db: Session, email: str) -> User:
+    usuario = db.scalar(select(User).where(func.lower(User.email) == normalizar_email(email)))
+    if usuario is None:
+        raise ErroDoComando("Usuário não encontrado.")
+    return usuario
+
+
+def _workspace(db: Session, workspace_id: int) -> Workspace:
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise ErroDoComando(f"Espaço {workspace_id} não encontrado.")
+    return ws
+
+
+def _vincular(db: Session, ws: Workspace, usuario: User, papel: str) -> None:
+    existe = db.scalar(select(WorkspaceMember).where(WorkspaceMember.workspace_id == ws.id,
+                                                     WorkspaceMember.user_id == usuario.id))
+    if existe is not None:
+        raise ErroDoComando(f"O usuário já é membro do espaço {ws.id} (papel {existe.role}).")
+    db.add(WorkspaceMember(workspace_id=ws.id, user_id=usuario.id, role=papel))
+
+
+def criar_usuario(db: Session, args: argparse.Namespace, entrada: TextIO) -> str:
+    if not args.senha_stdin:
+        raise ErroDoComando("Passe a senha pelo stdin com --senha-stdin (veja docs/operacao/usuarios.md).")
+    senha = _ler_senha(entrada)
+    email = args.email.strip()
+    if "@" not in email or any(c.isspace() for c in email):
+        raise ErroDoComando("E-mail inválido.")
+    if db.scalar(select(User.id).where(func.lower(User.email) == normalizar_email(email))) is not None:
+        raise ErroDoComando("Já existe um usuário com esse e-mail.")
+    if args.espaco_novo:
+        ws = Workspace(name=args.espaco_novo.strip(), plan_state=args.plano)
+        db.add(ws)
+        db.flush()
+    else:
+        ws = _workspace(db, args.workspace_id)
+    usuario = User(email=email, name=args.nome.strip(), password_hash=senhas.gerar_hash(senha), is_active=True)
+    db.add(usuario)
+    db.flush()
+    _vincular(db, ws, usuario, args.papel)
+    return f"Usuário criado: id {usuario.id}, membro do espaço {ws.id} ({ws.name}) como {args.papel}."
+
+
+def adicionar_membro(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    usuario = _usuario(db, args.email)
+    ws = _workspace(db, args.workspace_id)
+    _vincular(db, ws, usuario, args.papel)
+    return f"Usuário {usuario.id} agora é membro do espaço {ws.id} ({ws.name}) como {args.papel}."
+
+
+def criar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    nome = args.nome.strip()
+    if not nome or len(nome) > 120:
+        raise ErroDoComando("O nome do espaço precisa ter de 1 a 120 caracteres.")
+    ws = Workspace(name=nome, plan_state=args.plano)
+    db.add(ws)
+    db.flush()
+    return f"Espaço criado: id {ws.id} ({ws.name}), plano {ws.plan_state}."
+
+
+def desativar_usuario(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    usuario = _usuario(db, args.email)
+    usuario.is_active = False
+    revogadas = revogar_todas_do_usuario(db, usuario.id, agora=agora_utc())
+    return f"Usuário {usuario.id} desativado; {revogadas} sessão(ões) encerrada(s)."
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="python -m app.cli", description="Usuários do Agro MRO Intelligence.")
+    sub = p.add_subparsers(dest="comando", required=True)
+
+    c = sub.add_parser("criar-usuario", help="cria um usuário e o vincula a um espaço")
+    c.add_argument("--email", required=True)
+    c.add_argument("--nome", required=True)
+    destino = c.add_mutually_exclusive_group(required=True)
+    destino.add_argument("--espaco-novo", metavar="NOME", help="cria um espaço novo com este nome")
+    destino.add_argument("--workspace-id", type=int, help="espaço que já existe")
+    c.add_argument("--plano", choices=ESTADOS_PLANO, help="estado do plano do espaço novo")
+    c.add_argument("--papel", choices=PAPEIS, required=True)
+    c.add_argument("--senha-stdin", action="store_true", help="lê a senha do stdin (obrigatório)")
+    c.set_defaults(funcao=criar_usuario)
+
+    m = sub.add_parser("adicionar-membro", help="vincula um usuário a outro espaço")
+    m.add_argument("--email", required=True)
+    m.add_argument("--workspace-id", type=int, required=True)
+    m.add_argument("--papel", choices=PAPEIS, required=True)
+    m.set_defaults(funcao=adicionar_membro)
+
+    e = sub.add_parser("criar-espaco", help="cria um espaço (workspace) sem membros")
+    e.add_argument("--nome", required=True)
+    e.add_argument("--plano", choices=ESTADOS_PLANO, required=True, help="estado do plano (sem padrão)")
+    e.set_defaults(funcao=criar_espaco)
+
+    d = sub.add_parser("desativar-usuario", help="desativa o usuário e encerra as sessões")
+    d.add_argument("--email", required=True)
+    d.set_defaults(funcao=desativar_usuario)
+    return p
+
+
+def main(argv: list[str] | None = None, *, entrada: TextIO | None = None, saida: TextIO | None = None,
+         motor: Engine | None = None) -> int:
+    # Git Bash (mintty) é UTF-8; sem isso o Python no Windows escreve em cp1252 num pipe.
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")
+    parser = _parser()
+    args = parser.parse_args(argv)
+    saida = saida or sys.stdout
+    if args.comando == "criar-usuario" and args.espaco_novo and not args.plano:
+        parser.error("--espaco-novo exige --plano (demonstracao, ativo ou somente_leitura)")
+    if args.comando == "criar-usuario" and args.workspace_id is not None and args.plano:
+        parser.error("--plano só vale com --espaco-novo")
+    if motor is None:
+        from app.core.config import load_settings
+        from app.db.base import make_engine
+
+        motor = make_engine(load_settings())
+    try:
+        with Session(motor) as db:
+            mensagem = args.funcao(db, args, entrada or sys.stdin)
+            db.commit()
+    except ErroDoComando as exc:
+        print(f"Erro: {exc}", file=sys.stderr)
+        return 1
+    except IntegrityError:
+        print("Erro: o banco recusou a gravação (dado repetido ou inválido). Nada foi gravado.", file=sys.stderr)
+        return 1
+    print(mensagem, file=saida)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

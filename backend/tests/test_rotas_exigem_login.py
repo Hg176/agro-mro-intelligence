@@ -1,0 +1,65 @@
+"""Guarda: toda rota sob /api/v1 exige login, menos a ALLOWLIST explícita.
+
+As rotas vêm do esquema OpenAPI da aplicação (lista pública das rotas efetivas, com prefixo e
+método; os routers incluídos não aparecem soltos em app.routes nesta versão do FastAPI). Por
+isso rota fora do esquema (include_in_schema=False) é proibida no código: ela escaparia daqui.
+Chama sem cookie (com o cabeçalho de CSRF, para a recusa vir do login e não do CSRF) e espera
+401. Rota nova sem login quebra o CI.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+APP_DIR = Path(__file__).resolve().parents[1] / "app"
+METODOS = ("get", "post", "put", "patch", "delete")
+
+# (método, caminho) que respondem sem sessão. Cada uma com motivo.
+ALLOWLIST = {
+    ("GET", "/api/v1/health"): "saúde do processo (sem dado)",
+    ("GET", "/api/v1/health/db"): "saúde do banco (sem dado)",
+    ("POST", "/api/v1/sessao"): "é o próprio login",
+    ("DELETE", "/api/v1/sessao"): "sair sem sessão responde 204",
+}
+
+
+def _rotas_da_api() -> list[tuple[str, str]]:
+    caminhos = create_app().openapi()["paths"]
+    return sorted((m.upper(), p) for p, ops in caminhos.items() if p.startswith("/api/v1")
+                  for m in ops if m in METODOS)
+
+
+def test_a_guarda_enxerga_as_rotas() -> None:
+    rotas = set(_rotas_da_api())
+    assert set(ALLOWLIST) <= rotas, "allowlist cita rota que não existe"
+    for esperada in (("GET", "/api/v1/me"), ("POST", "/api/v1/materials/{material_id}/analysis"),
+                     ("GET", "/api/v1/materials/{material_id}/sheet"), ("PUT", "/api/v1/sessao/espaco"),
+                     ("DELETE", "/api/v1/materials/{material_id}/images/{image_id}")):
+        assert esperada in rotas
+    assert len(rotas) >= 15
+
+
+def test_nenhuma_rota_fora_do_esquema() -> None:
+    usos = [str(p.relative_to(APP_DIR)) for p in APP_DIR.rglob("*.py")
+            if "include_in_schema=False" in p.read_text(encoding="utf-8")]
+    assert usos == []
+
+
+def test_toda_rota_fora_da_allowlist_responde_401_sem_cookie(client: TestClient) -> None:
+    falhas = []
+    conferidas = 0
+    for metodo, caminho in _rotas_da_api():
+        if (metodo, caminho) in ALLOWLIST:
+            continue
+        url = re.sub(r"\{[^}]+\}", "1", caminho)
+        r = client.request(metodo, url, json={}, headers={"X-Requested-With": "agro-mro"})
+        conferidas += 1
+        if r.status_code != 401 or r.json()["detail"]["code"] != "sessao_expirada":
+            falhas.append(f"{metodo} {caminho} → {r.status_code}")
+    assert falhas == []
+    assert conferidas >= 10

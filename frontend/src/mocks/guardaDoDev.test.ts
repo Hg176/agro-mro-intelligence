@@ -1,5 +1,12 @@
 /** Regras do mock no dev: o que o Vite faz com /api e o que o MSW faz sem handler. */
-import { aoChamarSemHandler, destinoNoServidorDev, ehChamadaDaApi } from "@/mocks/guardaDoDev";
+import {
+  aoChamarSemHandler,
+  destinoNoServidorDev,
+  ehChamadaDaApi,
+  lerModo,
+  ROTAS_NO_BACKEND,
+  rotasReaisDoModo,
+} from "@/mocks/guardaDoDev";
 
 const URL_COM_FILTROS = "/api/v1/materiais?filtro=abaixo_pp&abc=A&pagina=1";
 
@@ -22,6 +29,43 @@ describe("servidor do Vite com o mock ligado", () => {
     expect(destinoNoServidorDev(URL_COM_FILTROS, { mockLigado: false, reais: [] })).toBe("proxy");
     expect(destinoNoServidorDev("/src/main.tsx", ligado)).toBe("proxy");
     expect(destinoNoServidorDev("/apiario", ligado)).toBe("proxy");
+  });
+});
+
+describe("modo da API no dev (VITE_API_MODO)", () => {
+  it("padrão é misto; mock e real valem; VITE_API_MOCK=false é real", () => {
+    expect(lerModo({})).toBe("misto");
+    expect(lerModo({ VITE_API_MODO: "qualquer" })).toBe("misto");
+    expect(lerModo({ VITE_API_MODO: "mock" })).toBe("mock");
+    expect(lerModo({ VITE_API_MODO: "real" })).toBe("real");
+    expect(lerModo({ VITE_API_MODO: "mock", VITE_API_MOCK: "false" })).toBe("real");
+  });
+
+  it("misto manda as rotas do backend (e as de VITE_API_REAL); mock só as de VITE_API_REAL", () => {
+    expect(rotasReaisDoModo("misto", [])).toEqual(["/sessao", "/me", "/materials"]);
+    expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
+      "/sessao",
+      "/me",
+      "/materials",
+      "/busca",
+    ]);
+    expect(rotasReaisDoModo("mock", ["/busca"])).toEqual(["/busca"]);
+  });
+
+  it("no misto, login, /me e /materials/* vão ao proxy; /materiais (catálogo) fica no mock", () => {
+    const reais = rotasReaisDoModo("misto", []);
+    for (const url of [
+      "/api/v1/sessao",
+      "/api/v1/sessao/espaco",
+      "/api/v1/me",
+      "/api/v1/materials/3/sheet",
+    ]) {
+      expect(destinoNoServidorDev(url, { mockLigado: true, reais })).toBe("proxy");
+    }
+    expect(destinoNoServidorDev("/api/v1/materiais?q=1", { mockLigado: true, reais })).toBe(
+      "mock_nao_interceptou",
+    );
+    expect(ROTAS_NO_BACKEND).toEqual(["/sessao", "/me", "/materials"]);
   });
 });
 

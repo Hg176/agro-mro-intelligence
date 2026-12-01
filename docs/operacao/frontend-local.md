@@ -7,7 +7,9 @@ Como instalar, rodar e testar o front-end (`frontend/`). Detalhes de código e d
 - **Node 22** (o CI usa 22). Confira com `node -v`.
 - npm 10 ou mais novo (vem com o Node).
 
-Não precisa de backend, banco nem Docker para o front no F1: os dados vêm do mock.
+Com o login (01/12/2026), o modo padrão do `npm run dev` é o **misto**: entrar, `/me` e as rotas
+de material vão para o backend de verdade. Para trabalhar **sem** backend, use o modo `mock`
+(seção "Modos da API").
 
 ## Instalar
 
@@ -36,16 +38,54 @@ npm run check        # tudo que o CI roda: typecheck, lint, testes, build e veri
 
 Rode `npm run check` antes de cada commit. Commit só com ele verde.
 
-## Ligar e desligar o mock
+## Modos da API (`VITE_API_MODO`)
 
-- **Ligado** (padrão no `npm run dev`): as chamadas a `/api/v1/...` são respondidas no navegador pelo MSW, com os dados ilustrativos do design. No console do navegador aparece `[MSW] Mocking enabled`.
-- **Desligado**: `VITE_API_MOCK=false npm run dev`. No PowerShell: `$env:VITE_API_MOCK="false"; npm run dev`. As chamadas vão para `/api/v1`, e o Vite as encaminha para o backend em `http://127.0.0.1:8000`. Para usar outro endereço, defina `VITE_API_ALVO`. Suba o backend antes, como em [`backend-local.md`](backend-local.md).
-- **Só algumas rotas no backend real**: `VITE_API_REAL="/me,/busca" npm run dev`. No PowerShell: `$env:VITE_API_REAL="/me,/busca"; npm run dev`. Essas rotas vão para o backend e o resto fica no mock.
-- No **build de produção** o mock nunca entra, nem o código nem o `mockServiceWorker.js`. O `npm run verificar-build` confere isso.
+| Modo | Como rodar (Git Bash) | O que vai para o backend |
+|---|---|---|
+| **misto** (padrão) | `npm run dev` | as rotas que já existem no FastAPI: `/sessao`, `/me`, `/materials` (análise, ficha, fotos). O resto (Visão geral, catálogo `/materiais`, Planejamento, Importar, Regras...) fica no mock. |
+| **mock** | `VITE_API_MODO=mock npm run dev` | nada (tudo no mock, como no F1). Não precisa de backend. |
+| **real** | `VITE_API_MODO=real npm run dev` | tudo. Sem mock nenhum. |
+
+- A lista do misto fica em **um arquivo só**: `ROTAS_NO_BACKEND` em
+  `frontend/src/mocks/guardaDoDev.ts`. **Rota nova no backend → acrescente lá.**
+- `VITE_API_REAL="/busca"` continua acrescentando rotas avulsas ao backend (nos modos misto e mock).
+- `VITE_API_MOCK=false` continua valendo e equivale ao modo `real` (compatibilidade).
+- O backend é `http://127.0.0.1:8000` pelo proxy do Vite; outro endereço: `VITE_API_ALVO`.
+- No PowerShell: `$env:VITE_API_MODO="mock"; npm run dev`.
+- Os testes (Vitest) usam **sempre** o mock, em qualquer modo.
+- No **build de produção** o mock nunca entra, nem o código nem o `mockServiceWorker.js`. O
+  `npm run verificar-build` confere isso.
+
+**Atenção no modo misto:** o login é real (cookie `agro_sessao` do backend), mas as telas que
+ainda estão no mock **não leem o cookie**: elas mostram os dados ilustrativos do design para
+qualquer usuário. É esperado enquanto as rotas delas não existem no backend. O que é real no
+misto: entrar e sair, o espaço escolhido, o nome do usuário na casca, o plano e as permissões
+(GET /me), e a análise, a ficha e as fotos de material. As miniaturas das fotos no catálogo
+(mock) apontam para `/materials/...` no backend: se o material não existir lá, o cartão mostra
+o ícone no lugar da foto.
 
 Não crie arquivo `.env` no repositório: o CI reprova qualquer `.env*` versionado, exceto `.env.example`. As variáveis acima vão na linha de comando ou num `.env.local` seu, que o `.gitignore` já ignora.
 
+## Passo a passo: entrar de verdade (modo misto)
+
+Na raiz do repositório, no Git Bash:
+
+1. Postgres no ar: `docker compose -f infra/docker-compose.dev.yml up -d`
+   ([postgres-local.md](postgres-local.md)).
+2. Banco na última migração:
+   `set -a && . ./.env && set +a && cd backend && ../.venv/Scripts/alembic.exe upgrade head && cd ..`
+3. Usuário (uma vez): [usuarios.md](usuarios.md) (`criar-espaco` se o banco estiver vazio e
+   `criar-usuario`).
+4. Backend, num terminal: `cd backend && ../.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --env-file ../.env --reload`
+5. Front, em outro: `cd frontend && npm run dev`
+6. Abra http://localhost:5173/entrar e entre com o e-mail e a senha do passo 3.
+
+`APP_ORIGENS` do `.env` precisa conter `http://localhost:5173` (o Vite repassa o `Origin` do
+navegador; fora da lista o backend recusa as escritas com 403 `origem_recusada`).
+
 ## Forçar estados das telas (só com o mock)
+
+Os parâmetros de sessão abaixo só valem no modo `mock` (no misto, `/sessao` e `/me` são reais).
 
 Acrescente na URL. Os parâmetros podem ser combinados:
 
@@ -56,5 +96,9 @@ Acrescente na URL. Os parâmetros podem ser combinados:
 | `?mock=vazio`                                      | A rota da tela responde lista vazia.                         |
 | `?plano=demonstracao` · `ativo` · `somente_leitura` | O plano que o `GET /api/v1/me` devolve. Padrão: `ativo`.     |
 | `?sessao=expirada`                                 | O `GET /api/v1/me` responde 401 (a casca leva para /entrar). |
+| `?sessao=deslogado`                                | Começa sem sessão; o Entrar (mock) aceita qualquer senha.    |
+| `?login=erro` · `?login=bloqueado`                 | O Entrar (mock) responde 401 ou 429.                         |
+| `?espacos=varios`                                  | Dois espaços: depois de entrar, a tela Escolher espaço.      |
+| `?papel=analista` · `leitura`                      | Papel do usuário no `GET /api/v1/me` (padrão: dono).         |
 
 Exemplo: http://localhost:5173/app/materiais?plano=somente_leitura&mock=vazio
