@@ -60,6 +60,8 @@ def pytest_configure(config: pytest.Config) -> None:
     os.environ["DATABASE_URL_MIGRATIONS"] = os.environ["TEST_DATABASE_URL_MIGRATIONS"]
     # Fotos dos materiais: nunca a pasta de desenvolvimento.
     os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="agro-mro-uploads-teste-")
+    # Origem do front nos testes (CSRF). scripts/test_backend.sh e o CI exportam a mesma.
+    os.environ.setdefault("APP_ORIGENS", "http://teste.local:5173")
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:

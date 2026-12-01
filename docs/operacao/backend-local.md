@@ -18,6 +18,7 @@ pelo `uvicorn --env-file` ou pelo `dotenv run` (seções 3 e 4).
 | `DATABASE_URL_MIGRATIONS` | Alembic | `postgresql+psycopg://agro_owner:troque-me@127.0.0.1:55432/agro_mro` |
 | `APP_DISPLAY_TIMEZONE` | API | `America/Cuiaba` (só apresentação; banco e API gravam em UTC) |
 | `UPLOAD_DIR` | API | `../uploads` (fotos dos materiais; relativo a `backend/`). Obrigatória. |
+| `APP_ORIGENS` | API | `http://localhost:5173,http://127.0.0.1:5173` (origens do front aceitas nas escritas; CSRF). Obrigatória. |
 | `TEST_DATABASE_URL` | testes | igual a `DATABASE_URL`, mas no banco `agro_mro_test` |
 | `TEST_DATABASE_URL_MIGRATIONS` | testes | igual a `DATABASE_URL_MIGRATIONS`, mas no banco `agro_mro_test` |
 
