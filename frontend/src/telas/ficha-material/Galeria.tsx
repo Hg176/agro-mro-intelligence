@@ -29,6 +29,7 @@ import {
   ERRO_TIPO,
   LIMITE_FOTOS,
   MAX_BYTES,
+  PERMISSAO_FOTOS,
   TIPOS_ACEITOS,
 } from "./textos";
 
@@ -219,7 +220,7 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
           }
           if (i === imagens.length) {
             return (
-              <AcaoProtegida key="adicionar" permissao="importar" className="w-full">
+              <AcaoProtegida key="adicionar" permissao={PERMISSAO_FOTOS} className="w-full">
                 <button
                   type="button"
                   disabled={ocupado}
@@ -259,7 +260,7 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
       {selecionada && (
         <div className="flex flex-wrap gap-2" aria-label="Ações da foto aberta" role="group">
           {indice > 0 && (
-            <AcaoProtegida permissao="importar">
+            <AcaoProtegida permissao={PERMISSAO_FOTOS}>
               <Botao
                 variant="secundario"
 
@@ -278,7 +279,7 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
               </Botao>
             </AcaoProtegida>
           )}
-          <AcaoProtegida permissao="importar">
+          <AcaoProtegida permissao={PERMISSAO_FOTOS}>
             <Botao
               variant="secundario"
 
@@ -288,7 +289,7 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
               Trocar foto
             </Botao>
           </AcaoProtegida>
-          <AcaoProtegida permissao="importar">
+          <AcaoProtegida permissao={PERMISSAO_FOTOS}>
             <Botao
               variant="secundario"
 
