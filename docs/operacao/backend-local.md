@@ -93,8 +93,43 @@ cd backend
 | URL | Resposta esperada |
 |---|---|
 | `http://127.0.0.1:8000/api/v1/health` | `200 {"status":"ok"}` (não toca no banco) |
-| `http://127.0.0.1:8000/api/v1/health/db` | `200 {"status":"ok","schema":"0001"}` |
+| `http://127.0.0.1:8000/api/v1/health/db` | `200 {"status":"ok","schema":"0004"}` |
 | `http://127.0.0.1:8000/api/v1/docs` | documentação interativa (desligada com `APP_ENV=prod`) |
+| `http://127.0.0.1:8000/api/v1/me` | `401 sessao_expirada` sem login (veja 4.1) |
+
+### 4.1 Login, cookie e CSRF (testar com curl)
+
+Toda rota de dado exige sessão: cookie `agro_sessao` (HttpOnly, SameSite=Lax, Path=/api; Secure
+em produção). O workspace vem **só da sessão**: não existe mais cabeçalho de workspace.
+Escritas (POST/PUT/PATCH/DELETE) exigem o cabeçalho `X-Requested-With: agro-mro`; se vier
+`Origin`, ele tem de estar em `APP_ORIGENS`. Toda resposta da API sai com
+`Cache-Control: private, no-store` e `Vary: Cookie`.
+
+Crie o usuário antes ([usuarios.md](usuarios.md)). Com a API no ar, no Git Bash, na raiz do
+repositório (`cookies.txt` guarda o cookie entre as chamadas; apague no fim):
+
+```bash
+read -rs SENHA
+printf '{"email":"voce@exemplo.test","senha":"%s","manter_conectado":false}' "$SENHA" \
+  | curl -s -c cookies.txt -H "Content-Type: application/json" -H "X-Requested-With: agro-mro" \
+      --data-binary @- http://127.0.0.1:8000/api/v1/sessao; echo
+unset SENHA
+curl -s -b cookies.txt http://127.0.0.1:8000/api/v1/me; echo
+curl -s -b cookies.txt http://127.0.0.1:8000/api/v1/sessao/espacos; echo
+curl -s -b cookies.txt -c cookies.txt -X DELETE -H "X-Requested-With: agro-mro" -o /dev/null -w "%{http_code}\n" \
+  http://127.0.0.1:8000/api/v1/sessao
+curl -s -b cookies.txt http://127.0.0.1:8000/api/v1/me; echo     # 401 de novo
+rm -f cookies.txt
+```
+
+- O `printf` monta o JSON com a senha: se ela tiver aspas (`"`) ou barra invertida (`\`), o
+  JSON quebra. Para testar, use uma senha sem esses caracteres.
+- Com mais de um espaço, o login responde `espaco_atual_id: null` e `/me` dá 409
+  `espaco_nao_escolhido` até escolher:
+  `curl -s -b cookies.txt -X PUT -H "Content-Type: application/json" -H "X-Requested-With: agro-mro" -d '{"workspace_id":1}' http://127.0.0.1:8000/api/v1/sessao/espaco`.
+- Erros sempre no formato `{"detail": {"code", "message"}}`: `credenciais_invalidas` (401),
+  `muitas_tentativas` (429, com `Retry-After`), `sessao_expirada` (401), `espaco_nao_escolhido`
+  (409), `sem_permissao` (403), `csrf` / `origem_recusada` (403).
 
 ## 5. Rodar os testes
 
@@ -164,6 +199,14 @@ backend/
     db/migrations.py     head do código x revisão do banco
     models/workspace.py  tabela workspaces
     api/health.py        /health e /health/db
+    api/sessao.py        POST/DELETE /sessao, GET /sessao/espacos, PUT /sessao/espaco
+    api/me.py            GET /me
+    api/deps.py          sessao_atual, workspace_atual (Contexto), exigir(permissao)
+    api/middlewares.py   CachePrivado e ProtecaoCsrf
+    core/senhas.py       Argon2id
+    core/permissoes.py   papel ∩ plano
+    services/autenticacao.py  sessões, bloqueio, espaços
+    cli.py               python -m app.cli (usuários; docs/operacao/usuarios.md)
   tests/                 sempre PostgreSQL agro_mro_test
 ```
 
