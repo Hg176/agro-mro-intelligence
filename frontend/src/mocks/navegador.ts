@@ -6,13 +6,14 @@
  */
 import { setupWorker } from "msw/browser";
 
-import { aoChamarSemHandler } from "./guardaDoDev";
+import { aoChamarSemHandler, lerModo, rotasReaisDoModo } from "./guardaDoDev";
 import { handlers } from "./handlers";
 import { canalDoNavegador, fetchComReativacao } from "./reativacao";
 import { handlerRotasReais, lerRotasReais } from "./rotasReais";
 
 export async function iniciarMock(): Promise<void> {
-  const reais = lerRotasReais(import.meta.env.VITE_API_REAL);
+  const modo = lerModo(import.meta.env);
+  const reais = rotasReaisDoModo(modo, lerRotasReais(import.meta.env.VITE_API_REAL));
   const worker = setupWorker(...(reais.length ? [handlerRotasReais(reais)] : []), ...handlers);
   await worker.start({
     serviceWorker: { url: "/mockServiceWorker.js" },
@@ -20,7 +21,7 @@ export async function iniciarMock(): Promise<void> {
   });
   // O navegador pode encerrar o worker a qualquer momento (ver reativacao.ts).
   globalThis.fetch = fetchComReativacao(globalThis.fetch.bind(globalThis), canalDoNavegador());
-  if (reais.length) {
-    console.info(`[mock] rotas indo para a API real: ${reais.join(", ")}`);
-  }
+  console.info(
+    `[mock] modo ${modo}; rotas na API real: ${reais.length ? reais.join(", ") : "nenhuma"}`,
+  );
 }

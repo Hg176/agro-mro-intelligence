@@ -116,9 +116,8 @@ busca global e do Planejamento; id fora do catálogo responde 404. O material `6
 (saldo negativo); qualquer outro, o ALMOX-01, com o "Rolamento fictício" do laboratório. Só o NS de 95%
 foi gravado para a simulação. Estados extras: `?analise=sem_md` (422 sem datas nos Dados Mestres),
 `?analise=sem_lt` (leitura só física) e `?analise=nao_encontrado` (404).
-A rota real (`POST /api/v1/materials/{id}/analysis`) ainda não serve o front: sem login, o backend
-lê o workspace do cabeçalho `X-Workspace-Id` (só em dev/test), que o front não manda. Por isso
-`VITE_API_REAL="/materials"` responde 401 até o login existir.
+A rota real (`POST /api/v1/materials/{id}/analysis`) usa a sessão do login: no modo misto (padrão)
+ela vai para o backend; os estados acima valem no modo `mock`.
 
 **Ficha do material** (`/app/materiais/:id`): o mock é a saída do serviço real sobre a mesma massa,
 gerada por `tools/mock_ficha_material.py` (rode de novo se a rota `GET /materials/{id}/sheet` mudar).
@@ -143,14 +142,20 @@ Materiais lê a busca e os filtros da URL. É por ela que a Visão geral, a busc
 | `sinal`      | código do sinal                                                         | sinais sem filtro pronto (ex.: `acima_maximo`) |
 | `pagina`     | 1, 2…                                                                   | paginação de 100                               |
 
-### Ligar, desligar e trocar pela API real
+### Modos da API: misto, mock e real
 
-- `npm run dev` liga o mock (padrão).
-- `VITE_API_MOCK=false npm run dev` desliga tudo: as chamadas vão para `/api/v1` e o proxy do Vite as encaminha para o backend (`VITE_API_ALVO`, padrão `http://127.0.0.1:8000`).
-- **Rota a rota:** `VITE_API_REAL="/me,/busca" npm run dev` manda só essas rotas (e as filhas) para o backend real. O resto continua no mock. Para trocar uma rota de vez:
-  1. o backend implementa a rota com o formato de `src/api/tipos.ts`;
-  2. o desenvolvedor testa com `VITE_API_REAL`;
-  3. o handler sai de `src/mocks/handlers/`, que é o mock usado nos testes. Os testes da tela passam a montar a resposta com `servidorMock.use(...)`.
+- `npm run dev` = modo **misto** (padrão): as rotas de `ROTAS_NO_BACKEND`
+  (`src/mocks/guardaDoDev.ts`: `/sessao`, `/me`, `/materials`) vão para o backend pelo proxy do Vite
+  (`VITE_API_ALVO`, padrão `http://127.0.0.1:8000`); o resto fica no mock. **Rota nova no backend →
+  acrescente em `ROTAS_NO_BACKEND`.**
+- `VITE_API_MODO=mock npm run dev`: tudo no mock, sem backend.
+- `VITE_API_MODO=real npm run dev` (ou o antigo `VITE_API_MOCK=false`): sem mock.
+- `VITE_API_REAL="/busca" npm run dev` acrescenta rotas avulsas ao backend (modos misto e mock).
+- No misto o login é real, mas as telas mockadas não leem o cookie (mostram o design para qualquer
+  usuário). Passo a passo em `docs/operacao/frontend-local.md`.
+- Os testes usam sempre o mock. Para tirar uma rota do mock de vez: o backend implementa com o
+  formato de `src/api/tipos.ts`, a rota entra em `ROTAS_NO_BACKEND` e o handler segue em
+  `src/mocks/handlers/` para os testes.
 
 ### Quando o service worker do mock é encerrado
 

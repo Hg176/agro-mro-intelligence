@@ -8,8 +8,10 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 
 import {
   destinoNoServidorDev,
+  lerModo,
   lerRotasReais,
   MENSAGEM_MOCK_NAO_INTERCEPTOU,
+  rotasReaisDoModo,
 } from "./src/mocks/guardaDoDev.ts";
 
 /**
@@ -19,11 +21,13 @@ import {
  *
  * Guarda: com o mock ligado, uma chamada /api que chega ao servidor do Vite é uma chamada que
  * o service worker NÃO interceptou. Em vez de ir para o proxy (backend talvez fora do ar →
- * ECONNREFUSED), ela responde 503 com a explicação. Rotas em VITE_API_REAL seguem para o proxy.
+ * ECONNREFUSED), ela responde 503 com a explicação. As rotas reais do modo (misto: as que já
+ * existem no backend; mais VITE_API_REAL) seguem para o proxy.
  */
 function workerDoMockSoNoDev(env: Record<string, string>): Plugin {
-  const mockLigado = env.VITE_API_MOCK !== "false";
-  const reais = lerRotasReais(env.VITE_API_REAL);
+  const modo = lerModo(env);
+  const mockLigado = modo !== "real";
+  const reais = rotasReaisDoModo(modo, lerRotasReais(env.VITE_API_REAL));
   const arquivo = fileURLToPath(new URL("./mock-worker/mockServiceWorker.js", import.meta.url));
   return {
     name: "agro-mro:worker-do-mock-so-no-dev",
@@ -64,7 +68,8 @@ export default defineConfig(({ mode }) => ({
     strictPort: true,
     // /_fundamentos lê docs/design/tokens/tokens.json (fora de frontend/).
     fs: { allow: [".", "../docs/design"] },
-    // Rotas que não estão no mock (VITE_API_MOCK=false ou VITE_API_REAL) vão para o backend.
+    // Rotas reais (modo misto/real, VITE_API_REAL) vão para o backend. changeOrigin false: o
+    // backend recebe o Origin do front (localhost:5173), que tem de estar em APP_ORIGENS.
     proxy: {
       "/api": {
         target: loadEnv(mode, process.cwd(), "VITE_").VITE_API_ALVO || "http://127.0.0.1:8000",
