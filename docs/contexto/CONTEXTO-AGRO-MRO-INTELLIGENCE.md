@@ -217,7 +217,7 @@ Todas as classificações são calculadas **na coorte do workspace com as mesmas
 
 ### 6.4 XYZ (criticidade)
 
-- **Declarada pelo cliente**, não calculada. X = mais crítico.
+- **Declarada pelo cliente**, não calculada. X = baixa criticidade, Y = intermediária, Z = vital (definição do laboratório do Sander; confirmada pelo Hugo em 01/12/2026).
 - Ausente na importação vira **X** com origem `agro_mro_default`, persistida e contada na prévia (D-09).
 
 ### 6.5 Comprabilidade (1, 2, 3)
