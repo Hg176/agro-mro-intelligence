@@ -1,7 +1,7 @@
 """Fotos do material (/api/v1/materials/{id}/images...) no PostgreSQL.
 
 Imagens geradas aqui mesmo com o Pillow (nada de foto real). UPLOAD_DIR é a pasta temporária da
-sessão (conftest). O workspace vem do cabeçalho X-Workspace-Id (só dev/test, até existir login).
+sessão (conftest). O workspace vem da sessão (cookie de uma sessão real criada no teste).
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.config import AppSettings
 from app.main import create_app
 from app.services.imagens_material import arquivos_orfaos, nome_para_exibir
+from tests.sessao_teste import cabecalhos
 
 CAMPOS = {"id", "position", "original_name", "width", "height", "size_bytes", "url", "thumb_url"}
 
@@ -55,7 +56,7 @@ def base(app_engine: Engine) -> dict[str, int]:
 
 
 def _h(ws: int) -> dict[str, str]:
-    return {"X-Workspace-Id": str(ws)}
+    return cabecalhos(ws)
 
 
 def enviar(client: TestClient, ws: int, mid: int, dados: bytes, nome: str = "foto.jpg",
@@ -300,7 +301,8 @@ def test_baixar_miniatura_e_completa_com_cabecalhos(client: TestClient, base: di
         r = client.get(url, headers=_h(base["ws"]))
         assert r.status_code == 200
         assert r.headers["content-type"] == "image/webp"
-        assert r.headers["cache-control"] == "private, max-age=86400"
+        assert r.headers["cache-control"] == "private, no-store"  # D11-A06: toda a API
+        assert r.headers["vary"] == "Cookie"
         assert r.headers["x-content-type-options"] == "nosniff"
         assert r.headers["content-disposition"] == "inline"
         with Image.open(io.BytesIO(r.content)) as baixada:
@@ -358,14 +360,14 @@ def test_acesso_cruzado_404_em_todas_as_rotas(client: TestClient, base: dict) ->
     assert [f["id"] for f in client.get(f"/api/v1/materials/{mid}/images", headers=_h(ws)).json()] == [minha]
 
 
-def test_sem_cabecalho_401_e_em_producao_503(client: TestClient, base: dict) -> None:
+def test_sem_sessao_401_e_em_producao_a_mesma_sessao(client: TestClient, base: dict) -> None:
     r = client.get(f"/api/v1/materials/{base['mid']}/images")
-    assert r.status_code == 401
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "sessao_expirada"
     settings = AppSettings(APP_ENV="prod", DATABASE_URL=os.environ["DATABASE_URL"])
     with TestClient(create_app(settings)) as prod:
         r = prod.post(f"/api/v1/materials/{base['mid']}/images", headers=_h(base["ws"]),
                       files={"file": ("x.jpg", imagem(), "image/jpeg")})
-    assert r.status_code == 503
+    assert r.status_code == 201
 
 
 # --- limpeza de órfãos ----------------------------------------------------------------------------

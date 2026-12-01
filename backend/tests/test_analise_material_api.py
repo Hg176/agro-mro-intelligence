@@ -1,7 +1,7 @@
 """POST /api/v1/materials/{id}/analysis no PostgreSQL, com a massa sintética do Laboratório R01.
 
 Dados fictícios (tests/motor/massa_lab.py): nada de cliente. O workspace vem do cabeçalho
-X-Workspace-Id (só dev/test, até existir login).
+da sessão (cookie de uma sessão real criada no teste: tests/sessao_teste.cabecalhos).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from sqlalchemy.engine import Engine
 from app.core.config import AppSettings
 from app.main import create_app
 from tests.motor import massa_lab as L
+from tests.sessao_teste import cabecalhos
 
 TABELAS = ("workspaces", "materials", "material_master_data", "movements", "planning_parameters")
 MASTER_COLS = ("registered_on", "initial_stock", "initial_stock_date", "opening_balance_timing", "final_stock",
@@ -87,7 +88,7 @@ def lab(app_engine: Engine) -> dict[int, int]:
 
 
 def _post(client: TestClient, ws: int, mid: int, body: dict | None = None):
-    return client.post(f"/api/v1/materials/{mid}/analysis", json=body or {}, headers={"X-Workspace-Id": str(ws)})
+    return client.post(f"/api/v1/materials/{mid}/analysis", json=body or {}, headers=cabecalhos(ws))
 
 
 def _politica(dados: dict, cenario: str) -> tuple:
@@ -162,10 +163,10 @@ def test_acesso_cruzado_responde_404_igual_a_inexistente(client: TestClient, lab
     assert "000100" not in cruzado.text
 
 
-def test_sem_cabecalho_de_workspace_401(client: TestClient, lab: dict) -> None:
-    r = client.post(f"/api/v1/materials/{lab[1]}/analysis", json={})
+def test_sem_sessao_401(client: TestClient, lab: dict) -> None:
+    r = client.post(f"/api/v1/materials/{lab[1]}/analysis", json={}, headers={"X-Requested-With": "agro-mro"})
     assert r.status_code == 401
-    assert r.json()["detail"]["code"] == "workspace_missing"
+    assert r.json()["detail"]["code"] == "sessao_expirada"
 
 
 @pytest.mark.parametrize("ns", [1, "1", 0.4, "0.49", True, "abc", "0.12345", -0.1])
@@ -191,12 +192,13 @@ def test_recorte_fora_do_periodo_md_422(client: TestClient, lab: dict) -> None:
     assert r.json()["detail"]["code"] == "temporal_projection_unavailable"
 
 
-def test_em_producao_sem_login_a_rota_nao_le_nada(lab: dict) -> None:
+def test_em_producao_vale_a_mesma_sessao(lab: dict) -> None:
     settings = AppSettings(APP_ENV="prod", DATABASE_URL=os.environ["DATABASE_URL"])
     with TestClient(create_app(settings)) as prod:
-        r = _post(prod, lab["workspace"], lab[1])
-    assert r.status_code == 503
-    assert r.json()["detail"]["code"] == "authentication_unavailable"
+        sem = prod.post(f"/api/v1/materials/{lab[1]}/analysis", json={}, headers={"X-Requested-With": "agro-mro"})
+        com = _post(prod, lab["workspace"], lab[1])
+    assert sem.status_code == 401 and sem.json()["detail"]["code"] == "sessao_expirada"
+    assert com.status_code == 200
 
 
 # --- estados ------------------------------------------------------------------------------------

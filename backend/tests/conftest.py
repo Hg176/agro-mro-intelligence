@@ -145,9 +145,12 @@ def _esvaziar_uploads() -> None:
 
 
 @pytest.fixture(autouse=True)
-def clean_data(migrated_schema: None, owner_engine: Engine) -> None:
+def clean_data(migrated_schema: None, owner_engine: Engine, app_engine: Engine) -> None:
+    from tests import sessao_teste
+
     _truncate_all(owner_engine)
     _esvaziar_uploads()
+    sessao_teste.preparar(app_engine)
 
 
 # --- aplicação --------------------------------------------------------------------

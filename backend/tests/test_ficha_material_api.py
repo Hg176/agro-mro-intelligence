@@ -16,6 +16,7 @@ from PIL import Image
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from tests.sessao_teste import cabecalhos
 from tests.test_analise_material_api import _master, _material, _workspace, semear_lab
 
 CHAVES = {"version", "mode", "identity", "catalog", "catalog_reason", "saved_profile", "images", "pending_orders",
@@ -30,7 +31,7 @@ def lab(app_engine: Engine) -> dict[int, int]:
 
 
 def _get(client: TestClient, ws: int, mid: int):
-    return client.get(f"/api/v1/materials/{mid}/sheet", headers={"X-Workspace-Id": str(ws)})
+    return client.get(f"/api/v1/materials/{mid}/sheet", headers=cabecalhos(ws))
 
 
 def _frase(d: dict) -> str:
@@ -152,7 +153,7 @@ def test_catalogo_e_pedidos_ainda_nao_importados(client: TestClient, lab: dict) 
 def test_fotos_entram_na_ficha(client: TestClient, lab: dict) -> None:
     saida = io.BytesIO()
     Image.new("RGB", (40, 30)).save(saida, format="PNG")
-    r = client.post(f"/api/v1/materials/{lab[1]}/images", headers={"X-Workspace-Id": str(lab["workspace"])},
+    r = client.post(f"/api/v1/materials/{lab[1]}/images", headers=cabecalhos(lab["workspace"]),
                     files={"file": ("capa.png", saida.getvalue(), "image/png")})
     assert r.status_code == 201
     d = _get(client, lab["workspace"], lab[1]).json()
@@ -187,7 +188,7 @@ def test_acesso_cruzado_404_igual_a_inexistente(client: TestClient, lab: dict, a
         assert r.json()["detail"]["code"] == "material_not_found"
 
 
-def test_sem_cabecalho_401(client: TestClient, lab: dict) -> None:
+def test_sem_sessao_401(client: TestClient, lab: dict) -> None:
     assert client.get(f"/api/v1/materials/{lab[1]}/sheet").status_code == 401
 
 

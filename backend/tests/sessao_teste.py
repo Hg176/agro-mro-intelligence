@@ -22,6 +22,37 @@ from app.services.autenticacao import agora_utc, criar_sessao
 COOKIE = "agro_sessao"
 CABECALHO_CSRF = {"X-Requested-With": "agro-mro"}
 
+# Motor e tokens do teste atual (o conftest liga o motor e zera os tokens a cada teste,
+# porque o TRUNCATE ... RESTART IDENTITY faz os ids de workspace se repetirem).
+_motor: Engine | None = None
+_tokens: dict[tuple[int, str], str] = {}
+
+
+def preparar(motor: Engine) -> None:
+    global _motor
+    _motor = motor
+    _tokens.clear()
+
+
+def cabecalhos(workspace_id: int, papel: str = "dono") -> dict[str, str]:
+    """Cookie de uma sessão de verdade (pessoa nova, membro do espaço) + cabeçalho de CSRF.
+
+    Substitui o antigo cabeçalho de workspace nos testes. Não existe atalho no código de
+    produção: a sessão é criada no banco como no login.
+    """
+    if _motor is None:
+        raise RuntimeError("tests.sessao_teste.preparar() não rodou (fixture do conftest)")
+    chave = (workspace_id, papel)
+    if chave not in _tokens:
+        with Session(_motor) as db:
+            pessoa = criar_pessoa(db)
+            vincular(db, workspace_id, pessoa.user_id, papel)
+            token, _ = criar_sessao(db, pessoa.user_id, persistente=False, workspace_id=workspace_id,
+                                    agora=agora_utc())
+            db.commit()
+        _tokens[chave] = token
+    return {"Cookie": f"{COOKIE}={_tokens[chave]}", **CABECALHO_CSRF}
+
 
 def senha_nova() -> str:
     return secrets.token_urlsafe(18)
