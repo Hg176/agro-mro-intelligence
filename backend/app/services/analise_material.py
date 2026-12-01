@@ -138,6 +138,11 @@ def _populacao(db: Session, workspace_id: int) -> _Populacao:
     return populacao_de(materials, masters, grouped, parameters)
 
 
+def carregar_populacao(db: Session, workspace_id: int) -> _Populacao:
+    """População do workspace (também usada pela ficha do material)."""
+    return _populacao(db, workspace_id)
+
+
 def _dependencias(pop: _Populacao, material) -> dict:
     return {"identity": fields(material, ("id", "code", "location", "unit")),
             "master_data": fields(pop.masters.get(material.id), MASTER_FIELDS),

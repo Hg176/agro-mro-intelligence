@@ -47,6 +47,7 @@ const PASSO: Record<string, string> = {
 
 /** Análise do material: arquivo próprio no build (Recharts só carrega aqui). */
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
+const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
 
 /** /_fundamentos só existe no dev: o import some do build de produção. */
 const TelaFundamentos = import.meta.env.DEV
@@ -111,6 +112,16 @@ export function AppRotas() {
               />
             );
           })}
+          <Route
+            path="/app/materiais/:materialId"
+            element={
+              <ComTitulo titulo="Ficha do material">
+                <Suspense fallback={<p role="status">Carregando a ficha…</p>}>
+                  <TelaFichaMaterial />
+                </Suspense>
+              </ComTitulo>
+            }
+          />
           <Route
             path="/app/materiais/:materialId/analise"
             element={

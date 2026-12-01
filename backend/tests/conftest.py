@@ -7,10 +7,12 @@ Variáveis exigidas (sem elas a sessão de teste NÃO roda, em vez de pular):
 No início da sessão:
   1. tools.db_parity.safety.assert_safe_test_database nas duas URLs
      (banco termina em _test e host local / serviço "postgres" do CI);
-  2. DATABASE_URL / DATABASE_URL_MIGRATIONS do processo passam a ser as de teste;
+  2. DATABASE_URL / DATABASE_URL_MIGRATIONS do processo passam a ser as de teste, e
+     UPLOAD_DIR vira uma pasta temporária só desta sessão (apagada no fim);
   3. alembic downgrade base + upgrade head como agro_owner.
 Antes de cada teste: TRUNCATE ... RESTART IDENTITY CASCADE em todas as tabelas
-do schema public menos alembic_version, como agro_owner (o agro_app não tem TRUNCATE).
+do schema public menos alembic_version, como agro_owner (o agro_app não tem TRUNCATE),
+e a pasta UPLOAD_DIR esvaziada (os ids recomeçam, então os caminhos se repetiriam).
 Nada de banco por template (o agro_owner não tem CREATEDB) nem criação a partir da metadata.
 
 Teste pulado, xfail ou xpass faz a sessão falhar (pytest_sessionfinish).
@@ -19,6 +21,8 @@ Teste pulado, xfail ou xpass faz a sessão falhar (pytest_sessionfinish).
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
 from collections.abc import Iterator
 
 import pytest
@@ -54,9 +58,14 @@ def pytest_configure(config: pytest.Config) -> None:
     os.environ["APP_ENV"] = "test"
     os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
     os.environ["DATABASE_URL_MIGRATIONS"] = os.environ["TEST_DATABASE_URL_MIGRATIONS"]
+    # Fotos dos materiais: nunca a pasta de desenvolvimento.
+    os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="agro-mro-uploads-teste-")
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    pasta = os.environ.get("UPLOAD_DIR", "")
+    if "agro-mro-uploads-teste-" in pasta:
+        shutil.rmtree(pasta, ignore_errors=True)
     reporter = session.config.pluginmanager.get_plugin("terminalreporter")
     if reporter is None:
         return
@@ -123,9 +132,20 @@ def _truncate_all(owner_engine: Engine) -> None:
             conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
 
 
+def _esvaziar_uploads() -> None:
+    pasta = os.environ["UPLOAD_DIR"]
+    assert "agro-mro-uploads-teste-" in pasta, "UPLOAD_DIR dos testes não é a pasta temporária"
+    for item in os.scandir(pasta):
+        if item.is_dir(follow_symlinks=False):
+            shutil.rmtree(item.path)
+        else:
+            os.unlink(item.path)
+
+
 @pytest.fixture(autouse=True)
 def clean_data(migrated_schema: None, owner_engine: Engine) -> None:
     _truncate_all(owner_engine)
+    _esvaziar_uploads()
 
 
 # --- aplicação --------------------------------------------------------------------

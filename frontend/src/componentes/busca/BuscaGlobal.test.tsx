@@ -28,6 +28,7 @@ describe("BuscaGlobal", () => {
   // Escolher uma posição abre a análise do material (lazy, com Recharts): pré-carrega.
   beforeAll(async () => {
     await import("@/telas/analise-material/TelaAnaliseMaterial");
+    await import("@/telas/ficha-material/TelaFichaMaterial");
   }, 60_000);
 
   it("combobox ARIA fechado no início", async () => {
@@ -95,7 +96,7 @@ describe("BuscaGlobal", () => {
     ).toBeInTheDocument();
   });
 
-  it("teclado: ↓ move a opção ativa (aria-activedescendant) e Enter abre", async () => {
+  it("teclado: ↓ move a opção ativa (aria-activedescendant) e Enter abre a ficha", async () => {
     const { campo, usuario } = await abrirBusca();
     await usuario.type(campo, "filtro");
     const primeira = await screen.findByRole("option", { name: comTexto("Filtro de ar primário") });
@@ -114,12 +115,24 @@ describe("BuscaGlobal", () => {
     );
     await usuario.keyboard("{Enter}");
     const id = POSICOES.find((p) => p.code === "000000660410")?.material_id;
-    await waitFor(() => expect(rotaAtual()).toBe(`/app/materiais/${id}/analise`));
-    // O "Voltar" da análise leva de volta para onde a busca foi usada.
+    await waitFor(() => expect(rotaAtual()).toBe(`/app/materiais/${id}`));
+    // O "Voltar" da ficha leva de volta para onde a busca foi usada.
     expect(
       await screen.findByRole("link", { name: "Voltar" }, { timeout: 10_000 }),
     ).toHaveAttribute("href", "/app/visao-geral");
     expect(campo).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("Alt+Enter numa posição vai direto para a análise", async () => {
+    const { campo, usuario } = await abrirBusca();
+    await usuario.type(campo, "correia");
+    await screen.findByRole("option", { name: comTexto("Correia B-52") });
+    expect(
+      screen.getByText("Enter abre a ficha · Alt+Enter vai direto para a análise"),
+    ).toBeVisible();
+    await usuario.keyboard("{Alt>}{Enter}{/Alt}");
+    const id = POSICOES.find((p) => p.short_description === "Correia B-52")?.material_id;
+    await waitFor(() => expect(rotaAtual()).toBe(`/app/materiais/${id}/analise`));
   });
 
   it("Esc fecha; Esc de novo limpa", async () => {

@@ -120,6 +120,17 @@ A rota real (`POST /api/v1/materials/{id}/analysis`) ainda não serve o front: s
 lê o workspace do cabeçalho `X-Workspace-Id` (só em dev/test), que o front não manda. Por isso
 `VITE_API_REAL="/materials"` responde 401 até o login existir.
 
+**Ficha do material** (`/app/materiais/:id`): o mock é a saída do serviço real sobre a mesma massa,
+gerada por `tools/mock_ficha_material.py` (rode de novo se a rota `GET /materials/{id}/sheet` mudar).
+Ids do catálogo como na análise (fora dele, 404); o `6` abre o ALMOX-02 e os outros o ALMOX-01 com
+perfil salvo "Maior proteção". Estados extras: `?ficha=motor`, `?ficha=sem_perfil`, `?ficha=sem_lt`
+(termômetro parcial), `?ficha=sem_md` (física indisponível) e `?ficha=nao_encontrado`.
+As **fotos** ficam em memória no mock (`src/mocks/dados/imagensMaterial.ts`): o material `1` começa
+com 2 desenhos fictícios; até 3 por posição; o mock recusa acima de 5 MB (413), tipo que não é
+JPG/PNG/WebP (415) e a quarta foto (409). Quem decide de verdade é o backend (Pillow). A capa
+(posição 1) aparece no cartão de Materiais. Recarregar a página volta ao estado inicial.
+Nos testes, upload usa `tests/utils/upload.ts` (File e FormData do Node).
+
 ### Filtros de Materiais na URL
 
 Materiais lê a busca e os filtros da URL. É por ela que a Visão geral, a busca global e os cartões abrem a lista já filtrada (`src/rotas/links.ts`, `linkMateriais()`).

@@ -1,4 +1,10 @@
-"""Análise do material.
+"""Análise e ficha do material.
+
+GET  /api/v1/materials/{material_id}/sheet      (leitura; ficha técnica, app.services.ficha_material)
+  200  identidade, fotos, classes, NS, dados mestres com origem, perfil salvo, termômetro,
+       12 meses, indicadores, situação e frase. Sem datas MD: 200 com a parte calculada
+       indisponível e o motivo (as fotos e a identidade continuam).
+  404  material de outro workspace ou inexistente
 
 POST /api/v1/materials/{material_id}/analysis   (leitura; POST só porque leva opções no corpo)
   corpo opcional: {"service_level": "0.95", "visual_start": "2026-09-10", "visual_end": "2026-09-20"}
@@ -25,6 +31,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import workspace_atual
 from app.db.base import get_db
 from app.services.analise_material import AnaliseIndisponivel, MaterialNaoEncontrado, analisar
+from app.services.ficha_material import ficha as ler_ficha
 
 router = APIRouter(prefix="/materials", tags=["materiais"])
 
@@ -74,5 +81,20 @@ def analise(
         raise HTTPException(404, {"code": "material_not_found", "message": "Material não encontrado."}) from None
     except AnaliseIndisponivel as exc:
         raise HTTPException(422, {"code": exc.code, "issues": exc.issues, "message": exc.message}) from None
+    finally:
+        db.rollback()
+
+
+@router.get("/{material_id}/sheet")
+def ficha(
+    material_id: int,
+    workspace_id: Annotated[int, Depends(workspace_atual)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    db.execute(text("SET TRANSACTION READ ONLY"))
+    try:
+        return ler_ficha(db, workspace_id, material_id)
+    except MaterialNaoEncontrado:
+        raise HTTPException(404, {"code": "material_not_found", "message": "Material não encontrado."}) from None
     finally:
         db.rollback()

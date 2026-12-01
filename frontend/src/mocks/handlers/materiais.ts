@@ -24,6 +24,7 @@ import type {
 } from "@/api/tipos";
 
 import { aplicarEstadoTela, estadoPlano, estadoTela, latencia } from "../cenario";
+import { capaDe } from "../dados/imagensMaterial";
 import { POSICOES } from "../dados/posicoes";
 import { VISAO_GERAL } from "../dados/visaoGeral";
 
@@ -170,7 +171,10 @@ export const handlersMateriais = [
         contagem: CONTAGEM_FILTRO[id],
       })),
       // Fora da página 1 o mock repete as posições de exemplo (não há 812 de verdade).
-      itens: (pagina <= paginas ? lista : []).map((p) => (metricasFora ? semMetricas(p) : p)),
+      // A capa é a foto de position 1 da ficha (some ou muda quando a ficha mexe nas fotos).
+      itens: (pagina <= paginas ? lista : [])
+        .map((p) => ({ ...p, capa: capaDe(p.material_id) }))
+        .map((p) => (metricasFora ? semMetricas(p) : p)),
       total,
       total_catalogo: TOTAL_CATALOGO,
       pagina,

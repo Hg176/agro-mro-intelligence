@@ -299,6 +299,8 @@ export const POSICOES: Posicao[] = LINHAS.map(
     motivo_situacao: motivo,
     abc,
     abc_estoque: null,
+    // A capa vem das fotos do mock (handlers/materiais.ts põe na resposta).
+    capa: null,
   }),
 );
 

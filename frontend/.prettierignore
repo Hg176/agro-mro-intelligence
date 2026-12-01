@@ -5,3 +5,4 @@ package-lock.json
 mock-worker
 # Gerado por tools/mock_analise_material.py (não formatar à mão)
 src/mocks/dados/analiseMaterial.json
+src/mocks/dados/fichaMaterial.json

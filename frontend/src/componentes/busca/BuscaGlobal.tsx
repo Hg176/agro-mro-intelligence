@@ -5,6 +5,7 @@
  *   telas (lista local de rotas), com o trecho encontrado marcado.
  * - Ignora acentos; código com ou sem espaços.
  * - Teclado: ↑ ↓ navegam, Enter abre, Esc fecha (e limpa, se já estiver fechada).
+ * - Posição: Enter (ou clique) abre a ficha do material; Alt+Enter vai direto para a análise.
  * - Combobox ARIA: role, aria-expanded, aria-controls, aria-autocomplete, aria-activedescendant.
  */
 import { ArrowRight, Clock, Search, X } from "lucide-react";
@@ -149,14 +150,14 @@ export function BuscaGlobal() {
   const irPara = (destino: string, lembrar: string | null, guardarOrigem = false) => {
     if (lembrar) registrarBusca(lembrar);
     setAberto(false);
-    // A análise do material volta para a página de onde a busca foi usada (com os filtros).
+    // Ficha e análise voltam para a página de onde a busca foi usada (com os filtros).
     void navegar(
       destino,
       guardarOrigem ? { state: { de: `${local.pathname}${local.search}` } } : undefined,
     );
   };
 
-  const escolher = (opcao: Opcao) => {
+  const escolher = (opcao: Opcao, paraAnalise = false) => {
     switch (opcao.tipo) {
       case "recente":
         setQ(opcao.texto);
@@ -167,7 +168,7 @@ export function BuscaGlobal() {
         return;
       case "posicao":
         irPara(
-          `/app/materiais/${opcao.posicao.material_id}/analise`,
+          `/app/materiais/${opcao.posicao.material_id}${paraAnalise ? "/analise" : ""}`,
           opcao.posicao.short_description,
           true,
         );
@@ -198,7 +199,7 @@ export function BuscaGlobal() {
     } else if (e.key === "Enter") {
       e.preventDefault();
       const opcao = indiceAtivo >= 0 ? opcoes[indiceAtivo] : undefined;
-      if (aberto && opcao) escolher(opcao);
+      if (aberto && opcao) escolher(opcao, e.altKey);
       else if (termo) verTudo();
     }
   };
@@ -373,6 +374,12 @@ export function BuscaGlobal() {
                   );
                 })}
               </Grupo>
+            )}
+
+            {temTexto && posicoes.length > 0 && (
+              <p className="px-4 pb-2 text-xs leading-4 text-tinta-500">
+                Enter abre a ficha · Alt+Enter vai direto para a análise
+              </p>
             )}
 
             {temTexto && telas.length > 0 && (

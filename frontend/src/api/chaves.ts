@@ -22,4 +22,7 @@ export const chaves = {
   progressoCarga: (cargaId: string) => ["importacao", "carga", cargaId] as const,
   analiseMaterial: (id: number, o: OpcoesAnalise) =>
     ["analise-material", id, o.service_level, o.visual_start, o.visual_end] as const,
+  fichaMaterial: (id: number) => ["ficha-material", id] as const,
+  /** Arquivo de uma foto. A URL já traz ?v= da versão: trocou a foto, muda a chave. */
+  imagem: (url: string) => ["imagem", url] as const,
 };

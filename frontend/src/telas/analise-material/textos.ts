@@ -87,6 +87,8 @@ const MOTIVOS: Record<string, string> = {
   required_input_missing: "NC · falta um dado de entrada",
   required_field_unavailable: "NC · faltam dados para avaliar",
   opening_reference_missing: "NC · sem abertura qualificada",
+  analysis_unavailable: "NC · sem datas nos Dados Mestres",
+  temporal_projection_unavailable: "NC · período dos Dados Mestres inválido",
   source_completeness_unproven_without_eligible_movements:
     "NC · sem movimentos e sem declaração de completude",
 };
@@ -120,4 +122,3 @@ export const NOTA_PLANO =
   "Levar para o plano cria uma simulação no Planejamento. Nada é aplicado no ERP.";
 export const MOTIVO_PLANO_EM_BREVE =
   "Disponível quando o Planejamento entrar no produto. Por enquanto, nada é criado.";
-export const MOTIVO_FICHA_EM_BREVE = "A ficha do material ainda não existe.";

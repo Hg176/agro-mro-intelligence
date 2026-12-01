@@ -1,0 +1,130 @@
+"""Fotos do material: até 3 por posição, capa = position 1 (app.services.imagens_material).
+
+GET    /api/v1/materials/{id}/images                       lista ordenada por position
+POST   /api/v1/materials/{id}/images                       multipart, campo "file" → 201
+PUT    /api/v1/materials/{id}/images/{image_id}/file       troca o arquivo, mantém a posição
+PUT    /api/v1/materials/{id}/images/order                 {"image_ids": [..]}: a 1ª vira capa
+DELETE /api/v1/materials/{id}/images/{image_id}            204 e posições 1..n de novo
+GET    /api/v1/materials/{id}/images/{image_id}?size=      o arquivo WebP (thumb | full)
+
+Erros: 404 material/foto de outro workspace ou inexistente (mesma resposta), 409 já tem 3,
+413 acima de 5 MB, 415 não abre como JPEG/PNG/WebP, 422 acima de 40 MP, ordem que não bate ou
+sem o campo "file". Corpo de erro: {"detail": {"code", "message"}}. Sem retry automático: se a
+gravação falhar, a tela mostra o erro e o usuário envia de novo.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import workspace_atual
+from app.api.upload import ler_arquivo
+from app.db.base import get_db
+from app.services import imagens_material as servico
+from app.services.imagens_material import Armazenamento, ErroImagem
+
+router = APIRouter(prefix="/materials", tags=["fotos do material"])
+
+Workspace = Annotated[int, Depends(workspace_atual)]
+Banco = Annotated[Session, Depends(get_db)]
+
+
+def _disco(request: Request) -> Armazenamento:
+    return Armazenamento(request.app.state.settings.UPLOAD_DIR)
+
+
+def _erro(exc: ErroImagem) -> HTTPException:
+    return HTTPException(exc.status, {"code": exc.code, "message": exc.message})
+
+
+class OrdemIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    image_ids: list[int] = Field(min_length=1, max_length=servico.LIMITE_FOTOS)
+
+
+@router.get("/{material_id}/images")
+def listar(material_id: int, workspace_id: Workspace, db: Banco) -> list[dict]:
+    try:
+        return servico.listar(db, workspace_id, material_id)
+    except ErroImagem as exc:
+        raise _erro(exc) from None
+    finally:
+        db.rollback()
+
+
+@router.post("/{material_id}/images", status_code=201)
+async def enviar(material_id: int, request: Request, workspace_id: Workspace, db: Banco) -> dict:
+    try:
+        # 404 antes de ler o arquivo: material alheio não recebe nem o upload.
+        await run_in_threadpool(servico.conferir_material, db, workspace_id, material_id)
+        recebido = await ler_arquivo(request, "file", servico.MAX_BYTES)
+        return await run_in_threadpool(
+            servico.adicionar, db, _disco(request), workspace_id, material_id, recebido.nome, recebido.dados
+        )
+    except ErroImagem as exc:
+        raise _erro(exc) from None
+    finally:
+        await run_in_threadpool(db.rollback)
+
+
+@router.put("/{material_id}/images/order")
+def reordenar(material_id: int, corpo: OrdemIn, workspace_id: Workspace, db: Banco) -> list[dict]:
+    try:
+        return servico.reordenar(db, workspace_id, material_id, corpo.image_ids)
+    except ErroImagem as exc:
+        raise _erro(exc) from None
+    finally:
+        db.rollback()
+
+
+@router.put("/{material_id}/images/{image_id}/file")
+async def trocar(material_id: int, image_id: int, request: Request, workspace_id: Workspace, db: Banco) -> dict:
+    try:
+        await run_in_threadpool(servico.conferir_material, db, workspace_id, material_id)
+        recebido = await ler_arquivo(request, "file", servico.MAX_BYTES)
+        return await run_in_threadpool(
+            servico.trocar_arquivo, db, _disco(request), workspace_id, material_id, image_id,
+            recebido.nome, recebido.dados,
+        )
+    except ErroImagem as exc:
+        raise _erro(exc) from None
+    finally:
+        await run_in_threadpool(db.rollback)
+
+
+@router.delete("/{material_id}/images/{image_id}", status_code=204)
+def remover(material_id: int, image_id: int, request: Request, workspace_id: Workspace, db: Banco) -> Response:
+    try:
+        servico.remover(db, _disco(request), workspace_id, material_id, image_id)
+    except ErroImagem as exc:
+        raise _erro(exc) from None
+    finally:
+        db.rollback()
+    return Response(status_code=204)
+
+
+@router.get("/{material_id}/images/{image_id}")
+def baixar(
+    material_id: int, image_id: int, request: Request, workspace_id: Workspace, db: Banco,
+    size: Annotated[Literal["thumb", "full"], Query()] = "full",
+) -> Response:
+    try:
+        dados = servico.arquivo(db, _disco(request), workspace_id, material_id, image_id, size)
+    except ErroImagem as exc:
+        raise _erro(exc) from None
+    finally:
+        db.rollback()
+    return Response(
+        content=dados,
+        media_type=servico.MIME_GRAVADO,
+        headers={
+            "Cache-Control": "private, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": "inline",
+        },
+    )

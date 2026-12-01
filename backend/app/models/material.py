@@ -13,6 +13,9 @@ correções do MAPA-DE-PORTE §4:
 
 SKU (code) e Local (location) são texto: zeros à esquerda são preservados. As demais colunas do
 cadastro do protótipo (grupos, aplicação, criticidade, obsoleto...) entram com a importação.
+
+MaterialImage (migração 0003, D09 material_images): até 3 fotos por POSIÇÃO (material_id = SKU +
+Local, como no protótipo). Os arquivos ficam em UPLOAD_DIR; aqui só as chaves de armazenamento.
 """
 
 from __future__ import annotations
@@ -21,11 +24,13 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     ForeignKeyConstraint,
     Identity,
     Index,
     Integer,
+    SmallInteger,
     String,
     UniqueConstraint,
 )
@@ -125,3 +130,36 @@ class PlanningParameter(WorkspaceScoped, Timestamps, Base):
     manual_reorder_point: Mapped[Decimal | None] = mapped_column(Quantidade)
     manual_maximum_stock: Mapped[Decimal | None] = mapped_column(Quantidade)
     selected_scenario: Mapped[str | None] = mapped_column(String(30))
+
+
+class MaterialImage(WorkspaceScoped, Timestamps, Base):
+    """Foto de uma posição. position 1 é a capa (miniatura do cartão em Materiais).
+
+    A unicidade de (workspace_id, material_id, position) é DEFERRABLE INITIALLY DEFERRED: a
+    reordenação troca posições dentro de uma transação sem colidir no meio do caminho.
+    storage_key/thumb_key são relativas a UPLOAD_DIR e nunca saem na API; original_name é só
+    para exibir. mime_type, tamanho, dimensões e sha256 são do arquivo GRAVADO (WebP).
+    """
+
+    __tablename__ = "material_images"
+    __table_args__ = (
+        CheckConstraint("position BETWEEN 1 AND 3", name="position_1_a_3"),
+        UniqueConstraint(
+            "workspace_id", "material_id", "position", deferrable=True, initially="DEFERRED"
+        ),
+        UniqueConstraint("storage_key"),
+        UniqueConstraint("thumb_key"),
+        _fk_material(),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    material_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    thumb_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
