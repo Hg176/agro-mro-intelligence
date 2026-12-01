@@ -12,10 +12,16 @@ export function caminhoEntrar(volta: string): string {
   return `/entrar?volta=${encodeURIComponent(volta)}`;
 }
 
+/** "/escolher-espaco?volta=..." a partir da rota atual. */
+export function caminhoEscolherEspaco(volta: string): string {
+  return `/escolher-espaco?volta=${encodeURIComponent(volta)}`;
+}
+
 /**
  * Protege /app/*:
  * - carregando GET /me → skeleton da casca;
  * - /me 401 → /entrar?volta=<rota atual>;
+ * - /me 409 espaco_nao_escolhido (vários espaços, ou tirado do espaço) → /escolher-espaco?volta=;
  * - qualquer outra rota que responder 401 → limpa o cache e vai para /entrar (cliente.ts avisa);
  * - outro erro → mensagem com "Tentar de novo" (nunca repete sozinho).
  */
@@ -48,6 +54,9 @@ export function RotaProtegida() {
   if (consulta.isError) {
     if (consulta.error instanceof ApiErro && consulta.error.sessaoExpirada) {
       return <Navigate to={caminhoEntrar(rotaAtual)} replace />;
+    }
+    if (consulta.error instanceof ApiErro && consulta.error.espacoNaoEscolhido) {
+      return <Navigate to={caminhoEscolherEspaco(rotaAtual)} replace />;
     }
     const mensagem =
       consulta.error instanceof ApiErro

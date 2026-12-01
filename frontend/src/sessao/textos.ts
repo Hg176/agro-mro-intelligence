@@ -1,4 +1,11 @@
-import type { EstadoPlano } from "@/api/tipos";
+import type { EstadoPlano, Papel } from "@/api/tipos";
+
+/** Papel no espaço, para o usuário (tela Escolher espaço). */
+export const PAPEL_TEXTO: Record<Papel, string> = {
+  dono: "Dono",
+  analista: "Analista",
+  leitura: "Somente leitura",
+};
 
 /**
  * Motivo mostrado quando uma ação protegida está bloqueada. O BLOQUEIO vem só de

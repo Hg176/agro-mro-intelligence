@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Leaf, LogOut } from "lucide-react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { ArrowLeftRight, Leaf, LogOut } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
 import { encerrarSessao } from "@/api/sessao";
 import { limparBuscasRecentes } from "@/componentes/busca/recentes";
 import { CartaoPlano } from "@/layout/CartaoPlano";
 import { cn } from "@/lib/utils";
 import { GRUPOS_MENU, telasDoMenu } from "@/rotas/mapa";
+import { useSessao } from "@/sessao/contexto";
+import { caminhoEscolherEspaco } from "@/sessao/RotaProtegida";
 
 const ITEM =
   "flex h-11 items-center gap-3 rounded-md px-3 text-corpo-m no-underline transition-colors motion-reduce:transition-none";
@@ -16,6 +18,8 @@ export function MenuLateral() {
   const telas = telasDoMenu();
   const cliente = useQueryClient();
   const navegar = useNavigate();
+  const local = useLocation();
+  const { tem_outros_espacos: temOutrosEspacos } = useSessao();
 
   const sair = async () => {
     try {
@@ -81,6 +85,15 @@ export function MenuLateral() {
 
       <div className="min-h-10 flex-1" />
       <CartaoPlano />
+      {temOutrosEspacos && (
+        <Link
+          to={caminhoEscolherEspaco(`${local.pathname}${local.search}`)}
+          className={cn(ITEM, "mt-3 font-medium text-verde-100 hover:bg-verde-800")}
+        >
+          <ArrowLeftRight aria-hidden="true" className="size-[18px] shrink-0" />
+          Trocar de espaço
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => void sair()}

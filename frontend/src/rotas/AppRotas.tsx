@@ -47,6 +47,7 @@ const PASSO: Record<string, string> = {
 
 /** Análise do material: arquivo próprio no build (Recharts só carrega aqui). */
 const TelaEntrar = lazy(() => import("@/telas/entrar/TelaEntrar"));
+const TelaEscolherEspaco = lazy(() => import("@/telas/escolher-espaco/TelaEscolherEspaco"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
 const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
 
@@ -85,6 +86,17 @@ export function AppRotas() {
           <ComTitulo titulo="Entrar">
             <Suspense fallback={<p role="status">Carregando…</p>}>
               <TelaEntrar />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+
+      <Route
+        path="/escolher-espaco"
+        element={
+          <ComTitulo titulo="Escolher espaço">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaEscolherEspaco />
             </Suspense>
           </ComTitulo>
         }
