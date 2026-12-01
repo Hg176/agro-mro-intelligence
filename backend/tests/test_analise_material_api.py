@@ -32,7 +32,7 @@ MOVE_COLS = ("occurred_on", "direction", "quantity", "unit_price", "source", "ex
 
 
 def _workspace(conn, nome: str) -> int:
-    return conn.execute(text("INSERT INTO workspaces (name) VALUES (:n) RETURNING id"), {"n": nome}).scalar_one()
+    return conn.execute(text("INSERT INTO workspaces (name, plan_state) VALUES (:n, 'ativo') RETURNING id"), {"n": nome}).scalar_one()
 
 
 def _material(conn, ws: int, *, code: str, location: str, unit: str = "UN", description: str = "Item fictício") -> int:

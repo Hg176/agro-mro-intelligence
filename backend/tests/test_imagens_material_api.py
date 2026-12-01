@@ -34,7 +34,7 @@ def imagem(formato: str = "JPEG", tamanho: tuple[int, int] = (40, 30), *, modo: 
 
 
 def _ws(conn, nome: str) -> int:
-    return conn.execute(text("INSERT INTO workspaces (name) VALUES (:n) RETURNING id"), {"n": nome}).scalar_one()
+    return conn.execute(text("INSERT INTO workspaces (name, plan_state) VALUES (:n, 'ativo') RETURNING id"), {"n": nome}).scalar_one()
 
 
 def _material(conn, ws: int, code: str = "000100", local: str = "ALMOX-01") -> int:

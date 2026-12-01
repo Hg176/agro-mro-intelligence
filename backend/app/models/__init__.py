@@ -8,6 +8,7 @@ from app.models.material import (
     Movement,
     PlanningParameter,
 )
+from app.models.usuario import LoginAttempt, User, UserSession, WorkspaceMember
 from app.models.workspace import Workspace
 
 __all__ = [
@@ -17,4 +18,8 @@ __all__ = [
     "Movement",
     "PlanningParameter",
     "Workspace",
+    "User",
+    "WorkspaceMember",
+    "UserSession",
+    "LoginAttempt",
 ]

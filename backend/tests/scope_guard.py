@@ -14,6 +14,9 @@ from sqlalchemy import MetaData, Table
 # Tabelas que NÃO são dado de um workspace. Cada entrada precisa de motivo.
 ALLOWLIST: dict[str, str] = {
     "workspaces": "é a própria tabela de tenants",
+    "users": "identidade global: um usuário pode pertencer a vários workspaces (vínculo em workspace_members)",
+    "user_sessions": "a sessão existe antes de escolher o workspace; workspace_id anulável de propósito",
+    "login_attempts": "a tentativa de login acontece antes de saber o workspace",
 }
 
 
