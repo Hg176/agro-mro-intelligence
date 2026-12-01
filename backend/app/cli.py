@@ -4,6 +4,7 @@
         --papel dono|analista|leitura --senha-stdin
     python -m app.cli adicionar-membro --email E --workspace-id N --papel dono|analista|leitura
     python -m app.cli desativar-usuario --email E          (também revoga as sessões)
+    python -m app.cli criar-espaco --nome "Nome" --plano demonstracao|ativo|somente_leitura
 
 A senha vem SÓ do stdin (--senha-stdin): o getpass não funciona bem no Git Bash (mintty). No Git
 Bash, sem a senha aparecer na tela nem ficar no histórico:
@@ -100,6 +101,16 @@ def adicionar_membro(db: Session, args: argparse.Namespace, _entrada: TextIO) ->
     return f"Usuário {usuario.id} agora é membro do espaço {ws.id} ({ws.name}) como {args.papel}."
 
 
+def criar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    nome = args.nome.strip()
+    if not nome or len(nome) > 120:
+        raise ErroDoComando("O nome do espaço precisa ter de 1 a 120 caracteres.")
+    ws = Workspace(name=nome, plan_state=args.plano)
+    db.add(ws)
+    db.flush()
+    return f"Espaço criado: id {ws.id} ({ws.name}), plano {ws.plan_state}."
+
+
 def desativar_usuario(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
     usuario = _usuario(db, args.email)
     usuario.is_active = False
@@ -127,6 +138,11 @@ def _parser() -> argparse.ArgumentParser:
     m.add_argument("--workspace-id", type=int, required=True)
     m.add_argument("--papel", choices=PAPEIS, required=True)
     m.set_defaults(funcao=adicionar_membro)
+
+    e = sub.add_parser("criar-espaco", help="cria um espaço (workspace) sem membros")
+    e.add_argument("--nome", required=True)
+    e.add_argument("--plano", choices=ESTADOS_PLANO, required=True, help="estado do plano (sem padrão)")
+    e.set_defaults(funcao=criar_espaco)
 
     d = sub.add_parser("desativar-usuario", help="desativa o usuário e encerra as sessões")
     d.add_argument("--email", required=True)

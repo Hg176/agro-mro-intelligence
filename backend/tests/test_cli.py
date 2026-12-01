@@ -92,6 +92,29 @@ def test_email_repetido_espaco_inexistente_e_sem_senha_stdin(app_engine: Engine)
     assert codigo == 1 and "--senha-stdin" in err
 
 
+def test_criar_espaco_sem_membros_e_depois_usar_no_criar_usuario(app_engine: Engine) -> None:
+    codigo, out, err = _rodar(app_engine, "criar-espaco", "--nome", "  Espaço Fictício Dev ", "--plano", "ativo")
+    assert codigo == 0, err
+    with Session(app_engine) as db:
+        ws = db.scalar(select(Workspace))
+        assert (ws.name, ws.plan_state) == ("Espaço Fictício Dev", "ativo")
+        assert db.scalar(select(WorkspaceMember.id)) is None
+    assert out.strip() == f"Espaço criado: id {ws.id} (Espaço Fictício Dev), plano ativo."
+    assert _rodar(app_engine, "criar-usuario", "--email", email_novo(), "--nome", "X", "--workspace-id",
+                  str(ws.id), "--papel", "dono", "--senha-stdin", senha=senha_nova())[0] == 0
+
+
+def test_criar_espaco_exige_plano_valido_e_nome(app_engine: Engine) -> None:
+    with pytest.raises(SystemExit):
+        _rodar(app_engine, "criar-espaco", "--nome", "Sem plano")
+    with pytest.raises(SystemExit):
+        _rodar(app_engine, "criar-espaco", "--nome", "X", "--plano", "bloqueado")
+    codigo, _, err = _rodar(app_engine, "criar-espaco", "--nome", "   ", "--plano", "ativo")
+    assert codigo == 1 and "1 a 120" in err
+    with Session(app_engine) as db:
+        assert db.scalar(select(Workspace.id)) is None
+
+
 def test_desativar_usuario_revoga_as_sessoes(app_engine: Engine, client: TestClient) -> None:
     email, senha = email_novo(), senha_nova()
     _rodar(app_engine, "criar-usuario", "--email", email, "--nome", "X", "--espaco-novo", "E", "--plano",

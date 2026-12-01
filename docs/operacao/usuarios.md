@@ -33,7 +33,16 @@ cd backend
 E o banco precisa estar na última migração (`alembic upgrade head`, veja
 [backend-local.md](backend-local.md) seção 3).
 
-## Criar o primeiro usuário (no espaço 1, que já existe)
+## Banco sem nenhum espaço: criar o espaço primeiro
+
+```bash
+../.venv/Scripts/python.exe -m app.cli criar-espaco --nome "Agro MRO Dev" --plano ativo
+```
+
+Saída: `Espaço criado: id N (...)`. Use esse `N` no `--workspace-id` abaixo. O plano é
+obrigatório e sem padrão (`demonstracao`, `ativo` ou `somente_leitura`).
+
+## Criar o primeiro usuário (num espaço que já existe)
 
 A senha vem **só pelo stdin**: o `getpass` não funciona bem no Git Bash (mintty). O `read -rs`
 lê sem mostrar na tela e sem ir para o histórico:
