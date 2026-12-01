@@ -5,12 +5,11 @@
 import type { FaixaTermometro, IndicadorFicha, NomePermissao } from "@/api/tipos";
 
 /**
- * Permissão que libera enviar, trocar, reordenar e remover fotos.
- * TODO(login): trocar por uma permissão própria de fotos (ex.: "editar_fotos") quando o login e
- * os papéis entrarem; quem pode enviar foto é pergunta aberta ao Sander. Por ora "importar"
- * (decisão do Hugo, 01/12/2026): escrita de dado do cliente, bloqueada no plano somente leitura.
+ * Permissão que libera enviar, trocar, reordenar e remover fotos (o backend exige a mesma).
+ * Quem pode enviar foto ainda é pergunta aberta ao Sander; hoje: dono e analista, em plano que
+ * permite escrita (backend/app/core/permissoes.py).
  */
-export const PERMISSAO_FOTOS: NomePermissao = "importar";
+export const PERMISSAO_FOTOS: NomePermissao = "editar_fotos";
 
 export const LIMITE_FOTOS = 3;
 /** Só para avisar cedo; quem decide é o backend (Pillow lê o conteúdo). */

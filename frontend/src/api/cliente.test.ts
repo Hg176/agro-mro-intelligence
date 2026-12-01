@@ -47,6 +47,95 @@ describe("request()", () => {
     expect(corpo).toEqual({ saldo: "12.50" });
   });
 
+  it("escritas levam X-Requested-With: agro-mro (CSRF); GET não", async () => {
+    const vistos: Record<string, string | null> = {};
+    const ouvir = ({ request: req }: { request: Request }) => {
+      vistos[req.method] = req.headers.get("x-requested-with");
+      return new HttpResponse(null, { status: 204 });
+    };
+    servidorMock.use(
+      http.get(rota("/teste"), ouvir),
+      http.post(rota("/teste"), ouvir),
+      http.put(rota("/teste"), ouvir),
+      http.patch(rota("/teste"), ouvir),
+      http.delete(rota("/teste"), ouvir),
+    );
+    await request("/teste");
+    for (const metodo of ["POST", "PUT", "PATCH", "DELETE"] as const) {
+      await request("/teste", { metodo, corpo: {} });
+    }
+    await request("/teste", { metodo: "POST", corpo: new FormData() });
+    expect(vistos).toEqual({
+      GET: null,
+      POST: "agro-mro",
+      PUT: "agro-mro",
+      PATCH: "agro-mro",
+      DELETE: "agro-mro",
+    });
+  });
+
+  it("429 vira muitas_tentativas com a mensagem do backend", async () => {
+    servidorMock.use(
+      http.post(rota("/teste"), () =>
+        HttpResponse.json(
+          {
+            detail: {
+              code: "muitas_tentativas",
+              message: "Muitas tentativas. Espere 15 minutos e tente de novo.",
+            },
+          },
+          { status: 429, headers: { "Retry-After": "900" } },
+        ),
+      ),
+    );
+    const erro = await request("/teste", { metodo: "POST", corpo: {} }).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ApiErro);
+    expect((erro as ApiErro).codigo).toBe("muitas_tentativas");
+    expect((erro as ApiErro).mensagem).toBe(
+      "Muitas tentativas. Espere 15 minutos e tente de novo.",
+    );
+  });
+
+  it("401 de regra no login (ignorar401) guarda o código e a mensagem; 401 comum não", async () => {
+    const corpo = {
+      detail: {
+        code: "credenciais_invalidas",
+        message: "E-mail ou senha não conferem. Confira os dois e tente de novo.",
+      },
+    };
+    servidorMock.use(http.post(rota("/teste"), () => HttpResponse.json(corpo, { status: 401 })));
+    const login = (await request("/teste", { metodo: "POST", corpo: {}, ignorar401: true }).catch(
+      (e: unknown) => e,
+    )) as ApiErro;
+    expect([login.codigo, login.mensagem]).toEqual(["credenciais_invalidas", corpo.detail.message]);
+    const comum = (await request("/teste", { metodo: "POST", corpo: {} }).catch(
+      (e: unknown) => e,
+    )) as ApiErro;
+    expect([comum.codigo, comum.detalhe]).toEqual(["sessao_expirada", null]);
+  });
+
+  it("409 espaco_nao_escolhido tem código próprio; outro 409 continua conflito", async () => {
+    servidorMock.use(
+      http.get(rota("/sem-espaco"), () =>
+        HttpResponse.json(
+          {
+            detail: { code: "espaco_nao_escolhido", message: "Escolha um espaço para continuar." },
+          },
+          { status: 409 },
+        ),
+      ),
+      http.get(rota("/conflito"), () =>
+        HttpResponse.json({ detail: { code: "outra_coisa", message: "Mudou." } }, { status: 409 }),
+      ),
+    );
+    const semEspaco = (await request("/sem-espaco").catch((e: unknown) => e)) as ApiErro;
+    expect(semEspaco.codigo).toBe("espaco_nao_escolhido");
+    expect(semEspaco.espacoNaoEscolhido).toBe(true);
+    const conflito = (await request("/conflito").catch((e: unknown) => e)) as ApiErro;
+    expect(conflito.codigo).toBe("conflito");
+    expect(conflito.espacoNaoEscolhido).toBe(false);
+  });
+
   it("401 vira ApiErro sessao_expirada e avisa quem ouve", async () => {
     servidorMock.use(http.get(rota("/teste"), () => HttpResponse.json({}, { status: 401 })));
     const ouvinte = vi.fn();

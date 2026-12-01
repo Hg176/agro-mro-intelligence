@@ -206,6 +206,22 @@ export type Permissoes = {
   validar: boolean;
   exportar_excel: boolean;
   editar_regras: boolean;
+  /** Enviar, trocar, reordenar e remover fotos (proposta do Hugo; quem pode: Sander). */
+  editar_fotos: boolean;
+  gerenciar_espaco: boolean;
+};
+
+/** Papel do usuário no espaço (workspace_members.role). */
+export type Papel = "dono" | "analista" | "leitura";
+
+/** Um espaço do usuário (login e tela Escolher espaço). */
+export type EspacoDoUsuario = { id: number; nome: string; papel: Papel };
+
+/** Resposta de POST /api/v1/sessao e de GET /api/v1/sessao/espacos. */
+export type RespostaLogin = {
+  espacos: EspacoDoUsuario[];
+  /** Espaço já escolhido (o usuário tem um só); null = escolher em /escolher-espaco. */
+  espaco_atual_id: number | null;
 };
 
 /** Nome de uma permissão (usado por AcaoProtegida). */
@@ -223,9 +239,8 @@ export type Plano = {
 };
 
 /**
- * Resposta de GET /api/v1/me.
- * O protótipo tem GET /me com { id, name, email, workspace: { name, plan, sku_limit } }.
- * Este formato (com plano.estado e permissoes) é rota a ALTERAR no backend.
+ * Resposta de GET /api/v1/me (backend/app/api/me.py). itens_limite, fracao_uso e renova_em vêm
+ * null até existir limite e cobrança (null = não declarado).
  */
 export type Sessao = {
   usuario: {
@@ -245,6 +260,9 @@ export type Sessao = {
   };
   plano: Plano;
   permissoes: Permissoes;
+  papel: Papel;
+  /** Mostra "Trocar de espaço" no menu do usuário. */
+  tem_outros_espacos: boolean;
 };
 
 export type FormaPagamento = "pix" | "boleto" | "cartao";

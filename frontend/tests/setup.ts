@@ -4,6 +4,7 @@ import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { reiniciarImagens } from "@/mocks/dados/imagensMaterial";
+import { reiniciarSessaoMock } from "@/mocks/handlers/sessao";
 import { servidorMock } from "@/mocks/servidor";
 
 // findBy*/waitFor esperam até 4 s: a suíte roda em paralelo e a busca tem debounce.
@@ -19,6 +20,8 @@ afterEach(() => {
   servidorMock.resetHandlers();
   // As fotos do mock vivem em memória: cada teste começa com as 2 do material 1.
   reiniciarImagens();
+  // Espaço escolhido no mock (?espacos=varios) volta ao início.
+  reiniciarSessaoMock();
   // Volta a URL da página (os parâmetros ?mock=, ?plano=, ?sessao= moram nela).
   globalThis.history?.replaceState(null, "", "/");
 });

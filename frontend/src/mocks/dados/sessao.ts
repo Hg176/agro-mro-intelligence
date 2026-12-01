@@ -1,44 +1,61 @@
-import type { EstadoPlano, Permissoes, Sessao } from "@/api/tipos";
+import type {
+  EspacoDoUsuario,
+  EstadoPlano,
+  Papel,
+  Permissoes,
+  RespostaLogin,
+  Sessao,
+} from "@/api/tipos";
 
 import { d, dia, iso } from "./util";
 
 /**
- * O que o backend devolveria em GET /me para cada estado do plano.
- * As permissões são decididas pelo backend; estes valores são a suposição do mock:
- * - demonstração: tudo menos baixar Excel (CONTEXTO §20.1: demonstração sem emissão de Excel);
- * - ativo: tudo;
- * - somente leitura: nada de escrita (PlanosLeitura.dc.html).
+ * O que o backend devolveria em GET /me e no login. As permissões são decididas pelo backend
+ * (backend/app/core/permissoes.py: papel ∩ plano); aqui o mock repete a mesma tabela:
+ * - dono: todas; analista: todas menos gerenciar_espaco; leitura: nenhuma;
+ * - plano somente_leitura corta todas; demonstração corta exportar_excel.
+ * Dados fictícios (e-mail @exemplo.test).
  */
-const PERMISSOES: Record<EstadoPlano, Permissoes> = {
-  demonstracao: {
-    importar: true,
-    simular: true,
-    validar: true,
-    exportar_excel: false,
-    editar_regras: true,
-  },
-  ativo: {
-    importar: true,
-    simular: true,
-    validar: true,
-    exportar_excel: true,
-    editar_regras: true,
-  },
-  somente_leitura: {
-    importar: false,
-    simular: false,
-    validar: false,
-    exportar_excel: false,
-    editar_regras: false,
-  },
-};
+const TODAS: (keyof Permissoes)[] = [
+  "importar",
+  "simular",
+  "validar",
+  "exportar_excel",
+  "editar_regras",
+  "editar_fotos",
+  "gerenciar_espaco",
+];
+
+export function permissoesDoMock(papel: Papel, estado: EstadoPlano): Permissoes {
+  const doPapel =
+    papel === "dono"
+      ? TODAS
+      : papel === "analista"
+        ? TODAS.filter((p) => p !== "gerenciar_espaco")
+        : [];
+  const corte: (keyof Permissoes)[] =
+    estado === "somente_leitura" ? TODAS : estado === "demonstracao" ? ["exportar_excel"] : [];
+  return Object.fromEntries(
+    TODAS.map((p) => [p, doPapel.includes(p) && !corte.includes(p)]),
+  ) as Permissoes;
+}
 
 /** 03/12/2026 em Cuiabá (UTC−4) = 03/12/2026 15:00 UTC. */
 const RENOVA_EM = iso("2026-12-03T15:00:00Z");
 
-export function sessaoPorEstado(estado: EstadoPlano): Sessao {
+/** Espaços do usuário do mock: um só, ou dois com ?espacos=varios. */
+export const ESPACO_PRINCIPAL: EspacoDoUsuario = { id: 1, nome: "Espaço de Hugo", papel: "dono" };
+export const ESPACOS_VARIOS: EspacoDoUsuario[] = [
+  ESPACO_PRINCIPAL,
+  { id: 2, nome: "Usina Fictícia Norte", papel: "leitura" },
+];
+
+export function sessaoPorEstado(
+  estado: EstadoPlano,
+  { papel = "dono", outrosEspacos = false }: { papel?: Papel; outrosEspacos?: boolean } = {},
+): Sessao {
   return {
-    usuario: { nome: "Hugo dos Santos", email: "hugo@empresa.com", iniciais: "HS" },
+    usuario: { nome: "Hugo dos Santos", email: "hugo@exemplo.test", iniciais: "HS" },
     espaco: {
       nome: "Espaço de Hugo",
       locais: 3,
@@ -55,6 +72,14 @@ export function sessaoPorEstado(estado: EstadoPlano): Sessao {
             fracao_uso: d("0.812"),
             renova_em: RENOVA_EM,
           },
-    permissoes: PERMISSOES[estado],
+    permissoes: permissoesDoMock(papel, estado),
+    papel,
+    tem_outros_espacos: outrosEspacos,
   };
+}
+
+export function respostaLogin(varios: boolean, escolhido: number | null): RespostaLogin {
+  return varios
+    ? { espacos: ESPACOS_VARIOS, espaco_atual_id: escolhido }
+    : { espacos: [ESPACO_PRINCIPAL], espaco_atual_id: ESPACO_PRINCIPAL.id };
 }
