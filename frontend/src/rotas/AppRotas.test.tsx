@@ -92,7 +92,9 @@ describe("sessão", () => {
     await waitFor(() =>
       expect(rotaAtual()).toBe(`/entrar?volta=${encodeURIComponent("/app/materiais?q=rolamento")}`),
     );
-    expect(screen.getByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Acesse seu espaço" }, { timeout: 10_000 }),
+    ).toBeInTheDocument();
   });
 
   it("401 de qualquer outra rota derruba a sessão e redireciona", async () => {

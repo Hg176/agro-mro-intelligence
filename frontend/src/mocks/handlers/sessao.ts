@@ -11,8 +11,10 @@
  *   ?espacos=varios   → o usuário tem 2 espaços: login sem espaço escolhido e /me 409 até
  *                       escolher (PUT /sessao/espaco)
  *   ?papel=analista | leitura  → papel do usuário em /me (padrão: dono)
+ *   ?sessao=deslogado → começa sem sessão (/me 401) até POST /sessao
  *   ?sessao=expirada · ?plano=...   (como antes; veja cenario.ts)
- * O "espaço escolhido" vive em memória; reiniciarSessaoMock() volta ao início (testes).
+ * Estado em memória: logado (começa logado, para as telas abrirem direto no dev; DELETE sai,
+ * POST entra) e o espaço escolhido. reiniciarSessaoMock() volta ao início (testes).
  */
 import { http, HttpResponse } from "msw";
 
@@ -22,9 +24,16 @@ import { estadoPlano, latencia, sessaoExpirada } from "../cenario";
 import { ESPACOS_VARIOS, respostaLogin, sessaoPorEstado } from "../dados/sessao";
 
 let escolhido: number | null = null;
+let logado: boolean | null = null; // null = ainda não decidiu (lê ?sessao=deslogado)
 
 export function reiniciarSessaoMock(): void {
   escolhido = null;
+  logado = null;
+}
+
+function estaLogado(): boolean {
+  if (logado === null) logado = pagina().get("sessao") !== "deslogado";
+  return logado;
 }
 
 function pagina(): URLSearchParams {
@@ -44,7 +53,7 @@ const erro = (status: number, code: string, message: string, cabecalhos?: Record
 export const handlersSessao = [
   http.get("/api/v1/me", async () => {
     await latencia();
-    if (sessaoExpirada()) {
+    if (sessaoExpirada() || !estaLogado()) {
       return erro(401, "sessao_expirada", "Sua sessão terminou. Entre de novo para continuar.");
     }
     if (varios() && escolhido === null) {
@@ -83,6 +92,7 @@ export const handlersSessao = [
         },
       );
     }
+    logado = true;
     escolhido = varios() ? null : 1;
     return HttpResponse.json(respostaLogin(varios(), escolhido));
   }),
@@ -90,12 +100,13 @@ export const handlersSessao = [
   http.delete("/api/v1/sessao", async () => {
     await latencia();
     escolhido = null;
+    logado = false;
     return new HttpResponse(null, { status: 204 });
   }),
 
   http.get("/api/v1/sessao/espacos", async () => {
     await latencia();
-    if (sessaoExpirada()) {
+    if (sessaoExpirada() || !estaLogado()) {
       return erro(401, "sessao_expirada", "Sua sessão terminou. Entre de novo para continuar.");
     }
     return HttpResponse.json(respostaLogin(varios(), varios() ? escolhido : 1));
