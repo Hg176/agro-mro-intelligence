@@ -5,6 +5,10 @@
     python -m app.cli adicionar-membro --email E --workspace-id N --papel dono|analista|leitura
     python -m app.cli desativar-usuario --email E          (também revoga as sessões)
     python -m app.cli criar-espaco --nome "Nome" --plano demonstracao|ativo|somente_leitura
+    python -m app.cli trocar-senha --email E --senha-stdin  (também encerra todas as sessões)
+
+Não existe comando de remover membro: a assinatura é por CPF e cada espaço é da própria pessoa
+(decisão do Hugo, 02/12/2026).
 
 A senha vem SÓ do stdin (--senha-stdin): o getpass não funciona bem no Git Bash (mintty). No Git
 Bash, sem a senha aparecer na tela nem ficar no histórico:
@@ -111,6 +115,17 @@ def criar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str
     return f"Espaço criado: id {ws.id} ({ws.name}), plano {ws.plan_state}."
 
 
+def trocar_senha(db: Session, args: argparse.Namespace, entrada: TextIO) -> str:
+    if not args.senha_stdin:
+        raise ErroDoComando("Passe a senha pelo stdin com --senha-stdin (veja docs/operacao/usuarios.md).")
+    usuario = _usuario(db, args.email)
+    senha = _ler_senha(entrada)
+    usuario.password_hash = senhas.gerar_hash(senha)
+    # Quem tinha a senha antiga não fica com sessão aberta (inclusive em outro aparelho).
+    revogadas = revogar_todas_do_usuario(db, usuario.id, agora=agora_utc())
+    return f"Senha trocada; {revogadas} sessões encerradas."
+
+
 def desativar_usuario(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
     usuario = _usuario(db, args.email)
     usuario.is_active = False
@@ -143,6 +158,11 @@ def _parser() -> argparse.ArgumentParser:
     e.add_argument("--nome", required=True)
     e.add_argument("--plano", choices=ESTADOS_PLANO, required=True, help="estado do plano (sem padrão)")
     e.set_defaults(funcao=criar_espaco)
+
+    t = sub.add_parser("trocar-senha", help="troca a senha e encerra todas as sessões do usuário")
+    t.add_argument("--email", required=True)
+    t.add_argument("--senha-stdin", action="store_true", help="lê a senha nova do stdin (obrigatório)")
+    t.set_defaults(funcao=trocar_senha)
 
     d = sub.add_parser("desativar-usuario", help="desativa o usuário e encerra as sessões")
     d.add_argument("--email", required=True)

@@ -115,6 +115,48 @@ def test_criar_espaco_exige_plano_valido_e_nome(app_engine: Engine) -> None:
         assert db.scalar(select(Workspace.id)) is None
 
 
+def test_trocar_senha_derruba_as_sessoes_e_so_a_nova_entra(app_engine: Engine, client: TestClient) -> None:
+    email, antiga, nova = email_novo(), senha_nova(), senha_nova()
+    _rodar(app_engine, "criar-usuario", "--email", email, "--nome", "X", "--espaco-novo", "E", "--plano",
+           "ativo", "--papel", "dono", "--senha-stdin", senha=antiga)
+    outro = TestClient(client.app)
+    for c in (client, outro):  # duas sessões, dois aparelhos
+        assert c.post("/api/v1/sessao", json={"email": email, "senha": antiga},
+                      headers=CABECALHO_CSRF).status_code == 200
+        assert c.get("/api/v1/me").status_code == 200
+
+    codigo, out, err = _rodar(app_engine, "trocar-senha", "--email", email.upper(), "--senha-stdin",
+                              senha=nova + "\n")
+    assert codigo == 0, err
+    assert out.strip() == "Senha trocada; 2 sessões encerradas."
+    for texto in (out, err):
+        assert antiga not in texto and nova not in texto and "$argon2" not in texto
+    assert client.get("/api/v1/me").status_code == 401
+    assert outro.get("/api/v1/me").status_code == 401
+    entrar = lambda senha: client.post("/api/v1/sessao", json={"email": email, "senha": senha},  # noqa: E731
+                                       headers=CABECALHO_CSRF).status_code
+    assert entrar(antiga) == 401
+    assert entrar(nova) == 200
+
+
+def test_trocar_senha_de_email_inexistente_ou_senha_invalida_nao_grava(app_engine: Engine) -> None:
+    email, senha = email_novo(), senha_nova()
+    _rodar(app_engine, "criar-usuario", "--email", email, "--nome", "X", "--espaco-novo", "E", "--plano",
+           "ativo", "--papel", "dono", "--senha-stdin", senha=senha)
+    with Session(app_engine) as db:
+        hash_antes = db.scalar(select(User.password_hash))
+    nova = senha_nova()
+    codigo, out, err = _rodar(app_engine, "trocar-senha", "--email", "ninguem@exemplo.test", "--senha-stdin",
+                              senha=nova)
+    assert codigo == 1 and "não encontrado" in err and nova not in out + err
+    codigo, _, err = _rodar(app_engine, "trocar-senha", "--email", email, "--senha-stdin", senha="curta")
+    assert codigo == 1 and "8 a 128" in err
+    codigo, _, err = _rodar(app_engine, "trocar-senha", "--email", email)
+    assert codigo == 1 and "--senha-stdin" in err
+    with Session(app_engine) as db:
+        assert db.scalar(select(User.password_hash)) == hash_antes
+
+
 def test_desativar_usuario_revoga_as_sessoes(app_engine: Engine, client: TestClient) -> None:
     email, senha = email_novo(), senha_nova()
     _rodar(app_engine, "criar-usuario", "--email", email, "--nome", "X", "--espaco-novo", "E", "--plano",
