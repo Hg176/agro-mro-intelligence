@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, Leaf, LogOut } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
-import { encerrarSessao } from "@/api/sessao";
+import { encerrarSessao, encerrarTodasAsSessoes } from "@/api/sessao";
 import { limparBuscasRecentes } from "@/componentes/busca/recentes";
 import { CartaoPlano } from "@/layout/CartaoPlano";
 import { cn } from "@/lib/utils";
@@ -21,9 +21,12 @@ export function MenuLateral() {
   const local = useLocation();
   const { tem_outros_espacos: temOutrosEspacos } = useSessao();
 
-  const sair = async () => {
+  // "Sair de todos os aparelhos" segue o mesmo caminho do Sair; sem confirmação, porque a única
+  // consequência é pedir login de novo nos outros aparelhos (Fitts: alvo de 44 px; Von Restorff:
+  // fica discreto, abaixo do Sair, para não competir com ele).
+  const sair = async (todas = false) => {
     try {
-      await encerrarSessao();
+      await (todas ? encerrarTodasAsSessoes() : encerrarSessao());
     } finally {
       cliente.clear();
       limparBuscasRecentes();
@@ -104,6 +107,13 @@ export function MenuLateral() {
       >
         <LogOut aria-hidden="true" className="size-[18px] shrink-0" />
         Sair
+      </button>
+      <button
+        type="button"
+        onClick={() => void sair(true)}
+        className="ml-[42px] inline-flex min-h-11 cursor-pointer items-center self-start border-0 bg-transparent p-0 text-left text-corpo-s text-verde-300 underline-offset-4 hover:text-branco hover:underline focus-visible:text-branco focus-visible:underline"
+      >
+        Sair de todos os aparelhos
       </button>
     </nav>
   );

@@ -73,6 +73,16 @@ read -rs SENHA; printf '%s' "$SENHA" | ../.venv/Scripts/python.exe -m app.cli cr
 ../.venv/Scripts/python.exe -m app.cli desativar-usuario --email voce@exemplo.test
 ```
 
+Trocar a senha (também encerra todas as sessões abertas, em qualquer aparelho; a senha antiga
+deixa de valer na hora):
+
+```bash
+read -rs SENHA; printf '%s' "$SENHA" | ../.venv/Scripts/python.exe -m app.cli trocar-senha --email voce@exemplo.test --senha-stdin; unset SENHA
+```
+
+Saída: `Senha trocada; N sessões encerradas.` Não existe comando de remover membro: a assinatura
+é por CPF e cada espaço é da própria pessoa (decisão do Hugo, 02/12/2026).
+
 Erros saem em `stderr` com código 1 e nada é gravado (e-mail repetido, espaço inexistente, senha
 fora do tamanho, já é membro).
 

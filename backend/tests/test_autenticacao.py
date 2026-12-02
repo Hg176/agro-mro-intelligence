@@ -95,7 +95,7 @@ def test_sessao_guarda_so_o_hash_do_token(db: Session) -> None:
     assert len(token) >= 43 and sessao.token_hash == A.hash_token(token) and token not in sessao.token_hash
     assert (sessao.idle_expires_at, sessao.absolute_expires_at) == (T0 + timedelta(hours=12), T0 + timedelta(days=7))
     _, outra = A.criar_sessao(db, p.user_id, persistente=True, workspace_id=None, agora=T0)
-    assert (outra.idle_expires_at, outra.absolute_expires_at) == (T0 + timedelta(days=30), T0 + timedelta(days=90))
+    assert (outra.idle_expires_at, outra.absolute_expires_at) == (T0 + timedelta(days=7), T0 + timedelta(days=30))
 
 
 def test_ler_sessao_valida_ociosa_absoluta_revogada_e_inativo(db: Session) -> None:
@@ -122,6 +122,52 @@ def test_ler_sessao_valida_ociosa_absoluta_revogada_e_inativo(db: Session) -> No
     token3, _ = A.criar_sessao(db, p.user_id, persistente=False, workspace_id=None, agora=T0)
     db.get(User, p.user_id).is_active = False
     assert A.ler_sessao(db, token3, agora=T0) is None
+
+
+def _persistente(db: Session):
+    p = criar_pessoa(db)
+    return A.criar_sessao(db, p.user_id, persistente=True, workspace_id=None, agora=T0)
+
+
+def test_persistente_usada_no_dia_6_continua_valida_no_dia_12(db: Session) -> None:
+    token, sessao = _persistente(db)
+    dia6 = T0 + timedelta(days=6)
+    assert A.ler_sessao(db, token, agora=dia6) is not None
+    assert A.renovar(sessao, agora=dia6)
+    assert sessao.idle_expires_at == dia6 + timedelta(days=7)
+    assert A.ler_sessao(db, token, agora=T0 + timedelta(days=12)) is not None  # deslizou
+    # Sem a renovação do dia 6, o dia 12 já teria passado dos 7 dias sem uso.
+    token2, _ = _persistente(db)
+    assert A.ler_sessao(db, token2, agora=T0 + timedelta(days=12)) is None
+
+
+def test_persistente_parada_por_7_dias_e_1_minuto_expira(db: Session) -> None:
+    token, _ = _persistente(db)
+    assert A.ler_sessao(db, token, agora=T0 + timedelta(days=7) - timedelta(minutes=1)) is not None
+    assert A.ler_sessao(db, token, agora=T0 + timedelta(days=7, minutes=1)) is None
+
+
+def test_persistente_usada_todo_dia_expira_no_dia_30(db: Session) -> None:
+    token, sessao = _persistente(db)
+    teto = T0 + timedelta(days=30)
+    for dia in range(1, 30):
+        agora = T0 + timedelta(days=dia)
+        assert A.ler_sessao(db, token, agora=agora) is not None, dia
+        A.renovar(sessao, agora=agora)
+        assert sessao.idle_expires_at <= teto  # nunca passa do teto
+    assert sessao.idle_expires_at == teto  # no fim, a ociosidade encosta no teto
+    assert A.ler_sessao(db, token, agora=teto - timedelta(minutes=1)) is not None
+    assert A.ler_sessao(db, token, agora=teto) is None
+    # Mesmo renovando em cima do teto, não empurra além dele.
+    A.renovar(sessao, agora=teto - timedelta(minutes=1))
+    assert sessao.idle_expires_at == teto
+
+
+def test_normal_parada_por_12_horas_e_1_minuto_expira(db: Session) -> None:
+    p = criar_pessoa(db)
+    token, _ = A.criar_sessao(db, p.user_id, persistente=False, workspace_id=None, agora=T0)
+    assert A.ler_sessao(db, token, agora=T0 + timedelta(hours=12) - timedelta(minutes=1)) is not None
+    assert A.ler_sessao(db, token, agora=T0 + timedelta(hours=12, minutes=1)) is None
 
 
 def test_renovar_no_maximo_a_cada_5_minutos(db: Session) -> None:

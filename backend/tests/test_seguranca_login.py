@@ -75,9 +75,9 @@ def test_cookie_httponly_lax_path_api_sem_secure_em_teste_e_sem_max_age(client: 
     assert "secure" not in a and "max-age" not in a and "expires" not in a  # cookie de sessão do navegador
 
 
-def test_manter_conectado_leva_max_age_de_90_dias(client: TestClient, pessoa: Pessoa) -> None:
+def test_manter_conectado_leva_max_age_de_30_dias(client: TestClient, pessoa: Pessoa) -> None:
     a = _atributos(_entrar(client, pessoa.email, pessoa.senha, manter=True).headers["set-cookie"])
-    assert a["max-age"] == str(90 * 24 * 3600)
+    assert a["max-age"] == "2592000"  # 30 dias: o teto da sessão persistente
 
 
 def test_cookie_secure_em_producao(pessoa: Pessoa) -> None:

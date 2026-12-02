@@ -6,11 +6,16 @@ POST   /api/v1/sessao          {email, senha, manter_conectado}
        (mesma resposta, sem dizer qual dos dois errou)
   429  muitas_tentativas, com Retry-After
 DELETE /api/v1/sessao          204, revoga a sessão e apaga o cookie (sem sessão também 204)
+DELETE /api/v1/sessao/todas    204, "sair de todos os aparelhos": revoga TODAS as sessões do usuário
+                               (inclusive a atual) e apaga o cookie. Exige sessão (401 sem ela) e
+                               passa pela proteção de CSRF como qualquer escrita.
 GET    /api/v1/sessao/espacos  {espacos, espaco_atual_id} (precisa de sessão)
 PUT    /api/v1/sessao/espaco   {workspace_id} → troca o espaço; não membro ou inexistente = 404
 
 Cookie: HttpOnly, SameSite=Lax, Path=/api, Secure em produção. Só com "manter conectado" leva
-Max-Age; sem ele é cookie de sessão do navegador. Log em "agro.auth" sem e-mail em claro, senha
+Max-Age, igual ao teto da sessão (MAXIMA_PERSISTENTE, 30 dias = 2592000 s); sem ele é cookie de
+sessão do navegador. Quem manda na validade é o servidor (7 dias sem uso, teto de 30 desde o
+login, 12 h sem uso sem "manter conectado"); o Max-Age só evita guardar o cookie além do teto. Log em "agro.auth" sem e-mail em claro, senha
 ou token (só user_id e os 8 primeiros caracteres do sha256 do e-mail).
 """
 
@@ -98,6 +103,18 @@ def entrar(corpo: EntrarIn, request: Request, response: Response, db: Banco, ago
 def sair(request: Request, db: Banco, agora: Agora) -> Response:
     auth.revogar_sessao(db, request.cookies.get(COOKIE_SESSAO), agora=agora)
     db.commit()
+    resposta = Response(status_code=204)
+    _apagar_cookie(request, resposta)
+    return resposta
+
+
+@router.delete("/todas", status_code=204)
+def sair_de_todos(
+    request: Request, sessao: Annotated[SessaoAtual, Depends(sessao_atual)], db: Banco, agora: Agora
+) -> Response:
+    total = auth.revogar_todas_do_usuario(db, sessao.user_id, agora=agora)
+    db.commit()
+    log.info("sessoes encerradas user_id=%s total=%s", sessao.user_id, total)
     resposta = Response(status_code=204)
     _apagar_cookie(request, resposta)
     return resposta

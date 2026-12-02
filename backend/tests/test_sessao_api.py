@@ -111,6 +111,83 @@ def test_sair_revoga_e_apaga_o_cookie(client: TestClient, pessoa) -> None:
     assert client.get("/api/v1/sessao/espacos").status_code == 401
 
 
+def test_duas_requisicoes_com_1_minuto_nao_gravam_last_seen_duas_vezes(
+    pessoa, app_engine: Engine, owner_engine: Engine
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.api.deps import relogio
+    from app.main import create_app
+
+    p, a, _ = pessoa
+    t0 = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+    agora = {"t": t0}
+    app = create_app()
+    app.dependency_overrides[relogio] = lambda: agora["t"]
+    with TestClient(app) as c:
+        assert _entrar(c, p.email, p.senha).status_code == 200
+        c.put("/api/v1/sessao/espaco", json={"workspace_id": a}, headers=CABECALHO_CSRF)
+
+        def last_seen():
+            with Session(owner_engine) as db:
+                return db.scalar(select(UserSession.last_seen_at))
+
+        agora["t"] = t0 + timedelta(minutes=6)
+        assert c.get("/api/v1/me").status_code == 200
+        primeiro = last_seen()
+        assert primeiro == t0 + timedelta(minutes=6)  # passou de 5 min: gravou
+        agora["t"] = t0 + timedelta(minutes=7)
+        assert c.get("/api/v1/me").status_code == 200
+        assert last_seen() == primeiro  # 1 min depois: não grava de novo
+
+
+def test_login_com_e_sem_manter_conectado_no_cookie(client: TestClient, pessoa) -> None:
+    p, *_ = pessoa
+    com = _entrar(client, p.email, p.senha, manter=True).headers["set-cookie"]
+    assert "Max-Age=2592000" in com
+    sem = _entrar(client, p.email, p.senha, manter=False).headers["set-cookie"]
+    assert "Max-Age" not in sem and "expires" not in sem.lower()
+
+
+def test_sair_de_todos_os_aparelhos(client: TestClient, pessoa, app_engine: Engine,
+                                    caplog: pytest.LogCaptureFixture) -> None:
+    p, a, _ = pessoa
+    outro_aparelho = TestClient(client.app)
+    for c in (client, outro_aparelho):
+        _entrar(c, p.email, p.senha)
+        c.put("/api/v1/sessao/espaco", json={"workspace_id": a}, headers=CABECALHO_CSRF)
+        assert c.get("/api/v1/me").status_code == 200
+    # Outra pessoa, no mesmo espaço, não é afetada.
+    with Session(app_engine) as db:
+        q = criar_pessoa(db)
+        vincular(db, a, q.user_id, "analista")
+        db.commit()
+    terceiro = TestClient(client.app)
+    _entrar(terceiro, q.email, q.senha)
+    assert terceiro.get("/api/v1/me").status_code == 200
+
+    with caplog.at_level(logging.INFO, logger="agro.auth"):
+        r = client.delete("/api/v1/sessao/todas", headers=CABECALHO_CSRF)
+    assert r.status_code == 204
+    assert f"{COOKIE}=" in r.headers["set-cookie"] and "Max-Age=0" in r.headers["set-cookie"]
+    assert f"sessoes encerradas user_id={p.user_id} total=2" in caplog.text
+    assert p.email not in caplog.text
+    assert client.get("/api/v1/me").status_code == 401
+    assert outro_aparelho.get("/api/v1/me").status_code == 401
+    assert terceiro.get("/api/v1/me").status_code == 200
+
+
+def test_sair_de_todos_exige_csrf_e_sessao(client: TestClient, pessoa) -> None:
+    p, *_ = pessoa
+    _entrar(client, p.email, p.senha)
+    r = client.delete("/api/v1/sessao/todas")  # sem X-Requested-With
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "csrf"
+    assert client.get("/api/v1/sessao/espacos").status_code == 200  # nada foi encerrado
+    anonimo = TestClient(client.app)
+    r = anonimo.delete("/api/v1/sessao/todas", headers=CABECALHO_CSRF)
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "sessao_expirada"
+
+
 def test_sair_sem_sessao_tambem_204(client: TestClient) -> None:
     assert client.delete("/api/v1/sessao", headers=CABECALHO_CSRF).status_code == 204
 
