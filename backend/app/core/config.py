@@ -4,7 +4,8 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
 
 - ``AppSettings`` (API): APP_ENV, DATABASE_URL (papel agro_app, só DML),
   APP_DISPLAY_TIMEZONE, UPLOAD_DIR (fotos dos materiais, fora de pasta servida) e
-  APP_ORIGENS (origens aceitas no cabeçalho Origin das escritas; proteção CSRF).
+  APP_ORIGENS (origens aceitas no cabeçalho Origin das escritas; proteção CSRF), LOG_FORMATO
+  (texto | json, padrão texto) e LOG_NIVEL (DEBUG | INFO | WARNING | ERROR, padrão INFO).
 - ``MigrationSettings`` (Alembic): APP_ENV e DATABASE_URL_MIGRATIONS (papel
   agro_owner, dono do schema). A API não recebe a senha do dono.
 
@@ -105,6 +106,9 @@ class AppSettings(_Base):
     UPLOAD_DIR: Path
     # Origens do front aceitas nas escritas (POST/PUT/PATCH/DELETE com cabeçalho Origin).
     APP_ORIGENS: str
+    # Logs técnicos (app/core/logs.py). Valor fora da lista: ConfigError com o nome da variável.
+    LOG_FORMATO: Literal["texto", "json"] = "texto"
+    LOG_NIVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @field_validator("DATABASE_URL")
     @classmethod

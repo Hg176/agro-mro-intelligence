@@ -68,6 +68,7 @@ def sessao_atual(
             401, {"code": "sessao_expirada", "message": "Sua sessão terminou. Entre de novo para continuar."}
         )
     sessao, usuario = lido
+    request.state.user_id = usuario.id  # linha de acesso (agro_mro.acesso); nada de e-mail ou nome
     renovou = auth.renovar(sessao, agora=agora)
     dados = SessaoAtual(sessao.id, usuario.id, sessao.workspace_id, usuario.name, usuario.email)
     if renovou:
@@ -78,6 +79,7 @@ def sessao_atual(
 
 
 def workspace_atual(
+    request: Request,
     sessao: Annotated[SessaoAtual, Depends(sessao_atual)],
     db: Annotated[Session, Depends(get_db)],
 ) -> Contexto:
@@ -88,6 +90,7 @@ def workspace_atual(
         raise HTTPException(
             409, {"code": "espaco_nao_escolhido", "message": "Escolha um espaço para continuar."}
         )
+    request.state.workspace_id = espaco.id
     return Contexto(sessao.user_id, espaco.id, espaco.papel, espaco.plan_state, auth.permissoes_do(espaco), sessao)
 
 
