@@ -89,8 +89,14 @@ fora do tamanho, já é membro).
 ## Sessão e segurança (resumo)
 
 - Cookie `agro_sessao`: HttpOnly, SameSite=Lax, Path=/api, Secure em produção. O banco guarda só
-  o sha256 do token. Sem "manter conectado": 12 h sem uso, no máximo 7 dias; com: 30 dias sem
-  uso, no máximo 90 dias.
+  o sha256 do token. Sem "manter conectado": 12 h sem uso, no máximo 7 dias. Com "manter
+  conectado": **7 dias sem uso e teto de 30 dias desde o login** (usar desliza os 7 dias, mas
+  nunca passa dos 30; depois disso, entrar de novo). Sem JWT e sem refresh token (decisão do
+  Hugo, 02/12/2026).
+- **Trocar a senha** (`trocar-senha`, acima) encerra todas as sessões, em qualquer aparelho.
+- **Sair de todos os aparelhos:** no app, o link abaixo de "Sair" no menu lateral chama
+  `DELETE /api/v1/sessao/todas`, que encerra todas as sessões da pessoa (inclusive a atual). Pelo
+  terminal: `curl -b cookies.txt -X DELETE -H "X-Requested-With: agro-mro" .../api/v1/sessao/todas`.
 - Bloqueio: 5 senhas erradas do mesmo e-mail em 15 min bloqueiam o e-mail por 15 min; 30 falhas
   do mesmo IP em 15 min bloqueiam o IP. Para liberar antes do prazo (só em desenvolvimento), apague
   as tentativas: `DELETE FROM login_attempts;` como `agro_owner`.
