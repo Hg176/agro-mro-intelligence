@@ -1,10 +1,11 @@
 """Autenticação: sessões no servidor, bloqueio de tentativas e escolha do espaço.
 
-Decisões do Hugo (01/12/2026), não reabrir:
-- Sessão no servidor (não JWT). O cookie leva um token aleatório de 32 bytes
+Decisões do Hugo (01/12/2026; prazos revistos em 02/12/2026), não reabrir:
+- Sessão no servidor (não JWT, sem refresh token). O cookie leva um token aleatório de 32 bytes
   (secrets.token_urlsafe(32)); o banco guarda só sha256(token). Novo token a cada login.
 - Expiração: sem "manter conectado", 12 h sem uso e no máximo 7 dias; com "manter conectado",
-  30 dias sem uso e no máximo 90 dias. last_seen_at é atualizado no máximo a cada 5 minutos.
+  7 dias sem uso e teto de 30 dias desde o login (usar a sessão desliza os 7 dias, mas nunca
+  passa do teto). last_seen_at é atualizado no máximo a cada 5 minutos.
 - Bloqueio: 5 falhas do mesmo e-mail em 15 min bloqueiam o e-mail por 15 min; 30 falhas do mesmo
   IP em 15 min bloqueiam o IP por 15 min. E-mail inexistente conta igual. Login certo zera só o
   contador do e-mail. O e-mail é guardado como sha256 do e-mail normalizado.
@@ -32,8 +33,8 @@ from app.models import LoginAttempt, User, UserSession, Workspace, WorkspaceMemb
 
 OCIOSA_NORMAL = timedelta(hours=12)
 MAXIMA_NORMAL = timedelta(days=7)
-OCIOSA_PERSISTENTE = timedelta(days=30)
-MAXIMA_PERSISTENTE = timedelta(days=90)
+OCIOSA_PERSISTENTE = timedelta(days=7)
+MAXIMA_PERSISTENTE = timedelta(days=30)
 RENOVAR_A_CADA = timedelta(minutes=5)
 
 JANELA_BLOQUEIO = timedelta(minutes=15)

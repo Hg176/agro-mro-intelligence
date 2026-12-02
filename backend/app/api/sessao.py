@@ -10,7 +10,9 @@ GET    /api/v1/sessao/espacos  {espacos, espaco_atual_id} (precisa de sessão)
 PUT    /api/v1/sessao/espaco   {workspace_id} → troca o espaço; não membro ou inexistente = 404
 
 Cookie: HttpOnly, SameSite=Lax, Path=/api, Secure em produção. Só com "manter conectado" leva
-Max-Age; sem ele é cookie de sessão do navegador. Log em "agro.auth" sem e-mail em claro, senha
+Max-Age, igual ao teto da sessão (MAXIMA_PERSISTENTE, 30 dias = 2592000 s); sem ele é cookie de
+sessão do navegador. Quem manda na validade é o servidor (7 dias sem uso, teto de 30 desde o
+login, 12 h sem uso sem "manter conectado"); o Max-Age só evita guardar o cookie além do teto. Log em "agro.auth" sem e-mail em claro, senha
 ou token (só user_id e os 8 primeiros caracteres do sha256 do e-mail).
 """
 
