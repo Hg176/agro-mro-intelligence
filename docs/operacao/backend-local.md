@@ -96,6 +96,7 @@ cd backend
 | `http://127.0.0.1:8000/api/v1/health/db` | `200 {"status":"ok","schema":"0004"}` |
 | `http://127.0.0.1:8000/api/v1/docs` | documentação interativa (desligada com `APP_ENV=prod`) |
 | `http://127.0.0.1:8000/api/v1/me` | `401 sessao_expirada` sem login (veja 4.1) |
+| `http://127.0.0.1:8000/api/v1/saude` | `200 {"status":"ok"}` ou `503 {"status":"indisponivel"}` (pública, para monitor externo; GET e HEAD; o motivo fica só no log `agro_mro.saude`) |
 
 ### 4.1 Login, cookie e CSRF (testar com curl)
 

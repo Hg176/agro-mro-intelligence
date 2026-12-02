@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
-METODOS = ("get", "post", "put", "patch", "delete")
+METODOS = ("get", "head", "post", "put", "patch", "delete")
 
 # (método, caminho) que respondem sem sessão. Cada uma com motivo.
 ALLOWLIST = {
@@ -25,6 +25,8 @@ ALLOWLIST = {
     ("GET", "/api/v1/health/db"): "saúde do banco (sem dado)",
     ("POST", "/api/v1/sessao"): "é o próprio login",
     ("DELETE", "/api/v1/sessao"): "sair sem sessão responde 204",
+    ("GET", "/api/v1/saude"): "monitor externo (sem dado)",
+    ("HEAD", "/api/v1/saude"): "monitor externo (sem dado)",
 }
 
 
