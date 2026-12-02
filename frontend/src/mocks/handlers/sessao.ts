@@ -3,6 +3,7 @@
  *   GET    /api/v1/me
  *   POST   /api/v1/sessao              aceita qualquer e-mail e senha
  *   DELETE /api/v1/sessao
+ *   DELETE /api/v1/sessao/todas        sair de todos os aparelhos (no mock: igual a sair)
  *   GET    /api/v1/sessao/espacos
  *   PUT    /api/v1/sessao/espaco
  * Estados pela URL da página:
@@ -99,6 +100,16 @@ export const handlersSessao = [
 
   http.delete("/api/v1/sessao", async () => {
     await latencia();
+    escolhido = null;
+    logado = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.delete("/api/v1/sessao/todas", async () => {
+    await latencia();
+    if (sessaoExpirada() || !estaLogado()) {
+      return erro(401, "sessao_expirada", "Sua sessão terminou. Entre de novo para continuar.");
+    }
     escolhido = null;
     logado = false;
     return new HttpResponse(null, { status: 204 });

@@ -39,6 +39,7 @@ def test_a_guarda_enxerga_as_rotas() -> None:
     assert set(ALLOWLIST) <= rotas, "allowlist cita rota que não existe"
     for esperada in (("GET", "/api/v1/me"), ("POST", "/api/v1/materials/{material_id}/analysis"),
                      ("GET", "/api/v1/materials/{material_id}/sheet"), ("PUT", "/api/v1/sessao/espaco"),
+                     ("DELETE", "/api/v1/sessao/todas"),
                      ("DELETE", "/api/v1/materials/{material_id}/images/{image_id}")):
         assert esperada in rotas
     assert len(rotas) >= 15

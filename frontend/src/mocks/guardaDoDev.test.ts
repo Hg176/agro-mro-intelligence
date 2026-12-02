@@ -57,6 +57,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     for (const url of [
       "/api/v1/sessao",
       "/api/v1/sessao/espaco",
+      "/api/v1/sessao/todas",
       "/api/v1/me",
       "/api/v1/materials/3/sheet",
     ]) {

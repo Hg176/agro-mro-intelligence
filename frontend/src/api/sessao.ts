@@ -32,6 +32,15 @@ export function encerrarSessao(): Promise<void> {
   return request<void>("/sessao", { metodo: "DELETE", ignorar401: true });
 }
 
+/**
+ * DELETE /api/v1/sessao/todas — "sair de todos os aparelhos": encerra todas as sessões do usuário
+ * (inclusive esta) e apaga o cookie. Sessão já caída (401) não é erro aqui: a tela vai para
+ * /entrar do mesmo jeito.
+ */
+export function encerrarTodasAsSessoes(): Promise<void> {
+  return request<void>("/sessao/todas", { metodo: "DELETE", ignorar401: true });
+}
+
 /** GET /api/v1/sessao/espacos — os espaços do usuário (tela Escolher espaço). */
 export function listarEspacos(sinal?: AbortSignal): Promise<RespostaLogin> {
   return request<RespostaLogin>("/sessao/espacos", { sinal });

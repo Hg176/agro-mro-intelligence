@@ -149,6 +149,45 @@ def test_login_com_e_sem_manter_conectado_no_cookie(client: TestClient, pessoa) 
     assert "Max-Age" not in sem and "expires" not in sem.lower()
 
 
+def test_sair_de_todos_os_aparelhos(client: TestClient, pessoa, app_engine: Engine,
+                                    caplog: pytest.LogCaptureFixture) -> None:
+    p, a, _ = pessoa
+    outro_aparelho = TestClient(client.app)
+    for c in (client, outro_aparelho):
+        _entrar(c, p.email, p.senha)
+        c.put("/api/v1/sessao/espaco", json={"workspace_id": a}, headers=CABECALHO_CSRF)
+        assert c.get("/api/v1/me").status_code == 200
+    # Outra pessoa, no mesmo espaço, não é afetada.
+    with Session(app_engine) as db:
+        q = criar_pessoa(db)
+        vincular(db, a, q.user_id, "analista")
+        db.commit()
+    terceiro = TestClient(client.app)
+    _entrar(terceiro, q.email, q.senha)
+    assert terceiro.get("/api/v1/me").status_code == 200
+
+    with caplog.at_level(logging.INFO, logger="agro.auth"):
+        r = client.delete("/api/v1/sessao/todas", headers=CABECALHO_CSRF)
+    assert r.status_code == 204
+    assert f"{COOKIE}=" in r.headers["set-cookie"] and "Max-Age=0" in r.headers["set-cookie"]
+    assert f"sessoes encerradas user_id={p.user_id} total=2" in caplog.text
+    assert p.email not in caplog.text
+    assert client.get("/api/v1/me").status_code == 401
+    assert outro_aparelho.get("/api/v1/me").status_code == 401
+    assert terceiro.get("/api/v1/me").status_code == 200
+
+
+def test_sair_de_todos_exige_csrf_e_sessao(client: TestClient, pessoa) -> None:
+    p, *_ = pessoa
+    _entrar(client, p.email, p.senha)
+    r = client.delete("/api/v1/sessao/todas")  # sem X-Requested-With
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "csrf"
+    assert client.get("/api/v1/sessao/espacos").status_code == 200  # nada foi encerrado
+    anonimo = TestClient(client.app)
+    r = anonimo.delete("/api/v1/sessao/todas", headers=CABECALHO_CSRF)
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "sessao_expirada"
+
+
 def test_sair_sem_sessao_tambem_204(client: TestClient) -> None:
     assert client.delete("/api/v1/sessao", headers=CABECALHO_CSRF).status_code == 204
 
