@@ -17,8 +17,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api import health, material_images, materials, me, saude, sessao
-from app.api.middlewares import CachePrivado, ProtecaoCsrf
+from app.api.middlewares import CachePrivado, ProtecaoCsrf, RequestId
 from app.core.config import AppSettings, load_settings
+from app.core.logs import configurar_logs
 from app.db.base import make_engine, make_sessionmaker
 from app.db.migrations import code_head
 
@@ -27,6 +28,7 @@ API_PREFIX = "/api/v1"
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     settings = settings or load_settings()
+    configurar_logs(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -68,7 +70,9 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.include_router(me.router, prefix=API_PREFIX)
     app.include_router(materials.router, prefix=API_PREFIX)
     app.include_router(material_images.router, prefix=API_PREFIX)
-    # O último adicionado é o mais externo: o cache privado cobre também os 403 do CSRF.
+    # O último adicionado é o mais externo: o cache privado cobre também os 403 do CSRF, e o
+    # RequestId cobre tudo (inclusive os 403 e os 500) e escreve a linha de acesso.
     app.add_middleware(ProtecaoCsrf)
     app.add_middleware(CachePrivado)
+    app.add_middleware(RequestId)
     return app

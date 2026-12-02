@@ -117,7 +117,7 @@ def test_resposta_identica_para_email_inexistente_e_senha_errada(client: TestCli
     inexistente = _entrar(client, "ninguem@exemplo.test", "errada-" + pessoa.senha)
     assert errada.status_code == inexistente.status_code == 401
     assert errada.content == inexistente.content
-    tirar = {"date"}
+    tirar = {"date", "x-request-id"}  # o request id muda a cada requisição (não diz nada da conta)
     assert ({k: v for k, v in errada.headers.items() if k not in tirar}
             == {k: v for k, v in inexistente.headers.items() if k not in tirar})
 

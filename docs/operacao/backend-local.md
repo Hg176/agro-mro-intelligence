@@ -87,8 +87,25 @@ As tabelas criadas pelo `agro_owner` recebem SELECT/INSERT/UPDATE/DELETE para o
 
 ```bash
 cd backend
-../.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --env-file ../.env --reload
+../.venv/Scripts/python.exe -m uvicorn --factory app.main:create_app --env-file ../.env --reload --no-access-log
 ```
+
+**`--no-access-log` sempre:** o log de acesso do próprio uvicorn mostra a URL com os valores e a
+query string. O da aplicação (logger `agro_mro.acesso`) escreve uma linha por requisição com a
+rota em forma de template (`/api/v1/materials/{material_id}/sheet`), status, duração, `user_id` e
+`workspace_id`, e nunca e-mail, nome, IP ou query string.
+
+Logs técnicos (`app/core/logs.py`):
+
+| Variável | Valores | Para quê |
+|---|---|---|
+| `LOG_FORMATO` | `texto` (padrão) · `json` | `texto` para ler no terminal; `json` (uma linha por registro: `ts`, `nivel`, `logger`, `msg`, `request_id` e só os campos permitidos) para produção. |
+| `LOG_NIVEL` | `DEBUG` · `INFO` (padrão) · `WARNING` · `ERROR` | nível mínimo. |
+
+Toda resposta da API traz `X-Request-Id` (o cliente pode mandar um, de 8 a 64 letras, números e
+hífen; senão a API gera). Erro não tratado responde 500 `erro_interno` com o `request_id`: o
+traceback fica só no log, e o código achado na resposta leva à linha certa. Veja
+[monitoramento.md](monitoramento.md).
 
 | URL | Resposta esperada |
 |---|---|

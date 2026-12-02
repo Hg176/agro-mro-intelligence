@@ -44,7 +44,8 @@ def conferir_banco(app: FastAPI, registro: logging.Logger, rotulo: str) -> tuple
             conn.execute(text("SELECT 1")).scalar_one()
             atual = database_revision(conn)
     except SQLAlchemyError as exc:
-        registro.warning("%s: banco inacessível (%s)", rotulo, type(exc).__name__)
+        registro.warning("%s: banco inacessível (%s)", rotulo, type(exc).__name__,
+                         extra={"erro_tipo": type(exc).__name__})
         return "database_unavailable", None
     if atual != head:
         registro.warning("%s: esquema desatualizado (banco=%s, código=%s)", rotulo, atual, head)

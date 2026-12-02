@@ -94,7 +94,8 @@ def entrar(corpo: EntrarIn, request: Request, response: Response, db: Banco, ago
         db.commit()  # a tentativa falha fica gravada (conta para o bloqueio)
         log.warning("login recusado email=%s", _prefixo(corpo.email))
         raise HTTPException(401, {"code": "credenciais_invalidas", "message": MENSAGEM_CREDENCIAIS}) from None
-    log.info("login ok user_id=%s email=%s", login.user_id, _prefixo(corpo.email))
+    log.info("login ok user_id=%s email=%s", login.user_id, _prefixo(corpo.email),
+             extra={"user_id": login.user_id})
     _gravar_cookie(request, response, login.token, corpo.manter_conectado)
     return {"espacos": _espacos(login.espacos), "espaco_atual_id": login.espaco_atual_id}
 
@@ -114,7 +115,7 @@ def sair_de_todos(
 ) -> Response:
     total = auth.revogar_todas_do_usuario(db, sessao.user_id, agora=agora)
     db.commit()
-    log.info("sessoes encerradas user_id=%s total=%s", sessao.user_id, total)
+    log.info("sessoes encerradas user_id=%s total=%s", sessao.user_id, total, extra={"user_id": sessao.user_id})
     resposta = Response(status_code=204)
     _apagar_cookie(request, resposta)
     return resposta
