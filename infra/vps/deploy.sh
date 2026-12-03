@@ -32,7 +32,9 @@ main() {
 
   # 1) Código
   log "1/8 git: buscando '$REF'"
-  git diff --quiet && git diff --cached --quiet || die "há mudança local não commitada em $APP; resolva à mão"
+  if ! git diff --quiet || ! git diff --cached --quiet; then
+    die "há mudança local não commitada em $APP; resolva à mão"
+  fi
   git fetch --prune --tags origin
   local ALVO="$REF"
   if git rev-parse --verify -q "refs/remotes/origin/$REF" >/dev/null; then ALVO="origin/$REF"; fi
@@ -74,8 +76,8 @@ main() {
 
   # 8) Saúde (só leitura). Sem nova tentativa de deploy, sem rollback.
   log "8/8 teste de saúde"
-  local i codigo=""
-  for i in $(seq 1 10); do
+  local _tentativa codigo=""
+  for _tentativa in $(seq 1 10); do
     codigo="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8000/api/v1/saude || true)"
     [ "$codigo" = "200" ] && break
     sleep 3

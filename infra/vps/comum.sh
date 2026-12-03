@@ -1,4 +1,5 @@
-# shellcheck shell=bash
+# shellcheck shell=bash disable=SC2034
+# (SC2034: as variáveis daqui são usadas pelos scripts que carregam este arquivo.)
 # Funções comuns dos scripts da VPS. Use com: source "$(dirname "$0")/comum.sh"
 set -euo pipefail
 
