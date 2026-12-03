@@ -32,7 +32,7 @@
 
 | Usuário | Para quê | sudo | docker |
 |---|---|---|---|
-| `root` | Só na montagem. Depois do V-9 o SSH recusa root. | — | — |
+| `root` | Só na montagem. **Desde o V-9 o SSH recusa root** (`PermitRootLogin no`); só pelo terminal do hPanel. | — | — |
 | `hugo` | Administração do sistema (apt, ufw, nginx, certbot, systemd): `ssh -t agro-hugo` + `sudo`. | sim (com senha) | não |
 | `deploy` | Dono da aplicação: deploy, backup, logs, comandos do app. | **não** | sim (grupo `docker`) |
 
@@ -187,6 +187,13 @@ incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de inci
 | V-7 | Nginx: site `default` desligado; `server_tokens off` no `nginx.conf`; snippets em `/etc/nginx/snippets/`; site `/etc/nginx/sites-available/agro-mro.conf` renderizado do template (etapa 1 guardada em `/root/agro-mro.conf.etapa1`). Certbot 2.9.0 (apt), webroot `/var/www/certbot`, certificado de `srv2231099.hstgr.cloud` emitido pelo Hugo (e-mail dele, Termos aceitos por ele), validade até 2027-03-03; hook `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`. Testes de fora: 301→https, 200 com todos os cabeçalhos, `health/db`/`docs`/`openapi.json` 404, `/saude` 200, TLS 1.1 recusado, HTTPS pelo IP recusado no handshake. IP real conferido em `login_attempts` (IPv6 público do PC, não 172.30.0.1; `X-Forwarded-For` forjado ignorado). | Voltar à etapa 1: `cp /root/agro-mro.conf.etapa1 /etc/nginx/sites-available/agro-mro.conf && nginx -t && systemctl reload nginx`. Tirar o site: `rm /etc/nginx/sites-enabled/agro-mro.conf` e religar o `default`. Certificado: `certbot delete --cert-name srv2231099.hstgr.cloud`. |
 | V-D | Espaço "Agro MRO" e o usuário dono (Hugo) criados pelo Hugo com `app.cli` (senha digitada por ele, via `--senha-stdin`); login no navegador conferido por ele. | Desativar o usuário pelo `app.cli` (nunca apagar linha à mão). |
 | V-8 | `/etc/systemd/system/agro-backup.{service,timer}` (cópia de `infra/vps/systemd/`, roda como `deploy`, todo dia 06:15 UTC ± 5 min, `Persistent=true`). Primeiro backup manual 2026-12-03: dump 42.695 bytes + tar das fotos (0 arquivos), `SHA256SUMS` OK, `ULTIMO_OK` escrito; R2 ainda não configurado (só cópia local). `testar_restauracao.sh`: 11 tabelas + fotos iguais, banco de prova apagado. `db_restore_drill.sh` contra a produção: 11 tabelas com contagem e conteúdo iguais, banco de prova apagado. Disco: 5,4 GB de 96 GB usados. | `systemctl disable --now agro-backup.timer`, `rm /etc/systemd/system/agro-backup.*`, `systemctl daemon-reload`. Os backups em `/srv/agro-mro/backups` ficam (apagar só de propósito). |
+| V-9 | SSH fechado para root: `00-agro.conf` com `PermitRootLogin no` e `AllowUsers hugo deploy` (cópia anterior em `/root/00-agro.conf.antes-v9`); `sshd -t` ok antes do restart, com sessão root aberta e reversão automática se o `deploy` não entrasse. Testado em conexões novas: `agro-hugo` e `agro-deploy` entram, `agro-root` recusado (`Permission denied (publickey)`). | Pelo terminal do hPanel (root): `cp /root/00-agro.conf.antes-v9 /etc/ssh/sshd_config.d/00-agro.conf && sshd -t && systemctl restart ssh`. |
+
+**Estado final (03/12/2026):** app no ar em `https://srv2231099.hstgr.cloud`; só 22/80/443 abertas;
+SSH só por chave, sem root; backup diário local 06:15 UTC com restauração testada.
+**Pendente:** R2 + age (V-10), domínio definitivo, monitor externo, versões fixas no CI.
+**Todo mês:** rodar `infra/vps/testar_restauracao.sh` (como `deploy`) e conferir que termina com
+"restauração: OK" e o banco de prova apagado.
 
 **Certbot sem terminal** (`certbot renew` por SSH ou timer) espera um atraso aleatório de até 8 min
 antes de rodar. Para testar na hora: `sudo certbot renew --dry-run --no-random-sleep-on-renew`.
