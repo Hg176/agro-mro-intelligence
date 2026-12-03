@@ -35,3 +35,9 @@ backend/app/motor/data/** -text
 # Sem normalizar fim de linha (fica byte a byte como veio). Esta regra vem por
 # último para valer também sobre *.json acima.
 docs/design/**  -text
+
+# Arquivos da VPS sem extensão .sh/.conf que rodam/são lidos no Linux.
+infra/vps/dc            text eol=lf
+*.template              text eol=lf
+*.service               text eol=lf
+*.timer                 text eol=lf
