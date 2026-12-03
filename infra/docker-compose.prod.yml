@@ -1,0 +1,121 @@
+# Produção (VPS) do Agro MRO Intelligence: PostgreSQL + API. O Nginx roda no HOST (não no compose),
+# serve o front de /srv/agro-mro/www e faz proxy de /api/ para 127.0.0.1:8000.
+#
+# O .env fica em /srv/agro-mro/app/.env (raiz do repositório no servidor; modelo:
+# infra/vps/env.prod.example; gerado por infra/vps/gerar_env.sh). Chame SEMPRE pelo atalho:
+#
+#   infra/vps/dc ps
+#   infra/vps/dc up -d postgres api
+#   infra/vps/dc run --rm migrar
+#
+# (= docker compose --env-file /srv/agro-mro/app/.env -f infra/docker-compose.prod.yml -p agro-mro)
+#
+# PORTAS: o Docker IGNORA o ufw nas portas publicadas. Nenhuma porta pode ir para 0.0.0.0:
+#   - postgres: SEM "ports:" (só a rede interna "agro");
+#   - api: só 127.0.0.1:8000 (o Nginx do host é o único cliente).
+# Confira com "ss -tlnp" depois de qualquer mudança aqui. Guia: docs/operacao/vps.md
+name: agro-mro
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+networks:
+  agro:
+    # Subnet fixa: o gateway 172.30.0.1 é o único IP em que a API confia para X-Forwarded-For
+    # (--forwarded-allow-ips no backend/Dockerfile). Mudou aqui, mude lá.
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1
+
+services:
+  postgres:
+    # Tag exata. A mesma de infra/docker-compose.dev.yml e de .github/workflows/ci.yml.
+    image: postgres:17.11
+    restart: unless-stopped
+    # Explícito (sem env_file): o container do banco não precisa das URLs nem de APP_*.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      AGRO_OWNER_PASSWORD: ${AGRO_OWNER_PASSWORD:?defina AGRO_OWNER_PASSWORD no .env}
+      AGRO_APP_PASSWORD: ${AGRO_APP_PASSWORD:?defina AGRO_APP_PASSWORD no .env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    # Fuso do servidor em UTC (America/Cuiaba é só apresentação), igual ao dev.
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
+    # SEM "ports": o banco não é publicado no host.
+    volumes:
+      - agro_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d agro_mro"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [agro]
+    logging: *logging
+
+  api:
+    build:
+      context: ../backend
+    image: agro-mro-api:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # A API recebe SÓ estas variáveis, por interpolação (NÃO por env_file): nunca a senha do
+    # superusuário, nem a do agro_owner, nem DATABASE_URL_MIGRATIONS.
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL no .env}
+      UPLOAD_DIR: /data/uploads
+      APP_ORIGENS: ${APP_ORIGENS:?defina APP_ORIGENS no .env}
+      APP_DISPLAY_TIMEZONE: America/Cuiaba
+      # Produção usa log JSON (docs/operacao/monitoramento.md). Não é segredo.
+      LOG_FORMATO: json
+    ports:
+      # Só na interface local. Nunca 0.0.0.0.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Pasta do host com dono 10001:10001 (o UID da API na imagem), modo 750.
+      - /srv/agro-mro/uploads:/data/uploads
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+    networks: [agro]
+    logging: *logging
+
+  # Migrações (Alembic). Roda e sai: infra/vps/dc run --rm migrar
+  migrar:
+    image: agro-mro-api:local
+    profiles: [ferramentas]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Só o papel dono do schema (agro_owner). Sem a URL da API nem a senha do superusuário.
+    environment:
+      APP_ENV: prod
+      DATABASE_URL_MIGRATIONS: ${DATABASE_URL_MIGRATIONS:?defina DATABASE_URL_MIGRATIONS no .env}
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    networks: [agro]
+    logging: *logging
+
+volumes:
+  agro_pgdata:

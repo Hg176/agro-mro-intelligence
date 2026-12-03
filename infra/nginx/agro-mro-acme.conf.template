@@ -1,0 +1,19 @@
+# ETAPA 1 (antes do certificado): só a porta 80 com o desafio do Let's Encrypt.
+# Renderizar (root), trocando SÓ ${DOMINIO}:
+#   DOMINIO=... envsubst '${DOMINIO}' < infra/nginx/agro-mro-acme.conf.template > /etc/nginx/sites-available/agro-mro.conf
+# Depois do certificado, troque pelo agro-mro.conf.template (completo). docs/operacao/vps.md
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMINIO};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+    }
+
+    location / {
+        return 404;
+    }
+}

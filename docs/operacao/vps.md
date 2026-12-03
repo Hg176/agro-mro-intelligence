@@ -1,0 +1,180 @@
+# VPS de teste/produção (Hostinger KVM 2)
+
+> Montada em dezembro de 2026 (Tarefa V). Ubuntu 24.04 LTS, `srv2231099.hstgr.cloud`
+> (189.24.42.178). Nenhum segredo neste arquivo: senhas ficam só no `.env` do servidor e no
+> gerenciador de senhas do Hugo. Comandos do PC são para o **Git Bash**.
+
+## 1. Desenho
+
+```
+                 Internet
+                    │  só 22, 80, 443 (ufw; o Docker não publica nada para fora)
+┌───────────────────┼─────────────────────────────────────────────────────────────┐
+│ VPS               ▼                                                             │
+│  sshd (22, só chave)        Nginx do host (80 → 301 https; 443 TLS Let's Encrypt)│
+│                              ├─ /            → /srv/agro-mro/www (build do Vite)  │
+│                              ├─ /api/        → 127.0.0.1:8000                     │
+│                              └─ /api/v1/sessao (limite 10/min por IP) → idem      │
+│                                         │                                         │
+│  Docker (projeto agro-mro, rede "agro" 172.30.0.0/24, gateway 172.30.0.1)         │
+│   ┌─────────────────────────────┐   ┌──────────────────────────────────┐          │
+│   │ api  (uvicorn, UID 10001,   │──▶│ postgres 17.11 (SEM porta no host)│         │
+│   │ read-only, 127.0.0.1:8000)  │   │ volume agro_pgdata                │         │
+│   └──────────────┬──────────────┘   └──────────────────────────────────┘          │
+│                  └── /srv/agro-mro/uploads (fotos, dono 10001, 750)               │
+│                                                                                   │
+│  systemd: agro-backup.timer (06:15 UTC) → backups em /srv/agro-mro/backups        │
+│           (→ Cloudflare R2 criptografado com age, quando o V-10 for feito)        │
+└───────────────────────────────────────────────────────────────────────────────────┘
+```
+
+## 2. Usuários do servidor
+
+| Usuário | Para quê | sudo | docker |
+|---|---|---|---|
+| `root` | Só na montagem. Depois do V-9 o SSH recusa root. | — | — |
+| `hugo` | Administração do sistema (apt, ufw, nginx, certbot, systemd): `ssh -t agro-hugo` + `sudo`. | sim (com senha) | não |
+| `deploy` | Dono da aplicação: deploy, backup, logs, comandos do app. | **não** | sim (grupo `docker`) |
+
+O grupo `docker` equivale a root na prática: quem entra como `deploy` controla os containers.
+Por isso a chave do `deploy` é tratada como a do root (mesma chave do Hugo, só no PC dele).
+
+Atalhos no `~/.ssh/config` do PC: `agro-hugo` (User hugo) e `agro-deploy` (User deploy).
+
+## 3. Onde fica cada coisa
+
+| Caminho | O quê | Dono / modo |
+|---|---|---|
+| `/srv/agro-mro/app` | clone do repositório (deploy key só leitura) | deploy |
+| `/srv/agro-mro/app/.env` | segredos do servidor (gerado por `infra/vps/gerar_env.sh`) | deploy, 600 |
+| `/srv/agro-mro/uploads` | fotos dos materiais (montada em `/data/uploads` na API) | 10001:10001, 750 |
+| `/srv/agro-mro/www` | front publicado (`www.anterior` = versão anterior) | deploy, legível pelo www-data |
+| `/srv/agro-mro/backups/AAAA-MM-DD/` | dump + tar.gz das fotos + `SHA256SUMS`; `ULTIMO_OK` na raiz | deploy, 700 |
+| volume Docker `agro-mro_agro_pgdata` | dados do PostgreSQL | — |
+| `/etc/nginx/sites-available/agro-mro.conf` | site renderizado de `infra/nginx/agro-mro.conf.template` | root |
+| `/etc/nginx/snippets/agro-*.conf` | cabeçalhos de segurança e proxy (`infra/nginx/snippets/`) | root |
+| `/etc/letsencrypt/` | certificado (renovação automática) | root |
+| `/etc/systemd/system/agro-backup.{service,timer}` | agenda do backup (`infra/vps/systemd/`) | root |
+| `/etc/ssh/sshd_config.d/00-agro.conf` | endurecimento do SSH | root |
+
+## 4. Rotina (como `deploy`)
+
+```bash
+ssh agro-deploy
+cd /srv/agro-mro/app
+```
+
+### Deploy
+
+```bash
+infra/vps/deploy.sh                    # BRANCH_DEPLOY do .env (main)
+infra/vps/deploy.sh feat/deploy-vps    # outro branch, tag ou commit
+```
+
+Passos: git (checkout destacado do ref) → build da API → build do front em `www.novo` → **backup
+pre-deploy** → migrações → `up -d postgres api` → troca `www` ↔ `www.novo` → `/api/v1/saude`
+(10 × 3 s). Parou com erro? **Não há rollback nem nova tentativa automática**: veja "Deploy
+falhou" abaixo.
+
+### Ver estado e logs
+
+```bash
+infra/vps/dc ps
+infra/vps/dc logs --tail 80 api            # JSON, uma linha por registro (monitoramento.md)
+infra/vps/dc logs --tail 80 postgres
+curl -s http://127.0.0.1:8000/api/v1/health/db   # só de dentro da VPS (de fora é 404)
+cat /srv/agro-mro/backups/ULTIMO_OK
+```
+
+Nunca rode `cat .env`, `env` ou `infra/vps/dc config` sem filtro: mostram as senhas. Para conferir
+nomes: `cut -d= -f1 .env`.
+
+### Comandos do app (usuários)
+
+```bash
+infra/vps/dc run --rm -T api python -m app.cli criar-espaco --nome "Nome" --plano ativo
+read -rs SENHA; printf '%s' "$SENHA" | infra/vps/dc run --rm -T api python -m app.cli criar-usuario --email voce@exemplo.test --nome "Nome" --workspace-id 1 --papel dono --senha-stdin; unset SENHA
+```
+
+O `-T` é obrigatório para o stdin chegar ao comando. Detalhes em [usuarios.md](usuarios.md).
+
+### Backup e teste de restauração
+
+```bash
+infra/vps/backup_diario.sh --motivo manual     # na hora (o timer roda todo dia às 06:15 UTC)
+infra/vps/testar_restauracao.sh                # backup local mais recente → banco de prova
+scripts/db_restore_drill.sh                    # ensaio completo (precisa do ambiente abaixo)
+```
+
+Para os scripts de `scripts/` (que usam `scripts/lib/pg.sh`) apontarem para a produção:
+
+```bash
+export COMPOSE_FILE_DEV=/srv/agro-mro/app/infra/docker-compose.prod.yml
+export PG_CONTAINER="$(infra/vps/dc ps -q postgres)"
+scripts/db_check_roles.sh
+scripts/db_restore_drill.sh
+```
+
+**Rode o `testar_restauracao.sh` pelo menos uma vez por mês** e anote o resultado. Um backup só
+vale depois de restaurado e conferido. O banco de prova `agro_mro_restore_check` é apagado no fim
+(também se falhar); se sobrar, apague: `source scripts/lib/pg.sh && psql_as postgres postgres -c
+'DROP DATABASE agro_mro_restore_check WITH (FORCE)'` (com o ambiente acima).
+
+O backup agendado aparece em `journalctl -u agro-backup -n 50` (como hugo, com sudo) e na data do
+`ULTIMO_OK`. Retenção local: 7 dias. R2: 30 dias (regra de ciclo de vida do bucket).
+
+### Certificado
+
+Renovação automática (timer do certbot) pelo webroot `/var/www/certbot`; o hook
+`/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` recarrega o Nginx. Conferir:
+`sudo certbot renew --dry-run` e `sudo certbot certificates`.
+
+## 5. Deploy falhou
+
+O `deploy.sh` para no primeiro erro e diz em qual passo. Nada é desfeito sozinho.
+
+| Parou em | O que já mudou | O que fazer |
+|---|---|---|
+| 1–3 (git, build) | nada no ar | corrigir o código/rede e rodar de novo |
+| 4 (backup) | nada no ar | ver o erro; o deploy não segue sem backup |
+| 5 (migração) | talvez parte da migração (cada migração é uma transação) | **não** repetir às cegas: ler `infra/vps/dc run --rm migrar` → erro; `curl -s 127.0.0.1:8000/api/v1/health/db`; decidir com o Hugo |
+| 6–8 (subida, saúde) | banco migrado, API nova | `infra/vps/dc logs --tail 80 api`; se precisar voltar o front: `mv www www.quebrado && mv www.anterior www` |
+
+Voltar a API para o commit anterior só é seguro se a migração nova não mudou o esquema de forma
+incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de incidente, ver
+`backup-restauracao.md`).
+
+## 6. Trocar de domínio (quando o domínio definitivo chegar)
+
+1. **DNS**: registro A (e AAAA, se usar IPv6) do domínio novo para 189.24.42.178. Esperar
+   propagar (`nslookup novo.dominio`).
+2. **.env** (como deploy): editar só `DOMINIO=novo.dominio` e `APP_ORIGENS=https://novo.dominio`
+   (sem barra no fim), com `nano .env`, sem imprimir o arquivo.
+3. **Nginx, etapa 1** (como hugo + sudo): renderizar o template do desafio para o domínio novo
+   **ao lado** do site atual (arquivo `agro-mro-novo.conf`), `nginx -t && systemctl reload nginx`.
+4. **Certificado**: `sudo certbot certonly --webroot -w /var/www/certbot -d novo.dominio --dry-run`,
+   depois sem `--dry-run`.
+5. **Nginx completo**: renderizar `agro-mro.conf.template` com o domínio novo em
+   `agro-mro.conf`, apagar o `agro-mro-novo.conf`, `nginx -t && systemctl reload nginx`.
+6. **API** (como deploy): `infra/vps/dc up -d api` (relê `APP_ORIGENS`).
+7. **Testar** (seção 7 do registro abaixo: curl do PC, login no navegador).
+8. **HSTS de 1 ano**: em `infra/nginx/snippets/agro-seguranca.conf`, `max-age=31536000`;
+   commit, copiar para `/etc/nginx/snippets/`, `nginx -t`, reload. Só depois de tudo funcionando
+   (HSTS longo prende o navegador no HTTPS).
+9. Atualizar o monitor externo (`/api/v1/saude`) e este arquivo.
+
+## 7. Se o SSH travar
+
+1. Abrir o **terminal do navegador** no hPanel (VPS → Terminal / Console). Ele entra como root
+   pelo console, sem passar pelo sshd nem pelo ufw.
+2. Ver o motivo: `sshd -t` (erro de configuração?), `systemctl status ssh`, `ufw status`,
+   `fail2ban-client status sshd` (seu IP banido? `fail2ban-client set sshd unbanip <ip>`).
+3. Desfazer o endurecimento, se for ele: `mv /etc/ssh/sshd_config.d/00-agro.conf /root/` e
+   `systemctl restart ssh`; ou `ufw disable`.
+4. Último recurso: restaurar o snapshot do hPanel (V-4 ou V-8).
+
+## 8. Registro da montagem (o que foi feito e como desfazer)
+
+| Passo | Feito | Como desfazer |
+|---|---|---|
+| V-1 | Arquivos de produção no repositório (branch `feat/deploy-vps`): `backend/Dockerfile`, `infra/docker-compose.prod.yml`, `infra/vps/*`, `infra/nginx/*`, este guia. | Reverter o commit "VPS 1". |
