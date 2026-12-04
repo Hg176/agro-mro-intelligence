@@ -115,7 +115,14 @@ const RAIOS = [
   { nome: "raio-pill (rounded-pill)", classe: "rounded-pill" },
 ];
 
-const SITUACOES: Situacao[] = ["ruptura", "abaixo_pp", "parado", "saudavel", "sem_calculo"];
+const SITUACOES: Situacao[] = [
+  "ruptura",
+  "abaixo_pp",
+  "acima_maximo",
+  "parado",
+  "saudavel",
+  "sem_calculo",
+];
 const CLASSES: ClasseExibida[] = ["A", "B", "C", "D", "N", "NC"];
 const ESTADOS: EstadoCaso[] = [
   "todo",
@@ -161,7 +168,9 @@ const colunasTabela: ColumnDef<Posicao, unknown>[] = [
     header: "Material",
     cell: ({ row }) => (
       <span className="flex flex-col">
-        <span className="font-semibold text-tinta-900">{row.original.short_description}</span>
+        <span className="font-semibold text-tinta-900">
+          {row.original.short_description ?? "Sem dados mestres"}
+        </span>
         <span className="text-corpo-s text-tinta-500">{codigoEmBlocos(row.original.code)}</span>
       </span>
     ),
@@ -174,7 +183,7 @@ const colunasTabela: ColumnDef<Posicao, unknown>[] = [
       <BarraSaldoPp
         saldo={row.original.stock_quantity}
         pontoPedido={row.original.reorder_point}
-        unidade={row.original.unit.toLowerCase()}
+        unidade={(row.original.unit ?? "").toLowerCase()}
         fracao={row.original.fracao_barra_saldo_pp}
         situacao={row.original.situacao}
         semBarra
@@ -208,7 +217,7 @@ export default function TelaFundamentos() {
     ordem?.coluna === "material"
       ? [...linhas].sort(
           (a, b) =>
-            a.short_description.localeCompare(b.short_description, "pt-BR") *
+            (a.short_description ?? "").localeCompare(b.short_description ?? "", "pt-BR") *
             (ordem.direcao === "asc" ? 1 : -1),
         )
       : linhas;
@@ -398,7 +407,7 @@ export default function TelaFundamentos() {
                 <BarraSaldoPp
                   saldo={p.stock_quantity}
                   pontoPedido={p.reorder_point}
-                  unidade={p.unit.toLowerCase()}
+                  unidade={(p.unit ?? "").toLowerCase()}
                   fracao={p.fracao_barra_saldo_pp}
                   situacao={p.situacao}
                 />

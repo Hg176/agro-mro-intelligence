@@ -2,7 +2,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { http, HttpResponse } from "msw";
+
+import { INTERVALO_VISAO_CALCULANDO_MS } from "@/api/hooks";
 import type { ConclusaoVisaoGeral, Decimal } from "@/api/tipos";
+import { VISAO_GERAL } from "@/mocks/dados/visaoGeral";
+import { reiniciarVisaoGeralMock } from "@/mocks/handlers/visaoGeral";
+import { servidorMock } from "@/mocks/servidor";
 import { fraseDaConclusao } from "@/componentes/FaixaConclusao";
 import { renderizarApp } from "../../../tests/utils/renderizar";
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
@@ -168,14 +174,53 @@ describe("Visão geral: com o mock", () => {
   });
 });
 
-describe("Visão geral: destino que ainda não existe", () => {
-  it('"Ver movimentos" mostra Em breve, sem link e sem cursor de clique', async () => {
+describe("Visão geral: movimentos e leitura sendo calculada", () => {
+  it('"Ver movimentos" leva à aba Movimentos de Importar dados', async () => {
     await abrirComDados();
     const movimento = screen.getByRole("region", { name: "Movimento no período" });
-    expect(within(movimento).getByText("Ver movimentos")).toBeInTheDocument();
-    expect(within(movimento).getByText("Em breve")).toBeInTheDocument();
-    expect(within(movimento).queryByRole("link")).not.toBeInTheDocument();
-    expect(movimento.querySelector(".cursor-pointer")).toBeNull();
+    expect(within(movimento).getByRole("link", { name: /Ver movimentos/ })).toHaveAttribute(
+      "href",
+      "/app/importar?aba=movements",
+    );
+    expect(within(movimento).queryByText("Em breve")).not.toBeInTheDocument();
+  });
+
+  it("logo depois de uma carga mostra Calculando (status) e consulta de novo sozinha", async () => {
+    reiniciarVisaoGeralMock();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderizarApp(ROTA, { pagina: "?visao=calculando" });
+      const aviso = await screen.findByText(
+        "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos.",
+      );
+      expect(aviso.closest("[role=status]")).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(INTERVALO_VISAO_CALCULANDO_MS + 100);
+      expect(
+        await screen.findByRole("table", { name: "O que resolver primeiro" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("indicador indisponível mostra o motivo que veio da API, nunca zero", async () => {
+    servidorMock.use(
+      http.get("/api/v1/visao-geral", () =>
+        HttpResponse.json({
+          ...VISAO_GERAL,
+          kpis: {
+            ...VISAO_GERAL.kpis,
+            parado_180_dias: {
+              estado: "indisponivel",
+              motivo: "Regra de item parado ainda não definida",
+              valores: { valor: null, itens: null, percentual_valor: null },
+            },
+          },
+        }),
+      ),
+    );
+    await abrirComDados();
+    expect(screen.getByText("Regra de item parado ainda não definida")).toBeInTheDocument();
   });
 });
 
@@ -198,7 +243,7 @@ describe("Visão geral: estados forçados por ?mock=", () => {
   it("vazio: sem frase, indicadores com motivo (nunca zero) e tabela vazia", async () => {
     await abrirComDados("?mock=vazio");
     expect(screen.queryByRole("region", { name: "Conclusão" })).not.toBeInTheDocument();
-    expect(screen.getAllByText("Sem dados importados")).toHaveLength(5);
+    expect(screen.getAllByText("Nenhum dado importado ainda")).toHaveLength(5);
     expect(screen.queryByText("R$ 2,4 mi")).not.toBeInTheDocument();
     expect(screen.getByText("Nenhuma posição para resolver agora")).toBeInTheDocument();
     const sinais = screen.getByRole("region", { name: "Sinais para agir" });

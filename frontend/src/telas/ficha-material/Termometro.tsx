@@ -14,7 +14,7 @@ import { FAIXA, NOTA_TERMOMETRO, SIGLA_LIMITE } from "./textos";
 
 export function Termometro({ ficha }: { ficha: FichaMaterial }) {
   const t = ficha.thermometer;
-  const unidade = ficha.identity.unit;
+  const unidade = ficha.identity.unit ?? "";
   const escala = t.scale;
   const saldo = t.stock ?? null;
   const posicaoSaldo = larguraDoPercentual(escala.stock_percent);

@@ -1,4 +1,8 @@
-/** Importar dados (F1-9): fluxo completo com o mock, estados, plano e acessibilidade. */
+/**
+ * Importar dados (F1-9): fluxo de Dados mestres e de Movimentos com o mock (mesmo formato e
+ * mesmas regras do backend: tudo ou nada, 409 arquivo_ja_confirmado, 422 carga_bloqueada),
+ * estados, plano e acessibilidade.
+ */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -13,9 +17,9 @@ import { violacoesSerias } from "../../../tests/utils/acessibilidade";
 
 import { FRASES_IMPORTACAO } from "./textos";
 
-const ESPERA = { timeout: 4000 };
-/** Fluxos longos (vários passos, axe e progresso lido da API) sob a carga do check. */
+/** Fluxos longos (vários passos e axe) sob a carga do check. */
 const FLUXO_LONGO = 20_000;
+type Usuario = ReturnType<typeof userEvent.setup>;
 
 /*
  * Upload nos testes: o FormData e o File do jsdom perdem o nome do arquivo ao passar pelo
@@ -31,14 +35,14 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-async function abrir(pagina = "") {
-  const r = renderizarApp("/app/importar", { pagina });
+async function abrir(pagina = "", rota = "/app/importar") {
+  const r = renderizarApp(rota, { pagina });
   await screen.findByRole("heading", { level: 1, name: "Importar dados" });
   return r;
 }
 
-async function abrirComPainel(pagina = "") {
-  const r = await abrir(pagina);
+async function abrirComPainel(pagina = "", rota = "/app/importar") {
+  const r = await abrir(pagina, rota);
   await screen.findByRole("heading", { name: "Cargas anteriores" });
   return r;
 }
@@ -51,34 +55,53 @@ const planilha = (nome = "materiais_sap_nov.xlsx", bytes = 2_202_009) =>
 const campoDeArquivo = (container: HTMLElement) =>
   container.querySelector<HTMLInputElement>('input[type="file"]')!;
 
-async function enviar(container: HTMLElement, usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.upload(campoDeArquivo(container), planilha());
+async function enviar(container: HTMLElement, usuario: Usuario, nome?: string) {
+  await usuario.upload(campoDeArquivo(container), planilha(nome));
   await screen.findByText("✓ Arquivo lido");
 }
 
-async function ateAPrevia(container: HTMLElement, usuario: ReturnType<typeof userEvent.setup>) {
+async function ateAPrevia(
+  container: HTMLElement,
+  usuario: Usuario,
+  titulo = "5 linhas pedem correção",
+) {
   await enviar(container, usuario);
   await usuario.click(screen.getByRole("button", { name: "Continuar para as colunas" }));
   await screen.findByText(/Lembramos do seu último mapeamento/);
   await usuario.click(screen.getByRole("button", { name: "Ver prévia" }));
-  await screen.findByRole("heading", { name: "6 linhas pedem correção" });
+  await screen.findByRole("heading", { name: titulo });
+}
+
+async function corrigir(usuario: Usuario, rotulo: string, valor: string) {
+  const campo = screen.getByRole("textbox", { name: rotulo });
+  await usuario.clear(campo);
+  await usuario.type(campo, `${valor}{Enter}`);
+  await waitFor(() => expect(screen.queryByText("Conferindo a correção…")).not.toBeInTheDocument());
+}
+
+/** Corrige os 5 erros do mock dos Dados mestres. */
+async function corrigirTudoMd(usuario: Usuario) {
+  await corrigir(usuario, "Linha 37, Preço médio", "12,50");
+  await corrigir(usuario, "Linha 214, Código", "000000999001");
+  await corrigir(usuario, "Linha 402, Código", "000000451181");
+  await corrigir(usuario, "Linha 633, Preço médio", "45,00");
+  await corrigir(usuario, "Linha 790, Local", "1001");
+  await screen.findByRole("heading", { name: "Todas as linhas foram corrigidas" });
 }
 
 describe("Importar dados: painel", () => {
-  it("cabeçalho, frase de conclusão, abas e histórico do design", async () => {
+  it("cabeçalho, abas (Movimentos disponível) e histórico; sem frase quando já há MD", async () => {
     await abrirComPainel();
     expect(
       screen.getByText(
         "Envie a planilha do jeito que o ERP exporta. Nada é gravado antes da sua confirmação.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Conclusão" })).toHaveTextContent(
-      "Comece pelos dados mestres: eles dizem quais materiais existem em cada local. Sem eles, movimentos e pedidos não têm onde se encaixar. Leva cerca de 2 minutos.",
-    );
+    expect(screen.queryByRole("region", { name: "Conclusão" })).not.toBeInTheDocument();
     const abas = within(screen.getByRole("tablist", { name: "Tipo de carga" })).getAllByRole("tab");
     expect(abas.map((a) => a.textContent)).toEqual([
       "1Dados mestresComece por aqui",
-      "2Movimentos (em breve)",
+      "2Movimentos",
       "3Pedidos em aberto (em breve)",
     ]);
     expect(screen.getByRole("list", { name: "Etapas da importação" })).toBeInTheDocument();
@@ -93,17 +116,25 @@ describe("Importar dados: painel", () => {
     expect(await violacoesSerias(document.body)).toEqual([]);
   });
 
-  it("Movimentos e Pedidos em aberto mostram Em breve", async () => {
+  it("Movimentos tem o fluxo; Pedidos em aberto mostra Em breve; ?aba=movements abre direto", async () => {
     await abrirComPainel();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("tab", { name: /Movimentos/ }));
     expect(
-      await screen.findByText(/A carga de movimentos ainda não está disponível/),
+      await screen.findByRole("button", { name: /Arraste a planilha de movimentos aqui/ }),
     ).toBeInTheDocument();
     await usuario.click(screen.getByRole("tab", { name: /Pedidos em aberto/ }));
     expect(
       await screen.findByText(/A carga de pedidos em aberto ainda não está disponível/),
     ).toBeInTheDocument();
+  });
+
+  it("?aba=movements (link da Visão geral) abre na aba Movimentos", async () => {
+    await abrirComPainel("", "/app/importar?aba=movements");
+    expect(screen.getByRole("tab", { name: /Movimentos/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("Baixar planilha modelo baixa o arquivo pronto da API, sem depender do plano", async () => {
@@ -118,15 +149,16 @@ describe("Importar dados: painel", () => {
   });
 });
 
-describe("Importar dados: fluxo Arquivo → Colunas → Prévia → Concluído", () => {
+describe("Importar dados: Dados mestres (Arquivo → Colunas → Prévia → Concluído)", () => {
   it(
-    "envia, confere as colunas lembradas, corrige uma linha, grava com progresso e mostra o resumo",
+    "envia, confere as colunas lembradas, corrige as linhas e só então confirma (tudo ou nada)",
     async () => {
       const { container } = await abrirComPainel();
       const usuario = userEvent.setup();
 
       // Passo 1: ERP e arquivo. Sem arquivo, não continua.
       expect(screen.getByRole("button", { name: "Continuar para as colunas" })).toBeDisabled();
+      expect(screen.getByText(/\.xlsx, \.csv ou \.txt · até 15 MB/)).toBeInTheDocument();
       await usuario.click(screen.getByRole("button", { name: /TOTVS/ }));
       expect(screen.getByRole("button", { name: /TOTVS/ })).toHaveAttribute("aria-pressed", "true");
       await enviar(container, usuario);
@@ -139,87 +171,53 @@ describe("Importar dados: fluxo Arquivo → Colunas → Prévia → Concluído",
       expect(
         (await screen.findByText(/Lembramos do seu último mapeamento/)).parentElement,
       ).toHaveTextContent(
-        "Lembramos do seu último mapeamento (SAP, carga de 04/11/2026). 5 de 6 campos já estão ligados; confira os que pedem atenção.",
+        "Lembramos do seu último mapeamento (SAP, carga de 04/11/2026). 9 de 16 campos já estão ligados; confira os que pedem atenção.",
       );
-      expect(screen.getByRole("combobox", { name: "Coluna para Código do material" })).toHaveValue(
-        "MATNR",
-      );
-      expect(screen.getByRole("combobox", { name: "Coluna para Criticidade" })).toHaveDisplayValue(
+      expect(screen.getByRole("combobox", { name: "Coluna para Código" })).toHaveValue("MATNR");
+      expect(screen.getByRole("combobox", { name: "Coluna para Saldo máximo" })).toHaveDisplayValue(
         "Nenhuma coluna encontrada",
       );
-      expect(screen.getByText("▲ Confira")).toBeInTheDocument();
-      expect(screen.getByText("— Sem coluna")).toBeInTheDocument();
-      expect(
-        screen
-          .getByRole("list", { name: "Etapas da importação" })
-          .querySelector('[aria-current="step"]'),
-      ).toHaveTextContent("Colunas");
+      expect(screen.getAllByText("▲ Confira").length).toBeGreaterThan(0);
       expect(await violacoesSerias(document.body)).toEqual([]);
 
-      // Passo 3: prévia, 6 erros do design, correção conferida pela API.
+      // Passo 3: prévia com os erros do backend; sem "Substituir tudo" nos Dados mestres.
       await usuario.click(screen.getByRole("button", { name: "Ver prévia" }));
       expect(
-        await screen.findByRole("heading", { name: "6 linhas pedem correção" }),
+        await screen.findByRole("heading", { name: "5 linhas pedem correção" }),
       ).toBeInTheDocument();
       expect(
         screen.getByText("Número com duas vírgulas. Use 12,50 ou 1250,00."),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Confirmar importação de 812 linhas" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText(/As 806 posições atuais saem e ficam só as do arquivo/),
-      ).toBeInTheDocument();
+      expect(screen.queryByRole("radio", { name: /Substituir tudo/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/Acrescentar e atualizar:/)).toBeInTheDocument();
+      const confirmar = screen.getByRole("button", { name: "Confirmar importação de 813 linhas" });
+      expect(confirmar).toBeDisabled();
+      expect(screen.getByText("Corrija as linhas com erro para confirmar.")).toBeInTheDocument();
       expect(await violacoesSerias(document.body)).toEqual([]);
 
-      const preco = screen.getByRole("textbox", { name: "Linha 37, Preço unitário" });
-      await usuario.clear(preco);
-      await usuario.type(preco, "12,50{Enter}");
-      expect(
-        await screen.findByRole("heading", { name: "5 linhas pedem correção" }),
-      ).toBeInTheDocument();
-      expect(screen.getByText("Corrigida")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Confirmar importação de 813 linhas" }),
-      ).toBeInTheDocument();
-
       // Correção que o backend não aceita continua com o motivo.
-      const local = screen.getByRole("textbox", { name: "Linha 215, Local" });
-      await usuario.clear(local);
-      await usuario.type(local, "ALM-98{Enter}");
-      await waitFor(() =>
-        expect(screen.queryByText("Conferindo a correção…")).not.toBeInTheDocument(),
-      );
+      await corrigir(usuario, "Linha 402, Código", "000000451180");
       expect(
-        screen.getByText("Local que não existe. Use um dos 3 locais ou cadastre o novo."),
+        screen.getByText("Repetido no mesmo local (já está na linha 118). Apague um dos dois."),
       ).toBeInTheDocument();
+      await corrigirTudoMd(usuario);
+      expect(screen.getAllByText("Corrigida")).toHaveLength(5);
 
-      // Confirmar: progresso real e resumo grande.
-      await usuario.click(screen.getByRole("radio", { name: /Substituir tudo/ }));
+      // Confirmar: recibo e resumo grande (locais pelo código, como o backend manda).
       await usuario.click(
-        screen.getByRole("button", { name: "Confirmar importação de 813 linhas" }),
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
       );
       expect(
-        await screen.findByText(/Gravando .* de 813 posições…/, {}, ESPERA),
+        await screen.findByRole("heading", { name: "818 posições em 3 locais" }),
       ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Voltar" })).toBeDisabled();
-      expect(
-        await screen.findByRole("heading", { name: "813 posições em 3 locais" }, ESPERA),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Dados mestres importados")).toBeInTheDocument();
       expect(screen.getByText("R$ 2,4 mi")).toBeInTheDocument();
-      expect(
-        screen.getByText("Almox. central, Oficina campo, Posto combustível"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("1001, 2001, 3001")).toBeInTheDocument();
       expect(screen.getByText("12 sem preço")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Ver minha Visão geral" })).toHaveAttribute(
         "href",
         "/app/visao-geral",
       );
-      expect(
-        screen
-          .getByRole("list", { name: "Etapas da importação" })
-          .querySelector('[aria-current="step"]'),
-      ).toBeNull();
       expect(await violacoesSerias(document.body)).toEqual([]);
 
       await usuario.click(screen.getByRole("button", { name: "Importar movimentos" }));
@@ -231,49 +229,12 @@ describe("Importar dados: fluxo Arquivo → Colunas → Prévia → Concluído",
     FLUXO_LONGO,
   );
 
-  it(
-    "o modo e o mapeamento trocado vão para a API",
-    async () => {
-      const corpos: Record<string, unknown> = {};
-      servidorMock.events.on("request:start", ({ request }) => {
-        const caminho = new URL(request.url).pathname;
-        if (request.method === "POST" && /previa|confirmar/.test(caminho)) {
-          void request
-            .clone()
-            .json()
-            .then((j) => (corpos[caminho.split("/").pop()!] = j));
-        }
-      });
-      const { container } = await abrirComPainel();
-      const usuario = userEvent.setup();
-      await enviar(container, usuario);
-      await usuario.click(screen.getByRole("button", { name: "Continuar para as colunas" }));
-      const grupo = await screen.findByRole("combobox", { name: "Coluna para Grupo de material" });
-      await usuario.selectOptions(grupo, "");
-      expect(screen.getAllByText("— Sem coluna")).toHaveLength(2);
-      await usuario.click(screen.getByRole("checkbox", { name: "Lembrar este mapeamento" }));
-      await usuario.click(screen.getByRole("button", { name: "Ver prévia" }));
-      await screen.findByRole("heading", { name: "6 linhas pedem correção" });
-      await usuario.click(
-        screen.getByRole("button", { name: "Confirmar importação de 812 linhas" }),
-      );
-      await screen.findByRole("heading", { name: "812 posições em 3 locais" }, ESPERA);
-      expect(corpos.previa).toMatchObject({
-        lembrar: false,
-        mapeamento: { code: "MATNR", group_1: null, criticality: null },
-      });
-      expect(corpos.confirmar).toEqual({ modo: "append" });
-      servidorMock.events.removeAllListeners();
-    },
-    FLUXO_LONGO,
-  );
-
   it("formato e tamanho errados avisam antes de enviar", async () => {
     const { container } = await abrirComPainel();
     const usuario = userEvent.setup({ applyAccept: false });
-    await usuario.upload(campoDeArquivo(container), planilha("materiais.pdf", 10));
+    await usuario.upload(campoDeArquivo(container), planilha("materiais.xls", 10));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Formato não aceito. Envie .xlsx, .xls ou .csv.",
+      "Formato não aceito. Envie .xlsx, .csv ou .txt.",
     );
     await usuario.upload(campoDeArquivo(container), planilha("grande.xlsx", 15 * 1024 * 1024 + 1));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -285,32 +246,134 @@ describe("Importar dados: fluxo Arquivo → Colunas → Prévia → Concluído",
   it("erro do backend na leitura aparece junto da área do arquivo", async () => {
     servidorMock.use(
       http.post("/api/v1/importacao/arquivos", () =>
-        HttpResponse.json({ detail: "A planilha não tem a aba de materiais." }, { status: 422 }),
+        HttpResponse.json(
+          {
+            detail: {
+              code: "arquivo_recusado",
+              message: 'A coluna "Código" aparece duas vezes. Deixe só uma e envie de novo.',
+              arquivo_id: "00000000-0000-4000-8000-000000000099",
+            },
+          },
+          { status: 422 },
+        ),
       ),
     );
     const { container } = await abrirComPainel();
     await userEvent.setup().upload(campoDeArquivo(container), planilha());
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "A planilha não tem a aba de materiais.",
+      'A coluna "Código" aparece duas vezes. Deixe só uma e envie de novo.',
     );
   });
 
   it(
-    "?carga=falha: tudo ou nada, o motivo aparece e dá para confirmar de novo",
+    "409 arquivo_ja_confirmado: mostra a carga que já existe, sem reenviar",
     async () => {
+      let confirmacoes = 0;
+      servidorMock.use(
+        http.post("/api/v1/importacao/arquivos/:id/confirmar", () => {
+          confirmacoes += 1;
+          return HttpResponse.json(
+            {
+              detail: {
+                code: "arquivo_ja_confirmado",
+                message: "Este arquivo já foi confirmado. Veja a carga no histórico.",
+                carga_id: "carga-existente",
+              },
+            },
+            { status: 409 },
+          );
+        }),
+        http.get("/api/v1/importacao/cargas/carga-existente", () =>
+          HttpResponse.json({
+            carga_id: "carga-existente",
+            estado: "concluida",
+            gravadas: 806,
+            total: 806,
+            percentual: "100",
+            resumo: {
+              posicoes: 806,
+              locais: 3,
+              nomes_locais: ["1001", "2001", "3001"],
+              valor_estoque: null,
+              sem_preco: 0,
+            },
+            motivo: null,
+          }),
+        ),
+      );
+      const { container } = await abrirComPainel();
+      const usuario = userEvent.setup();
+      await ateAPrevia(container, usuario);
+      await corrigirTudoMd(usuario);
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
+      );
+      expect(
+        await screen.findByRole("heading", { name: "806 posições em 3 locais" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Este arquivo já tinha sido confirmado/)).toBeInTheDocument();
+      expect(confirmacoes).toBe(1);
+    },
+    FLUXO_LONGO,
+  );
+
+  it(
+    "422 carga_bloqueada: nada gravado, volta para a prévia com os erros lidos de novo da API",
+    async () => {
+      servidorMock.use(
+        http.post("/api/v1/importacao/arquivos/:id/confirmar", () =>
+          HttpResponse.json(
+            {
+              detail: {
+                code: "carga_bloqueada",
+                message:
+                  "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
+                carga_id: "carga-bloqueada",
+                erros: [],
+              },
+            },
+            { status: 422 },
+          ),
+        ),
+      );
+      const { container } = await abrirComPainel();
+      const usuario = userEvent.setup();
+      await ateAPrevia(container, usuario);
+      await corrigirTudoMd(usuario);
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
+      );
+      expect(screen.queryByText("Dados mestres importados")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Todas as linhas foram corrigidas" }),
+      ).toBeInTheDocument();
+    },
+    FLUXO_LONGO,
+  );
+
+  it(
+    "?carga=falha (500): gravação incerta, pede para conferir o histórico, nada repetido sozinho",
+    async () => {
+      let confirmacoes = 0;
+      servidorMock.events.on("request:start", ({ request }) => {
+        if (request.method === "POST" && request.url.endsWith("/confirmar")) confirmacoes += 1;
+      });
       const { container } = await abrirComPainel("?carga=falha");
       const usuario = userEvent.setup();
       await ateAPrevia(container, usuario);
+      await corrigirTudoMd(usuario);
       await usuario.click(
-        screen.getByRole("button", { name: "Confirmar importação de 812 linhas" }),
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
       );
-      const alerta = await screen.findByText("A importação não foi concluída", {}, ESPERA);
-      expect(alerta.closest("[role=alert]")).toHaveTextContent(
-        "A gravação parou no meio. Nada foi gravado; o estoque continua como antes.",
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não sabemos se a importação foi gravada. Confira em Cargas anteriores antes de enviar de novo.",
       );
-      expect(
-        screen.getByRole("button", { name: "Confirmar importação de 812 linhas" }),
-      ).toBeEnabled();
+      await new Promise((r) => setTimeout(r, 300));
+      expect(confirmacoes).toBe(1);
+      servidorMock.events.removeAllListeners();
     },
     FLUXO_LONGO,
   );
@@ -324,12 +387,69 @@ describe("Importar dados: fluxo Arquivo → Colunas → Prévia → Concluído",
       const { container } = await abrirComPainel();
       const usuario = userEvent.setup();
       await ateAPrevia(container, usuario);
+      await corrigirTudoMd(usuario);
       await usuario.click(
-        screen.getByRole("button", { name: "Confirmar importação de 812 linhas" }),
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
       );
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Não sabemos se a importação foi gravada. Confira em Cargas anteriores antes de enviar de novo.",
       );
+    },
+    FLUXO_LONGO,
+  );
+});
+
+describe("Importar dados: Movimentos", () => {
+  it(
+    "fluxo de movimentos: acrescentar × substituir com o texto das posições atuais; o modo e o mapeamento vão para a API",
+    async () => {
+      const corpos: Record<string, unknown> = {};
+      servidorMock.events.on("request:start", ({ request }) => {
+        const caminho = new URL(request.url).pathname;
+        if (request.method === "POST" && /previa|confirmar/.test(caminho)) {
+          void request
+            .clone()
+            .json()
+            .then((j) => (corpos[caminho.split("/").pop()!] = j));
+        }
+        if (request.method === "POST" && caminho.endsWith("/arquivos")) {
+          void request
+            .clone()
+            .formData()
+            .then((f) => (corpos.dataset = f.get("dataset")));
+        }
+      });
+      const { container } = await abrirComPainel("", "/app/importar?aba=movements");
+      const usuario = userEvent.setup();
+      await enviar(container, usuario, "movimentos.csv");
+      await usuario.click(screen.getByRole("button", { name: "Continuar para as colunas" }));
+      const tipo = await screen.findByRole("combobox", {
+        name: "Coluna para Código do tipo no ERP",
+      });
+      await usuario.selectOptions(tipo, "");
+      await usuario.click(screen.getByRole("button", { name: "Ver prévia" }));
+      await screen.findByRole("heading", { name: "2 linhas pedem correção" });
+      expect(
+        screen.getByText("Tipo Z61 sem mapeamento; use Entrada ou Saída."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          /Todos os movimentos atuais saem e ficam só os do arquivo \(as 806 posições continuam\)/,
+        ),
+      ).toBeInTheDocument();
+      await corrigir(usuario, "Linha 88, Entrada ou saída", "Saída");
+      await corrigir(usuario, "Linha 1204, Quantidade", "1");
+      await usuario.click(screen.getByRole("radio", { name: /Substituir tudo/ }));
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 4.312 linhas" }),
+      );
+      expect(await screen.findByText("Movimentos importados")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Importar movimentos" })).not.toBeInTheDocument();
+      expect(corpos.dataset).toBe("movements");
+      expect(corpos.previa).toMatchObject({ mapeamento: { code: "MATNR", external_type: null } });
+      expect(corpos.confirmar).toEqual({ modo: "replace" });
+      servidorMock.events.removeAllListeners();
+      expect(await violacoesSerias(document.body)).toEqual([]);
     },
     FLUXO_LONGO,
   );
@@ -348,9 +468,12 @@ describe("Importar dados: estados e plano", () => {
     expect(within(alerta).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 
-  it("?mock=vazio: sem histórico, e o Substituir não cita número", async () => {
+  it("?mock=vazio: frase para começar pelos dados mestres e nenhuma carga", async () => {
     await abrir("?mock=vazio");
     expect(await screen.findByText("Nenhuma carga ainda.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Conclusão" })).toHaveTextContent(
+      "Comece pelos dados mestres: eles dizem quais materiais existem em cada local. Sem eles, movimentos e pedidos não têm onde se encaixar.",
+    );
   });
 
   it("?plano=somente_leitura bloqueia enviar o arquivo, com o motivo", async () => {

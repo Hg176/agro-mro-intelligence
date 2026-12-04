@@ -16,9 +16,13 @@ import { cn } from "@/lib/utils";
 
 import { CRITICIDADE } from "./textos";
 
+/** Posição criada só pelos movimentos não tem descrição (sem dados mestres). */
+const SEM_DESCRICAO = "Sem dados mestres";
+
 const COR_BARRA: Record<Posicao["situacao"], string> = {
   ruptura: "bg-status-ruptura",
   abaixo_pp: "bg-status-alerta",
+  acima_maximo: "bg-status-alerta",
   parado: "bg-status-parado",
   saudavel: "bg-verde-700",
   sem_calculo: "bg-tinta-300",
@@ -38,7 +42,8 @@ export function CartaoPosicao({ posicao: p, semMetricas, ordem }: Props) {
   const grupo = [p.group_1, p.group_2].filter(Boolean).join(" · ") || "Sem grupo";
   const negativo = p.stock_quantity?.startsWith("-") ?? false;
   const largura = semMetricas ? null : larguraDaFracao(p.fracao_barra_saldo_pp);
-  const crit = CRITICIDADE[p.criticality];
+  const crit = p.criticality ? CRITICIDADE[p.criticality] : null;
+  const descricao = p.short_description ?? SEM_DESCRICAO;
   const local = useLocation();
   const icone = <Package aria-hidden="true" className="size-9 text-verde-300" strokeWidth={1.6} />;
 
@@ -46,11 +51,11 @@ export function CartaoPosicao({ posicao: p, semMetricas, ordem }: Props) {
     <Link
       to={`/app/materiais/${p.material_id}`}
       state={{ de: `${local.pathname}${local.search}` }}
-      aria-label={`${p.short_description}, ${p.location_name}: abrir a ficha`}
+      aria-label={`${descricao}, ${p.location_name}: abrir a ficha`}
       className="group flex flex-1 rounded-xl text-inherit no-underline focus-visible:shadow-foco focus-visible:outline-none"
     >
       <article
-        aria-label={`${p.short_description}, ${p.location_name}`}
+        aria-label={`${descricao}, ${p.location_name}`}
         className="flex flex-1 flex-col overflow-hidden rounded-xl border border-borda bg-branco transition-colors group-hover:border-verde-700 motion-safe:animate-entrada"
         style={{ animationDelay: `${Math.min(ordem, 12) * 45}ms` }}
       >
@@ -82,7 +87,7 @@ export function CartaoPosicao({ posicao: p, semMetricas, ordem }: Props) {
             {grupo}
           </p>
           <h3 className="mt-1 text-base leading-[22px] font-semibold text-tinta-900">
-            {p.short_description}
+            {descricao}
           </h3>
           <p className="text-[13px] leading-5 font-medium tracking-[0.02em] tabular-nums text-tinta-500">
             {codigoEmBlocos(p.code)}
@@ -104,7 +109,7 @@ export function CartaoPosicao({ posicao: p, semMetricas, ordem }: Props) {
                 >
                   {p.stock_quantity === null ? TRACO : comMenos(decimal(p.stock_quantity))}{" "}
                   <span className="font-sans text-[13px] leading-5 font-medium text-tinta-500">
-                    {p.unit}
+                    {p.unit ?? ""}
                   </span>
                 </p>
               )}
@@ -113,7 +118,7 @@ export function CartaoPosicao({ posicao: p, semMetricas, ordem }: Props) {
               <p className="mb-1 text-right text-[13px] leading-[18px] font-medium tabular-nums text-tinta-600">
                 {p.reorder_point === null
                   ? "PP: NC"
-                  : `PP ${decimal(p.reorder_point)} ${p.unit.toLowerCase()}`}
+                  : `PP ${decimal(p.reorder_point)} ${(p.unit ?? "").toLowerCase()}`}
               </p>
             )}
           </div>
@@ -133,8 +138,12 @@ export function CartaoPosicao({ posicao: p, semMetricas, ordem }: Props) {
           <div className="mt-3.5 flex items-center gap-2 border-t border-borda pt-3 text-[13px] leading-[18px] font-medium text-tinta-600">
             <MapPin aria-hidden="true" className="size-3.5" />
             <span className="flex-1">{p.location_name}</span>
-            <span aria-hidden="true" className={cn("size-2 rounded-full", crit.ponto)} />
-            <span>{crit.texto}</span>
+            {crit && (
+              <>
+                <span aria-hidden="true" className={cn("size-2 rounded-full", crit.ponto)} />
+                <span>{crit.texto}</span>
+              </>
+            )}
           </div>
         </div>
       </article>

@@ -1,9 +1,10 @@
 /**
  * Importar dados (ImportarDados.dc.html), F1-9. GET /api/v1/importacao traz a conclusão, as
- * abas disponíveis e o histórico. Só "Dados mestres" tem fluxo; Movimentos e Pedidos em
- * aberto mostram "Em breve" (pendência do backend). Um botão principal por passo.
+ * abas disponíveis e o histórico. Dados mestres e Movimentos têm o mesmo fluxo (a API diz em
+ * abas[].disponivel); Pedidos em aberto mostra "Em breve". ?aba=movements abre direto na aba
+ * Movimentos (link "Ver movimentos" da Visão geral). Um botão principal por passo.
  */
-import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { usePainelImportacao } from "@/api/hooks";
 import { baixarPlanilhaModelo } from "@/api/importacao";
@@ -16,7 +17,7 @@ import { Esqueleto } from "@/componentes/Esqueleto";
 import { FaixaConclusao, fraseDaConclusao } from "@/componentes/FaixaConclusao";
 import { cn } from "@/lib/utils";
 
-import { FluxoDadosMestres } from "./FluxoDadosMestres";
+import { FluxoImportacao } from "./FluxoImportacao";
 import { Historico } from "./Historico";
 import { FRASES_IMPORTACAO, NOME_DATASET, ORDEM_DATASET } from "./textos";
 
@@ -25,7 +26,8 @@ const TITULO = "Importar dados";
 const CONTEXTO =
   "Envie a planilha do jeito que o ERP exporta. Nada é gravado antes da sua confirmação.";
 
-function Cabecalho() {
+function Cabecalho({ dataset = "master_data" }: { dataset?: DatasetImportacao }) {
+  const modelo = dataset === "movements" ? "movements" : "master_data";
   return (
     <CabecalhoPagina
       rotulo={ROTULO}
@@ -33,7 +35,7 @@ function Cabecalho() {
       contexto={CONTEXTO}
       acoes={
         <BotaoBaixarExcel
-          baixar={() => baixarPlanilhaModelo("master_data")}
+          baixar={() => baixarPlanilhaModelo(modelo)}
           texto="Baixar planilha modelo"
           permissao={null}
         />
@@ -41,6 +43,8 @@ function Cabecalho() {
     />
   );
 }
+
+const ABAS_DA_URL: readonly DatasetImportacao[] = ["master_data", "movements", "pipeline"];
 
 function EmBreve({ dataset }: { dataset: DatasetImportacao }) {
   return (
@@ -57,13 +61,27 @@ function EmBreve({ dataset }: { dataset: DatasetImportacao }) {
 }
 
 function Conteudo({ painel }: { painel: PainelImportacao }) {
-  const [aba, setAba] = useState<DatasetImportacao>("master_data");
+  const [parametros, setParametros] = useSearchParams();
+  const pedida = parametros.get("aba");
+  const aba: DatasetImportacao = ABAS_DA_URL.includes(pedida as DatasetImportacao)
+    ? (pedida as DatasetImportacao)
+    : "master_data";
+  const setAba = (d: DatasetImportacao) =>
+    setParametros(
+      (p) => {
+        const novo = new URLSearchParams(p);
+        if (d === "master_data") novo.delete("aba");
+        else novo.set("aba", d);
+        return novo;
+      },
+      { replace: true },
+    );
   const disponivel = (d: DatasetImportacao) =>
     painel.abas.find((a) => a.dataset === d)?.disponivel ?? false;
 
   return (
     <>
-      <Cabecalho />
+      <Cabecalho dataset={aba} />
       {painel.conclusao && (
         <FaixaConclusao frase={fraseDaConclusao(painel.conclusao, FRASES_IMPORTACAO)} />
       )}
@@ -107,10 +125,16 @@ function Conteudo({ painel }: { painel: PainelImportacao }) {
           </ListaAbas>
           {ORDEM_DATASET.map((d) => (
             <ConteudoAba key={d} value={d}>
-              {d === "master_data" && disponivel(d) ? (
-                <FluxoDadosMestres
+              {d !== "pipeline" && disponivel(d) ? (
+                <FluxoImportacao
+                  key={d}
+                  dataset={d}
                   posicoesAtuais={painel.posicoes_atuais}
-                  aoImportarMovimentos={() => setAba("movements")}
+                  aoImportarMovimentos={
+                    d === "master_data" && disponivel("movements")
+                      ? () => setAba("movements")
+                      : null
+                  }
                 />
               ) : (
                 <EmBreve dataset={d} />

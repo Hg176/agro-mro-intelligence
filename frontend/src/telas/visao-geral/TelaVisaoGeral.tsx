@@ -1,12 +1,14 @@
 /**
  * Visão geral (VisaoGeral.dc.html), F1-7. Tudo vem de GET /api/v1/visao-geral: o front só
  * formata e escolhe a frase pelo código da conclusão. Um botão principal: "Ver os 5 itens A".
+ * Logo depois de uma carga, a API responde "calculando" (202) e a tela consulta de novo sozinha
+ * (leitura, pode repetir); o indicador indisponível mostra o motivo que veio da API.
  */
 import { Link } from "react-router";
 
 import { useVisaoGeral } from "@/api/hooks";
 import type { Kpi, VisaoGeral } from "@/api/tipos";
-import { baixarExcelVisaoGeral } from "@/api/visaoGeral";
+import { baixarExcelVisaoGeral, calculando } from "@/api/visaoGeral";
 import { BotaoBaixarExcel } from "@/componentes/BotaoBaixarExcel";
 import { variantesBotao } from "@/componentes/Botao";
 import { CabecalhoPagina } from "@/componentes/CabecalhoPagina";
@@ -95,7 +97,7 @@ function Kpis({ kpis }: { kpis: VisaoGeral["kpis"] }) {
               ? periodo(v.movimento.valores.periodo)
               : null
           }
-          emBreve="Ver movimentos"
+          link={{ texto: "Ver movimentos →", para: "/app/importar?aba=movements" }}
         />
       </GrupoKpi>
     </div>
@@ -188,6 +190,34 @@ function Carregando() {
   );
 }
 
+/** A API está calculando a leitura com os dados novos: aviso com status e o esqueleto. */
+function Calculando({ mensagem }: { mensagem: string }) {
+  return (
+    <>
+      <CabecalhoPagina rotulo={ROTULO} titulo={TITULO} />
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center gap-3 rounded-xl border border-borda bg-creme-100 px-6 py-5"
+      >
+        <span
+          aria-hidden="true"
+          className="size-3 shrink-0 rounded-full bg-verde-700 motion-safe:animate-pulse"
+        />
+        <span className="text-corpo-m text-tinta-900">{mensagem}</span>
+      </div>
+      <div aria-hidden="true" className="flex flex-col gap-7">
+        <Esqueleto className="h-14 w-full rounded-[14px]" />
+        <div className="grid grid-cols-5 gap-5">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Esqueleto key={i} className="h-36 rounded-xl" />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function TelaVisaoGeral() {
   const consulta = useVisaoGeral();
   if (consulta.isPending) return <Carregando />;
@@ -203,5 +233,6 @@ export default function TelaVisaoGeral() {
       </>
     );
   }
+  if (calculando(consulta.data)) return <Calculando mensagem={consulta.data.message} />;
   return <Conteudo dados={consulta.data} />;
 }

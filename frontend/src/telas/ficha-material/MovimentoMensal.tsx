@@ -57,7 +57,7 @@ function PontoSaldo({ cx, cy, payload }: PontoDoSaldo) {
 export function MovimentoMensal({ ficha }: { ficha: FichaMaterial }) {
   const [tabelaAberta, setTabelaAberta] = useState(false);
   const idTabela = useId();
-  const unidade = ficha.identity.unit;
+  const unidade = ficha.identity.unit ?? "";
   const meses = ficha.monthly.rows;
 
   if (ficha.monthly.status === "unavailable" || meses.length === 0) {

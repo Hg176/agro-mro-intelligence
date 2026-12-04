@@ -1,7 +1,13 @@
 /**
- * Fluxo da aba Dados mestres: Arquivo → Colunas → Prévia → Concluído. O estado do fluxo fica
- * na memória da tela; tudo o que é dado (leitura, colunas, validação, contagens, progresso
- * e resumo) vem da API.
+ * Fluxo de uma carga (Dados mestres ou Movimentos): Arquivo → Colunas → Prévia → Concluído.
+ * O estado do fluxo fica na memória da tela; tudo o que é dado (leitura, colunas, validação,
+ * contagens, recibo e resumo) vem da API.
+ *
+ * Confirmação (escrita, nunca repete sozinha, D12):
+ * - 409 arquivo_ja_confirmado: mostra a carga que já existe (o carga_id vem no detalhe);
+ * - 422 carga_bloqueada: nada gravado; volta para a Prévia com os erros lidos de novo da API;
+ * - 5xx, rede ou tempo esgotado: gravação incerta; pede para conferir o histórico antes de
+ *   tentar de novo (o backend devolve carga_falhou ou carga_nao_registrada).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -17,16 +23,29 @@ import { PassoArquivo } from "./PassoArquivo";
 import { PassoColunas } from "./PassoColunas";
 import { PassoConcluido } from "./PassoConcluido";
 import { PassoPrevia } from "./PassoPrevia";
-import { PASSOS } from "./textos";
+import { MODOS, PASSOS } from "./textos";
 
 type Passo = 0 | 1 | 2;
+export type DatasetDoFluxo = "master_data" | "movements";
 
 const mensagem = (erro: unknown, padrao: string) =>
   erro instanceof ApiErro ? erro.mensagem : erro ? padrao : null;
 
 /** Gravação incerta (rede, tempo esgotado, 5xx) não promete nada e não repete sozinha (D12). */
-const INCERTA =
+export const INCERTA =
   "Não sabemos se a importação foi gravada. Confira em Cargas anteriores antes de enviar de novo.";
+
+/** Código e carga_id do detalhe de um erro de regra (409/422 da confirmação). */
+function detalheDaCarga(erro: unknown): { code: string | null; cargaId: string | null } {
+  if (!(erro instanceof ApiErro) || typeof erro.detalhe !== "object" || erro.detalhe === null) {
+    return { code: null, cargaId: null };
+  }
+  const d = erro.detalhe as { code?: unknown; carga_id?: unknown };
+  return {
+    code: typeof d.code === "string" ? d.code : null,
+    cargaId: typeof d.carga_id === "string" ? d.carga_id : null,
+  };
+}
 
 function erroDaGravacao(erro: unknown): string | null {
   if (!erro) return null;
@@ -34,12 +53,14 @@ function erroDaGravacao(erro: unknown): string | null {
   return INCERTA;
 }
 
-export function FluxoDadosMestres({
+export function FluxoImportacao({
+  dataset,
   posicoesAtuais,
   aoImportarMovimentos,
 }: {
+  dataset: DatasetDoFluxo;
   posicoesAtuais: number | null;
-  aoImportarMovimentos: () => void;
+  aoImportarMovimentos: (() => void) | null;
 }) {
   const cliente = useQueryClient();
   const [passo, setPasso] = useState<Passo>(0);
@@ -54,6 +75,8 @@ export function FluxoDadosMestres({
   const colunas = useColunasDoArquivo(passo >= 1 && arquivo ? arquivo.arquivo_id : null);
   const progresso = useProgressoCarga(cargaId);
   const estadoCarga = progresso.data?.estado;
+  const atualizarPainel = () =>
+    void cliente.invalidateQueries({ queryKey: chaves.importacao, exact: true });
 
   // Mapeamento = o que a API reconheceu (ou lembrou) + o que você trocou.
   const mapeamento: Mapeamento = {
@@ -76,14 +99,22 @@ export function FluxoDadosMestres({
   const confirmar = useMutation({
     mutationFn: () => confirmarImportacao(arquivo?.arquivo_id ?? "", modo),
     onSuccess: (r) => setCargaId(r.carga_id),
+    onError: (erro) => {
+      const { code, cargaId: existente } = detalheDaCarga(erro);
+      if (code === "arquivo_ja_confirmado" && existente) {
+        setCargaId(existente); // mostra a carga que já foi gravada; nada é reenviado
+      } else if (code === "carga_bloqueada") {
+        gerar.mutate(); // lê a prévia de novo (com os erros) da API
+      }
+      atualizarPainel(); // recibo blocked/failed (ou incerto) aparece no histórico
+    },
   });
 
   // Ao terminar (bem ou mal), o histórico muda: lê o painel de novo.
   useEffect(() => {
-    if (estadoCarga === "concluida" || estadoCarga === "falhou") {
-      void cliente.invalidateQueries({ queryKey: chaves.importacao, exact: true });
-    }
-  }, [estadoCarga, cliente]);
+    if (estadoCarga === "concluida" || estadoCarga === "falhou") atualizarPainel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estadoCarga]);
 
   const recomecar = () => {
     setPasso(0);
@@ -99,6 +130,7 @@ export function FluxoDadosMestres({
   const gravando =
     confirmar.isPending ||
     (cargaId !== null && (estadoCarga === undefined || estadoCarga === "gravando"));
+  const jaConfirmado = detalheDaCarga(confirmar.error).code === "arquivo_ja_confirmado";
 
   return (
     <div className="px-8 pt-7 pb-8">
@@ -109,12 +141,22 @@ export function FluxoDadosMestres({
       />
 
       {concluido && progresso.data?.resumo ? (
-        <PassoConcluido
-          resumo={progresso.data.resumo}
-          aoImportarMovimentos={aoImportarMovimentos}
-        />
+        <>
+          {jaConfirmado && (
+            <p role="status" className="mt-6 text-corpo-m text-tinta-600">
+              Este arquivo já tinha sido confirmado. Esta é a carga gravada; nada foi enviado de
+              novo.
+            </p>
+          )}
+          <PassoConcluido
+            dataset={dataset}
+            resumo={progresso.data.resumo}
+            aoImportarMovimentos={aoImportarMovimentos}
+          />
+        </>
       ) : passo === 0 ? (
         <PassoArquivo
+          dataset={dataset}
           erp={erp}
           aoMudarErp={setErp}
           arquivo={arquivo}
@@ -140,6 +182,7 @@ export function FluxoDadosMestres({
         />
       ) : previa ? (
         <PassoPrevia
+          modos={MODOS[dataset]}
           previa={previa}
           posicoesAtuais={posicoesAtuais}
           modo={modo}

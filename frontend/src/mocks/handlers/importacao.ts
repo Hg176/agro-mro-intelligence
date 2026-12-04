@@ -1,16 +1,18 @@
 /**
- * Importar dados (rotas novas, a criar no backend). O mock faz o papel do backend: lê o
- * "arquivo" (finge 818 linhas), reconhece colunas, valida, aceita correções e grava com
- * progresso. Tudo em memória, por arquivo_id e carga_id.
+ * Importar dados: o mock faz o papel do backend (app/api/importacao.py), no mesmo formato e com
+ * as mesmas regras: tudo ou nada (linha com erro bloqueia a carga com 422 carga_bloqueada),
+ * arquivo já confirmado responde 409 com o carga_id, substituir só em Movimentos. Tudo em
+ * memória, por arquivo_id e carga_id.
  *
- * - ?mock=carregando | erro | vazio → GET /api/v1/importacao (vazio = sem histórico).
- * - ?plano=somente_leitura → envio e confirmação respondem 403.
- * - ?carga=falha → a gravação para no meio e nada é gravado.
+ * - ?mock=carregando | erro | vazio → GET /api/v1/importacao (vazio = sem histórico e sem MD).
+ * - ?plano=somente_leitura → envio, prévia, correção e confirmação respondem 403.
+ * - ?carga=falha → a confirmação responde 500 (falha no meio; nada gravado).
  */
 import { http, HttpResponse } from "msw";
 
 import type {
   ArquivoRecebido,
+  DatasetImportacao,
   ErroLinhaImportacao,
   PreviaImportacao,
   ProgressoCarga,
@@ -24,93 +26,65 @@ import {
   LINHAS_DO_ARQUIVO,
   PAINEL_IMPORTACAO,
   PAINEL_IMPORTACAO_VAZIO,
-  RESUMO_DADOS_MESTRES,
+  RESUMO_CARGA,
 } from "../dados/importacao";
-import { LOCAIS } from "../dados/locais";
-import { d } from "../dados/util";
 
 const LIMITE_BYTES = 15 * 1024 * 1024;
-const EXTENSOES = [".xlsx", ".xls", ".csv"];
-/** Leituras do progresso até concluir (o real depende do tamanho da carga). */
-const PASSOS_DA_GRAVACAO = 4;
+const EXTENSOES = [".xlsx", ".csv", ".txt"];
 
-type EstadoArquivo = { erros: ErroLinhaImportacao[] };
-type EstadoCarga = { total: number; leituras: number; falha: boolean };
+type Dataset = "master_data" | "movements";
+type EstadoArquivo = {
+  dataset: Dataset;
+  erros: ErroLinhaImportacao[];
+  previa: boolean;
+  cargaId: string | null;
+};
 
 const arquivos = new Map<string, EstadoArquivo>();
-const cargas = new Map<string, EstadoCarga>();
+const cargas = new Map<string, ProgressoCarga>();
 let sequencia = 0;
+
+const uuid = () => {
+  sequencia += 1;
+  return `00000000-0000-4000-8000-${String(sequencia).padStart(12, "0")}`;
+};
+
+const erroApi = (status: number, code: string, message: string, extra: object = {}) =>
+  HttpResponse.json({ detail: { code, message, ...extra } }, { status });
 
 const bloqueado = () =>
   estadoPlano() === "somente_leitura"
-    ? HttpResponse.json({ detail: "Seu espaço está em somente leitura." }, { status: 403 })
+    ? erroApi(403, "sem_permissao", "Seu papel ou seu plano não permite esta ação.")
     : null;
+
+const naoEncontrado = () => erroApi(404, "arquivo_nao_encontrado", "Arquivo não encontrado.");
 
 function previa(estado: EstadoArquivo): PreviaImportacao {
   const comErro = estado.erros.filter((e) => !e.corrigido).length;
+  const linhas = LINHAS_DO_ARQUIVO[estado.dataset];
   return {
-    linhas_lidas: LINHAS_DO_ARQUIVO,
-    prontas: LINHAS_DO_ARQUIVO - comErro,
+    linhas_lidas: linhas,
+    prontas: linhas - comErro,
     com_erro: comErro,
     erros: estado.erros,
   };
 }
 
-/** Regras de exemplo do "backend" para aceitar uma correção. */
+/** Regras do "backend" para aceitar uma correção (as mesmas de normalizar.py, simplificadas). */
 function correcaoValida(erro: ErroLinhaImportacao, valor: string): boolean {
   const v = valor.trim();
   if (!v) return false;
-  if (erro.campo === "unit_price") return /^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(v);
-  if (erro.campo === "location") {
-    const alvo = v.toLowerCase();
-    return LOCAIS.some((l) => l.codigo === v || l.nome.toLowerCase() === alvo);
-  }
-  if (erro.campo === "code") return v.replace(/\s/g, "") !== "000000451180";
+  if (erro.campo === "average_price")
+    return /^\d+(,\d{1,4})?$|^\d{1,3}(\.\d{3})+(,\d{1,4})?$/.test(v);
+  if (erro.campo === "quantity")
+    return /^\d+(,\d{1,4})?$/.test(v) && Number(v.replace(",", ".")) > 0;
+  if (erro.campo === "direction") return /^(in|out|entrada|sa[ií]da|e|s)$/i.test(v);
+  if (erro.campo === "code") return v !== "000000451180";
   return true;
 }
 
-function progresso(id: string, carga: EstadoCarga): ProgressoCarga {
-  const passo = Math.min(carga.leituras, PASSOS_DA_GRAVACAO);
-  const gravadas = Math.round((carga.total * passo) / PASSOS_DA_GRAVACAO);
-  const percentual = d(String(Math.round((100 * passo) / PASSOS_DA_GRAVACAO)));
-  if (carga.falha && passo >= 2) {
-    return {
-      carga_id: id,
-      estado: "falhou",
-      gravadas: 0,
-      total: carga.total,
-      percentual: d("0"),
-      resumo: null,
-      motivo: "A gravação parou no meio. Nada foi gravado; o estoque continua como antes.",
-    };
-  }
-  if (passo < PASSOS_DA_GRAVACAO) {
-    return {
-      carga_id: id,
-      estado: "gravando",
-      gravadas,
-      total: carga.total,
-      percentual,
-      resumo: null,
-      motivo: null,
-    };
-  }
-  return {
-    carga_id: id,
-    estado: "concluida",
-    gravadas: carga.total,
-    total: carga.total,
-    percentual: d("100"),
-    resumo: { ...RESUMO_DADOS_MESTRES, posicoes: carga.total },
-    motivo: null,
-  };
-}
-
-const naoEncontrado = () =>
-  HttpResponse.json(
-    { detail: "Arquivo não encontrado. Envie a planilha de novo." },
-    { status: 404 },
-  );
+const comoDataset = (valor: FormDataEntryValue | null): Dataset | null =>
+  valor === "master_data" || valor === "movements" ? valor : null;
 
 export const handlersImportacao = [
   http.get("/api/v1/importacao", async () => {
@@ -127,86 +101,164 @@ export const handlersImportacao = [
     if (proibido) return proibido;
     const corpo = await request.formData();
     const arquivo = corpo.get("arquivo");
+    const dataset = comoDataset(corpo.get("dataset"));
     // Checagem pela forma: no Node (testes) o File do corpo não é o File global do jsdom.
     if (arquivo === null || typeof arquivo === "string") {
-      return HttpResponse.json({ detail: "Nenhum arquivo enviado." }, { status: 422 });
+      return erroApi(422, "arquivo_ausente", 'Envie a planilha no campo "arquivo".');
     }
+    if (dataset === null)
+      return erroApi(422, "dataset_invalido", "Escolha Dados mestres ou Movimentos.");
     if (arquivo.size > LIMITE_BYTES) {
-      return HttpResponse.json({ detail: "O arquivo excede o limite de 15 MB." }, { status: 413 });
-    }
-    const nome = arquivo.name.toLowerCase();
-    if (!EXTENSOES.some((e) => nome.endsWith(e))) {
-      return HttpResponse.json(
-        { detail: "Formato não aceito. Envie .xlsx, .xls ou .csv." },
-        { status: 422 },
+      return erroApi(
+        413,
+        "arquivo_grande",
+        "O arquivo passa de 15 MB. Divida a planilha em partes menores.",
       );
     }
-    sequencia += 1;
-    const arquivoId = `arq-${String(sequencia).padStart(4, "0")}`;
-    arquivos.set(arquivoId, { erros: ERROS_DA_PREVIA.map((e) => ({ ...e })) });
-    return HttpResponse.json<ArquivoRecebido>({
-      arquivo_id: arquivoId,
-      nome: arquivo.name,
-      tamanho_bytes: arquivo.size,
-      linhas: LINHAS_DO_ARQUIVO,
-      abas: nome.endsWith(".csv") ? [] : ABAS_DO_ARQUIVO,
+    const id = uuid();
+    const nome = arquivo.name.toLowerCase();
+    if (!EXTENSOES.some((e) => nome.endsWith(e))) {
+      return erroApi(
+        422,
+        "arquivo_recusado",
+        "Formato não aceito. Salve como .xlsx ou .csv e envie de novo.",
+        {
+          arquivo_id: id,
+        },
+      );
+    }
+    arquivos.set(id, {
+      dataset,
+      erros: ERROS_DA_PREVIA[dataset].map((e) => ({ ...e })),
+      previa: false,
+      cargaId: null,
     });
+    return HttpResponse.json<ArquivoRecebido>(
+      {
+        arquivo_id: id,
+        nome: arquivo.name,
+        tamanho_bytes: arquivo.size,
+        linhas: LINHAS_DO_ARQUIVO[dataset],
+        abas: nome.endsWith(".xlsx") ? ABAS_DO_ARQUIVO : [],
+      },
+      { status: 201 },
+    );
   }),
 
   http.get("/api/v1/importacao/arquivos/:id/colunas", async ({ params }) => {
     await latencia();
-    if (!arquivos.has(String(params.id))) return naoEncontrado();
-    return HttpResponse.json(COLUNAS_DO_ARQUIVO);
+    const estado = arquivos.get(String(params.id));
+    if (!estado) return naoEncontrado();
+    return HttpResponse.json(COLUNAS_DO_ARQUIVO[estado.dataset]);
   }),
 
   http.post("/api/v1/importacao/arquivos/:id/previa", async ({ params }) => {
-    await latencia();
-    const estado = arquivos.get(String(params.id));
-    if (!estado) return naoEncontrado();
-    return HttpResponse.json(previa(estado));
-  }),
-
-  http.put("/api/v1/importacao/arquivos/:id/correcoes", async ({ params, request }) => {
-    await latencia();
-    const estado = arquivos.get(String(params.id));
-    if (!estado) return naoEncontrado();
-    const corpo = (await request.json()) as { linha: number; campo: string; valor: string };
-    const erro = estado.erros.find((e) => e.linha === corpo.linha && e.campo === corpo.campo);
-    if (!erro) {
-      return HttpResponse.json({ detail: "Linha sem erro para corrigir." }, { status: 422 });
-    }
-    erro.valor = corpo.valor.trim() === "" ? null : corpo.valor;
-    erro.corrigido = correcaoValida(erro, corpo.valor);
-    return HttpResponse.json(previa(estado));
-  }),
-
-  http.post("/api/v1/importacao/arquivos/:id/confirmar", async ({ params }) => {
     await latencia();
     const proibido = bloqueado();
     if (proibido) return proibido;
     const estado = arquivos.get(String(params.id));
     if (!estado) return naoEncontrado();
-    sequencia += 1;
-    const cargaId = `carga-${String(sequencia).padStart(4, "0")}`;
-    cargas.set(cargaId, { total: previa(estado).prontas, leituras: 0, falha: cargaFalha() });
+    if (estado.cargaId) {
+      return erroApi(409, "arquivo_ja_confirmado", "Este arquivo já foi confirmado.", {
+        carga_id: estado.cargaId,
+      });
+    }
+    estado.previa = true;
+    return HttpResponse.json(previa(estado));
+  }),
+
+  http.put("/api/v1/importacao/arquivos/:id/correcoes", async ({ params, request }) => {
+    await latencia();
+    const proibido = bloqueado();
+    if (proibido) return proibido;
+    const estado = arquivos.get(String(params.id));
+    if (!estado) return naoEncontrado();
+    const corpo = (await request.json()) as { linha: number; campo: string; valor: string };
+    const erro = estado.erros.find((e) => e.linha === corpo.linha && e.campo === corpo.campo);
+    if (!erro) return erroApi(422, "linha_inexistente", "Essa linha não existe no arquivo.");
+    erro.valor = corpo.valor.trim() === "" ? null : corpo.valor;
+    erro.corrigido = correcaoValida(erro, corpo.valor);
+    return HttpResponse.json(previa(estado));
+  }),
+
+  http.post("/api/v1/importacao/arquivos/:id/confirmar", async ({ params, request }) => {
+    await latencia();
+    const proibido = bloqueado();
+    if (proibido) return proibido;
+    const estado = arquivos.get(String(params.id));
+    if (!estado) return naoEncontrado();
+    const { modo } = (await request.json()) as { modo: "append" | "replace" };
+    if (estado.cargaId) {
+      return erroApi(
+        409,
+        "arquivo_ja_confirmado",
+        "Este arquivo já foi confirmado. Veja a carga no histórico.",
+        {
+          carga_id: estado.cargaId,
+        },
+      );
+    }
+    if (modo === "replace" && estado.dataset !== "movements") {
+      return erroApi(
+        422,
+        "modo_invalido",
+        "Substituir tudo só existe para Movimentos. Use acrescentar.",
+      );
+    }
+    if (cargaFalha()) {
+      return erroApi(500, "carga_falhou", "A gravação falhou e nada foi aplicado.", {
+        carga_id: uuid(),
+      });
+    }
+    const p = previa(estado);
+    const cargaId = uuid();
+    if (p.com_erro > 0) {
+      cargas.set(cargaId, {
+        carga_id: cargaId,
+        estado: "falhou",
+        gravadas: p.linhas_lidas,
+        total: p.linhas_lidas,
+        percentual: "100" as ProgressoCarga["percentual"],
+        resumo: null,
+        motivo: "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
+      });
+      return erroApi(
+        422,
+        "carga_bloqueada",
+        "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
+        { carga_id: cargaId, erros: estado.erros.filter((e) => !e.corrigido) },
+      );
+    }
+    estado.cargaId = cargaId;
+    cargas.set(cargaId, {
+      carga_id: cargaId,
+      estado: "concluida",
+      gravadas: p.linhas_lidas,
+      total: p.linhas_lidas,
+      percentual: "100" as ProgressoCarga["percentual"],
+      resumo: {
+        ...RESUMO_CARGA[estado.dataset],
+        posicoes: estado.dataset === "master_data" ? p.prontas : 806,
+      },
+      motivo: null,
+    });
     return HttpResponse.json({ carga_id: cargaId }, { status: 202 });
   }),
 
   http.get("/api/v1/importacao/cargas/:id", async ({ params }) => {
-    const id = String(params.id);
-    const carga = cargas.get(id);
-    if (!carga) return naoEncontrado();
-    carga.leituras += 1;
-    return HttpResponse.json(progresso(id, carga));
+    const carga = cargas.get(String(params.id));
+    if (!carga) return erroApi(404, "carga_nao_encontrada", "Carga não encontrada.");
+    return HttpResponse.json(carga);
   }),
 
-  http.get("/api/v1/importacao/modelo", async () => {
+  http.get("/api/v1/importacao/modelo", async ({ request }) => {
     await latencia();
-    const cabecalho = "codigo;descricao;local;preco_unitario;grupo_material;criticidade";
-    return new HttpResponse(`${cabecalho}\r\n`, {
+    const dataset = new URL(request.url).searchParams.get("dataset") as DatasetImportacao | null;
+    const nome = dataset === "movements" ? "modelo-movimentos.xlsx" : "modelo-dados-mestres.xlsx";
+    return new HttpResponse(new Uint8Array([80, 75, 3, 4]), {
       headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="modelo-dados-mestres.csv"',
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${nome}"`,
       },
     });
   }),
