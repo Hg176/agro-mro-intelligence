@@ -16,7 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import health, material_images, materials, me, saude, sessao
+from app.api import health, importacao, material_images, materials, me, saude, sessao
 from app.api.middlewares import CachePrivado, ProtecaoCsrf, RequestId
 from app.core.config import AppSettings, load_settings
 from app.core.logs import configurar_logs
@@ -70,6 +70,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.include_router(me.router, prefix=API_PREFIX)
     app.include_router(materials.router, prefix=API_PREFIX)
     app.include_router(material_images.router, prefix=API_PREFIX)
+    app.include_router(importacao.router, prefix=API_PREFIX)
     # O último adicionado é o mais externo: o cache privado cobre também os 403 do CSRF, e o
     # RequestId cobre tudo (inclusive os 403 e os 500) e escreve a linha de acesso.
     app.add_middleware(ProtecaoCsrf)
