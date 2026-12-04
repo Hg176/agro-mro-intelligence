@@ -8,7 +8,9 @@ espaço novo ("Medição sintética ..."), um usuário e uma sessão, e no fim A
     ../.venv/Scripts/dotenv.exe -f ../.env run -- ../.venv/Scripts/python.exe ../tools/sintetico/medir_importacao.py
     (opções: --posicoes 3344 --movimentos 50000 --dias 365 --execucoes 3 --manter)
 
-Mede: confirmar o MD; confirmar os movimentos; a 1ª Visão geral (sem cache); a 2ª (com cache).
+Mede: confirmar o MD; confirmar os movimentos (só a resposta: o pré-cálculo da Visão geral, que
+roda em segundo plano depois da resposta, é desligado aqui e medido à parte como "pre_calculo");
+a Visão geral lida do cache.
 Envio e prévia são medidos à parte (não entram nos limites). Ao fim, uma execução detalhada da
 Visão geral separa leitura do banco, classificação, motor por posição, montagem e serialização.
 """
@@ -37,6 +39,8 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.core import senhas  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import Material, MaterialMasterData, Movement, PlanningParameter, User, Workspace, WorkspaceMember  # noqa: E402
+from app.api import importacao as rota_importacao  # noqa: E402
+from app.services import visao_geral  # noqa: E402
 from app.services.analise_material import populacao_de  # noqa: E402
 from app.services.autenticacao import agora_utc, criar_sessao  # noqa: E402
 from tools.sintetico.gerar_planilhas import gerar  # noqa: E402
@@ -106,7 +110,7 @@ def uma_execucao(app, md: bytes, mov: bytes) -> dict[str, float]:
             r_md = _carga(cli, md, "md.csv", "master_data")
             r_mov = _carga(cli, mov, "mov.csv", "movements")
             t0 = time.perf_counter()
-            assert cli.get("/api/v1/visao-geral").status_code == 200
+            visao_geral.obter(app.state.sessionmaker, ws)  # o que a tarefa em segundo plano faz
             vg1 = time.perf_counter() - t0
             t0 = time.perf_counter()
             assert cli.get("/api/v1/visao-geral").status_code == 200
@@ -114,14 +118,13 @@ def uma_execucao(app, md: bytes, mov: bytes) -> dict[str, float]:
         detalhe = detalhar(app, ws)
         return {"md_envio": r_md["envio"], "md_previa": r_md["previa"], "md_confirmar": r_md["confirmar"],
                 "mov_envio": r_mov["envio"], "mov_previa": r_mov["previa"], "mov_confirmar": r_mov["confirmar"],
-                "vg_sem_cache": vg1, "vg_com_cache": vg2, **detalhe}
+                "pre_calculo": vg1, "vg_com_cache": vg2, **detalhe}
     finally:
         _limpar(app, ws, user_id)
 
 
 def detalhar(app, ws: int) -> dict[str, float]:
     """Visão geral por partes, sem cache: onde está o tempo."""
-    from app.services import visao_geral
     from app.services.leitura_posicoes import ler_posicoes
 
     with Session(app.state.engine) as db:
@@ -165,6 +168,9 @@ def main() -> None:
     print(f"massa: {a.posicoes} posições, {len(mov) - 1} movimentos, {a.dias} dias "
           f"(MD {len(md_b) // 1024} KiB, movimentos {len(mov_b) // 1024} KiB)")
     app = create_app()
+    # No TestClient a tarefa em segundo plano roda antes de a chamada voltar: desligada aqui para a
+    # confirmação medir só a resposta; o pré-cálculo é medido à parte.
+    rota_importacao.agendar_visao_geral = lambda *_a, **_k: None
     resultados = []
     with TestClient(app):  # sobe o lifespan (engine) para preparar e limpar
         for i in range(a.execucoes):

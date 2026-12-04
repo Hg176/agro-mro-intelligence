@@ -1,9 +1,13 @@
 """Visão geral do espaço (app.services.visao_geral). Formato: VisaoGeral de frontend/src/api/tipos.ts.
 
-GET /api/v1/visao-geral         qualquer membro lê. Espaço vazio: 200 com tudo indisponível e o
-                                motivo "Nenhum dado importado ainda".
+GET /api/v1/visao-geral         qualquer membro lê. 200 VisaoGeral quando a leitura da versão atual
+                                dos dados está pronta; 202 {"estado": "calculando", "message"}
+                                enquanto é calculada em segundo plano (a tela consulta de novo).
+                                Espaço vazio: 200 na hora, com tudo indisponível ("Nenhum dado
+                                importado ainda").
 GET /api/v1/visao-geral/excel   permissão exportar_excel (a demonstração não exporta): .xlsx com
-                                as abas "Posições" e "Leitura". Texto que começa com = + - @ vai
+                                as abas "Posições" e "Leitura". Ainda calculando: 409
+                                visao_calculando. Texto que começa com = + - @ vai
                                 com apóstrofo (proteção contra fórmula).
 
 A leitura é do cache por versão dos dados; quando não há, é calculada (leitura só leitura) e
@@ -18,8 +22,9 @@ from decimal import Decimal
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 
 from app.api.deps import Contexto, exigir, workspace_atual
 from app.services import visao_geral as servico
@@ -40,9 +45,23 @@ COLUNAS = (("Código", "code", "texto"), ("Local", "location", "texto"), ("Descr
 _PERIGOSOS = ("=", "+", "-", "@")
 
 
-@router.get("")
-async def ler(request: Request, contexto: Membro) -> dict[str, Any]:
-    conteudo = await run_in_threadpool(servico.obter, request.app.state.sessionmaker, contexto.workspace_id)
+CALCULANDO = "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos."
+
+
+async def _conteudo(request: Request, contexto: Contexto, tarefas: BackgroundTasks) -> dict[str, Any] | None:
+    sm = request.app.state.sessionmaker
+    conteudo, agendar = await run_in_threadpool(servico.ler_ou_agendar, sm, contexto.workspace_id)
+    if conteudo is None and agendar:
+        tarefas.add_task(servico.pre_calcular, sm, contexto.workspace_id)
+    return conteudo
+
+
+@router.get("", responses={202: {"description": "leitura sendo calculada"}})
+async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> Any:
+    conteudo = await _conteudo(request, contexto, tarefas)
+    if conteudo is None:
+        return JSONResponse(status_code=202, content={"estado": "calculando", "message": CALCULANDO},
+                            background=tarefas)
     return conteudo["visao"]
 
 
@@ -105,8 +124,12 @@ def _br(iso: str) -> str:
 
 
 @router.get("/excel")
-async def excel(request: Request, contexto: Exporta) -> Response:
-    conteudo = await run_in_threadpool(servico.obter, request.app.state.sessionmaker, contexto.workspace_id)
+async def excel(request: Request, contexto: Exporta, tarefas: BackgroundTasks) -> Response:
+    conteudo = await _conteudo(request, contexto, tarefas)
+    if conteudo is None:
+        # Resposta (não exceção): só assim a tarefa agendada roda depois do 409.
+        return JSONResponse(status_code=409, content={"detail": {"code": "visao_calculando", "message": CALCULANDO}},
+                            background=tarefas)
     dados, nome = await run_in_threadpool(planilha, conteudo, request.app.state.settings.APP_DISPLAY_TIMEZONE)
     return Response(
         content=dados,

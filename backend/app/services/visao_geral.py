@@ -12,6 +12,12 @@ Formato: tipo VisaoGeral de frontend/src/api/tipos.ts. Regras (D06-A01/A02, prom
 - Números saem como texto decimal exato (sem arredondar: a tela formata); percentuais como
   amount/percent do protótipo.
 
+Pré-cálculo em segundo plano (opção a, decisão do Hugo 04/12/2026): a confirmação de uma carga
+agenda ``pre_calcular`` depois de responder. O GET usa ``ler_ou_agendar``: leitura da versão atual
+no cache → devolve; senão responde "calculando" e, se ninguém estiver calculando (o advisory lock
+do espaço está livre), agenda o cálculo (assim um processo que caiu no meio não deixa a tela
+presa). Espaço sem posição é calculado na hora (é instantâneo).
+
 Cache (visao_geral_leituras): chave (workspace_id, data_version). A leitura da população roda numa
 transação REPEATABLE READ READ ONLY, que também lê o data_version: o que vai para o cache é
 exatamente o que aquela versão tinha. Cálculo sob pg_advisory_xact_lock do espaço (dois pedidos
@@ -20,6 +26,7 @@ ao mesmo tempo não calculam duas vezes); grava a leitura nova e apaga as de ver
 
 from __future__ import annotations
 
+import logging
 import statistics
 from collections import Counter
 from collections.abc import Callable
@@ -27,17 +34,18 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import MaterialImage, VisaoGeralLeitura, Workspace
+from app.models import Material, MaterialImage, VisaoGeralLeitura, Workspace
 from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
 from app.services.imagens_material import para_api
 from app.services.importacao import agora, iso_utc
 from app.services.leitura_posicoes import LeituraPosicao, ler_posicoes
 
+LOG = logging.getLogger("agro_mro.visao_geral")
 TRAVA_VISAO_GERAL = 7102
 VERSAO_CALCULO = f"Motor V3 ({VERSAO_MOTOR})"
 REGRAS = "Padrão Agro MRO"
@@ -353,3 +361,30 @@ def _guardada(db: Session, workspace_id: int, versao: int | None) -> dict[str, A
         return None
     return db.scalar(select(VisaoGeralLeitura.payload).where(VisaoGeralLeitura.workspace_id == workspace_id,
                                                              VisaoGeralLeitura.data_version == versao))
+
+
+def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int) -> tuple[dict[str, Any] | None, bool]:
+    """(conteúdo, agendar). Conteúdo None = ainda calculando; agendar = ninguém está calculando."""
+    with novo_db() as db:
+        versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+        guardada = _guardada(db, workspace_id, versao)
+        if guardada is not None:
+            db.rollback()
+            return guardada, False
+        tem_posicao = db.scalar(select(func.count()).select_from(Material)
+                                .where(Material.workspace_id == workspace_id)) or 0
+        livre = bool(db.scalar(select(func.pg_try_advisory_xact_lock(TRAVA_VISAO_GERAL, workspace_id))))
+        db.rollback()  # solta a trava de teste
+    if not tem_posicao:
+        return obter(novo_db, workspace_id), False
+    return None, livre
+
+
+def pre_calcular(novo_db: Callable[[], Session], workspace_id: int) -> None:
+    """Tarefa em segundo plano: calcula e guarda a leitura da versão atual. Nunca levanta."""
+    try:
+        obter(novo_db, workspace_id)
+        LOG.info("leitura pré-calculada", extra={"workspace_id": workspace_id, "estado": "pronta"})
+    except Exception as exc:  # o GET seguinte agenda de novo
+        LOG.error("pré-cálculo da visão geral falhou",
+                  extra={"workspace_id": workspace_id, "estado": "falhou", "erro_tipo": type(exc).__name__})

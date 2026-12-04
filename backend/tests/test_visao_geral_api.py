@@ -28,9 +28,19 @@ CHAVES_CLASSE = {"classe", "percentual", "fracao_barra", "itens", "percentual_it
 CHAVES_MEMORIA = {"periodo", "leitura_em", "versao_calculo", "regras"}
 
 
+def pronta(client: TestClient, ws: int, papel: str = "dono"):
+    """GET da Visão geral esperando o pré-cálculo. No TestClient a tarefa em segundo plano roda
+    antes de a chamada voltar: o 1º GET responde 202 (calculando) e o 2º já lê do cache."""
+    r = client.get(URL, headers=cabecalhos(ws, papel))
+    if r.status_code == 202:
+        assert r.json()["estado"] == "calculando"
+        r = client.get(URL, headers=cabecalhos(ws, papel))
+    return r
+
+
 def test_formato_igual_ao_de_tipos_ts(client: TestClient, app_engine: Engine) -> None:
     ws, _ = semear(app_engine)
-    r = client.get(URL, headers=cabecalhos(ws))
+    r = pronta(client, ws)
     assert r.status_code == 200, r.text
     v = r.json()
     assert set(v) == CHAVES
@@ -63,7 +73,7 @@ def test_espaco_vazio(client: TestClient, app_engine: Engine) -> None:
 
 def test_leitura_ve_e_demonstracao_nao_exporta(client: TestClient, app_engine: Engine) -> None:
     ws, _ = semear(app_engine)
-    assert client.get(URL, headers=cabecalhos(ws, "leitura")).status_code == 200
+    assert pronta(client, ws, "leitura").status_code == 200
     assert client.get(f"{URL}/excel", headers=cabecalhos(ws, "leitura")).status_code == 403
     with app_engine.begin() as conn:
         conn.execute(text("UPDATE workspaces SET plan_state = 'demonstracao' WHERE id = :w"), {"w": ws})
@@ -80,7 +90,7 @@ def test_acesso_cruzado_numeros_de_cada_espaco(client: TestClient, app_engine: E
     with app_engine.begin() as conn:
         conn.execute(text("INSERT INTO materials (workspace_id, code, location) VALUES (:w, '000777', '3001')"),
                      {"w": b})
-    va, vb = client.get(URL, headers=cabecalhos(a)).json(), client.get(URL, headers=cabecalhos(b)).json()
+    va, vb = pronta(client, a).json(), pronta(client, b).json()
     assert (va["contexto"]["posicoes"], vb["contexto"]["posicoes"]) == (5, 1)
     assert va["kpis"]["valor_estoque"]["valores"]["valor"] == "100"
     assert vb["kpis"]["valor_estoque"]["valores"]["valor"] is None
@@ -92,6 +102,8 @@ def test_excel_abre_com_as_duas_abas_e_protege_formula(client: TestClient, app_e
     ws, _ = semear(app_engine)
     with app_engine.begin() as conn:
         conn.execute(text("UPDATE materials SET short_description = '=HYPERLINK(1)' WHERE code = '000001'"))
+    r = client.get(f"{URL}/excel", headers=cabecalhos(ws))
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "visao_calculando"  # agenda o cálculo
     r = client.get(f"{URL}/excel", headers=cabecalhos(ws))
     assert r.status_code == 200
     assert r.headers["content-disposition"].startswith('attachment; filename="visao-geral-')
@@ -109,3 +121,63 @@ def test_excel_abre_com_as_duas_abas_e_protege_formula(client: TestClient, app_e
 
 def test_texto_seguro() -> None:
     assert [texto_seguro(v) for v in ("=1", "+1", "-1", "@a", "a=1", None)] == ["'=1", "'+1", "'-1", "'@a", "a=1", None]
+
+
+# --- pré-cálculo em segundo plano (opção a) -------------------------------------------------------
+
+def _linhas_do_cache(engine: Engine, ws: int) -> list[int]:
+    with engine.connect() as conn:
+        return list(conn.execute(text("SELECT data_version FROM visao_geral_leituras WHERE workspace_id = :w"),
+                                 {"w": ws}).scalars())
+
+
+def test_primeiro_get_calcula_em_segundo_plano(client: TestClient, app_engine: Engine) -> None:
+    ws, _ = semear(app_engine)
+    r = client.get(URL, headers=cabecalhos(ws))
+    assert r.status_code == 202
+    assert r.json() == {"estado": "calculando",
+                        "message": "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos."}
+    assert _linhas_do_cache(app_engine, ws) == [0]
+    assert client.get(URL, headers=cabecalhos(ws)).status_code == 200
+
+
+def test_enquanto_outro_calcula_nao_agenda_de_novo(client: TestClient, app_engine: Engine) -> None:
+    ws, _ = semear(app_engine)
+    with app_engine.connect() as trava:
+        trava.execute(text("SELECT pg_advisory_lock(7102, :w)"), {"w": ws})
+        try:
+            assert client.get(URL, headers=cabecalhos(ws)).status_code == 202
+            assert _linhas_do_cache(app_engine, ws) == []  # ninguém novo foi calcular
+        finally:
+            trava.execute(text("SELECT pg_advisory_unlock(7102, :w)"), {"w": ws})
+    assert pronta(client, ws).status_code == 200
+
+
+def test_confirmar_carga_pre_calcula_a_versao_nova(client: TestClient, app_engine: Engine) -> None:
+    from tests.importacao.planilhas import csv_bytes
+    from tests.test_importacao_api import confirmar, md_linhas, preparar
+
+    with Session(app_engine) as db:
+        ws = criar_espaco(db, "Pré-cálculo")
+        db.commit()
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md_linhas(3)))).status_code == 202
+    assert _linhas_do_cache(app_engine, ws) == [1]  # a tarefa rodou depois da resposta
+    r = client.get(URL, headers=cabecalhos(ws))
+    assert r.status_code == 200 and r.json()["contexto"]["posicoes"] == 3
+
+
+def test_pre_calculo_que_falha_nao_levanta_e_o_get_agenda_de_novo(
+        client: TestClient, app_engine: Engine, monkeypatch) -> None:
+    from app.services import visao_geral
+
+    ws, _ = semear(app_engine)
+
+    def explode(*_a, **_k):
+        raise RuntimeError("falha simulada")
+
+    real = visao_geral.obter
+    monkeypatch.setattr(visao_geral, "obter", explode)
+    visao_geral.pre_calcular(None, ws)  # não levanta
+    assert client.get(URL, headers=cabecalhos(ws)).status_code == 202
+    monkeypatch.setattr(visao_geral, "obter", real)
+    assert pronta(client, ws).status_code == 200
