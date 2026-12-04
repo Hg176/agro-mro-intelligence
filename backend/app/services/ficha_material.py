@@ -46,6 +46,7 @@ from app.services.analise_material import (
     _situacao,
     _texto,
     carregar_populacao,
+    com_unidade,
     numero,
 )
 
@@ -60,7 +61,7 @@ MOTIVO_TEXTO = {
     "service_level_zero": "o nível de serviço é zero",
     "service_origin_unconfirmed": "a origem do nível de serviço não foi confirmada",
     "service_level_unresolved": "o nível de serviço está indisponível (sem origem confirmada)",
-    "quantity_quantum_missing": "falta o múltiplo de embalagem",
+    "quantity_quantum_missing": "falta a unidade de medida ou o múltiplo de embalagem",
 }
 
 
@@ -114,7 +115,7 @@ def _uma_casa(valor: Any) -> str:
     return _fmt(_dec(valor).quantize(Decimal("0.1"), ROUND_HALF_UP))
 
 
-def _frase(perfil: dict, fields: dict, situacao: str, unit: str) -> list[dict]:
+def _frase(perfil: dict, fields: dict, situacao: str, unit: str | None) -> list[dict]:
     """Frase de conclusão da ficha, por regra (mesmo padrão de trechos da análise)."""
     out: list[dict] = []
 
@@ -122,7 +123,7 @@ def _frase(perfil: dict, fields: dict, situacao: str, unit: str) -> list[dict]:
         out.append({"text": texto, "emphasis": enfase})
 
     def q(field: dict) -> str:
-        return f"{_fmt(field['value'])} {unit}"
+        return com_unidade(_fmt(field["value"]), unit)
 
     stock, pp, em = fields["stock_quantity"], fields["reorder_point"], fields["maximum_stock"]
     if not _disponivel(stock):
@@ -156,7 +157,7 @@ def _frase(perfil: dict, fields: dict, situacao: str, unit: str) -> list[dict]:
     consumo, cobertura = fields["average_daily_consumption"], fields["coverage_days"]
     if _disponivel(consumo) and _disponivel(cobertura) and _dec(cobertura["value"]) >= 0:
         t(" Consumo médio de ")
-        t(f"{_fmt(consumo['value'])} {unit}/dia", True)
+        t(com_unidade(_fmt(consumo["value"]), unit) + "/dia", True)
         t(" cobre ")
         t(f"{_uma_casa(cobertura['value'])} dias", True)
         t(".")
@@ -221,6 +222,8 @@ def montar_ficha(pop, material, imagens: list[dict]) -> dict:
         "mode": "read_only",
         "identity": {"id": material.id, "code": material.code, "location": material.location,
                      "unit": material.unit, "short_description": material.short_description,
+                     # Origem da unidade, como a do XYZ: customer (declarada) ou not_declared.
+                     "unit_source": _origem_unidade(material),
                      "locations": [{"material_id": m.id, "location": m.location, "current": m.id == material.id}
                                    for m in sorted(pop.materials, key=lambda m: (m.location, m.id))
                                    if m.code == material.code]},
@@ -298,6 +301,14 @@ def montar_ficha(pop, material, imagens: list[dict]) -> dict:
         "situation": situacao,
         "summary_sentence": _frase(perfil, fields, situacao["code"], material.unit),
     }
+
+
+def _origem_unidade(material) -> str:
+    """customer (declarada na importação), not_declared (sem unidade) ou legacy_unconfirmed
+    (unidade gravada antes da 0005, sem origem registrada)."""
+    if material.unit is None:
+        return "not_declared"
+    return getattr(material, "unit_source", None) or "legacy_unconfirmed"
 
 
 def _iso(valor: Any) -> str | None:
