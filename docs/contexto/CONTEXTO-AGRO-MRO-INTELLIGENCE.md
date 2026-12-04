@@ -561,6 +561,8 @@ Ficha e relatórios consomem o mesmo caminho aprovado. Planejamento usa comandos
 5. Falha no meio: rollback, cria `failed_attempt` numa transação nova e devolve `failed` com `receipt_id`; se nem isso gravar, `not_persisted`.
 6. **Colagem de movimentos** (rota paste, sempre append): texto + delimitador, cabeçalho ou posição fixa, prévia de até 20 linhas, fingerprint `paste-v2`.
 
+**No produto (04/12/2026, tarefa I):** Dados mestres e Movimentos importam pela tela, em 4 passos (arquivo → colunas → prévia com correção por linha → confirmar), tudo ou nada com recibo (`import_loads`: completed / blocked / failed), arquivo original guardado em `UPLOAD_DIR/importacoes`, mapeamento lembrado por ERP, reimportação sem duplicar (fingerprint por linha) e substituir só em Movimentos. Sem padrão de unidade (unidade ausente: ES/PP/EM NC); XYZ X e comprabilidade 3 com origem de padrão; NS sem valor entra pela matriz V3 (`service_level_source = default`, decisão do Hugo); LT do MD propagado salvo `customer_manual`. A Visão geral é calculada em segundo plano depois de cada carga e lida do cache. Pedidos pendentes e colagem ainda não. Operação: `docs/operacao/importacao.md`.
+
 ### 10.6 Leitura do dashboard e da ficha (D06 / D10.2)
 
 - Consultas **não gravam nada**. Snapshot consistente, população integral classificada, filtro visual aplicado depois.
@@ -664,6 +666,8 @@ Arquivos citados (conferir no repo):
 | **P11** | TMER, GR1–GR7 e decisões estratégicas | ⚪ Planejada. **Sander indicou em 02/11 que TMER/GR vão sair** |
 | **P12** | Persistência e operação (AWS) | ⚪ Planejada. Perfil preparado, nada operado |
 | **P13** | IA/agentes e integração ERP | ⚪ Planejada. Regra: IA propõe, usuário decide |
+
+**Produto de produção (repositório do Hugo), 04/12/2026:** login e espaços, análise e ficha do material, importação de Dados mestres e Movimentos e Visão geral ligados ao backend real (PostgreSQL). Pedidos pendentes, Materiais/catálogo, planejamento, regras por espaço e linhagem P2 ainda não.
 
 ### 12.1 Situação da P7 (onde o Sander está)
 
@@ -901,6 +905,7 @@ Para o **Sander** (domínio):
 - "Três resultados" ou quatro cenários?
 - Valores finais da matriz NS 75 para venda.
 - Relação X123 x Comprabilidade.
+- *Da importação (04/12/2026):* (1) unidade ausente deixa ES/PP/EM NC (sem padrão UN), confirmar; (2) regra de item parado 180 dias (o KPI está indisponível); (3) contrato de "histórico insuficiente" e "preço ausente" (AM-DAD-001/002); (4) local obrigatório (o protótipo usava GERAL); (5) limite da demonstração conta SKU distinto (code), não posição; (6) as 5 etapas da implantação; (7) nomes de coluna do SAP e tipos de movimento por ERP; (8) **coorte V3:** uma posição com período no MD e sem nenhum movimento bloqueia o ABC de toda a coorte do mesmo período (`abc_cohort_incomplete`) e, sem ABC, não há NS. É o desejado para itens parados?
 
 Para o **Hugo** (técnico):
 - Manter FastAPI ou migrar o backend? Onde hospedar? PostgreSQL gerenciado ou próprio?
