@@ -62,7 +62,7 @@ MOTIVO_TEXTO = {
     "service_level_zero": "o nível de serviço é zero",
     "service_origin_unconfirmed": "a origem do nível de serviço não foi confirmada",
     "service_level_unresolved": "o nível de serviço está indisponível (sem origem confirmada)",
-    "quantity_quantum_missing": "falta o múltiplo de embalagem ou o passo fracionável",
+    "quantity_quantum_missing": "falta a unidade de medida ou o múltiplo de embalagem",
 }
 
 
@@ -253,7 +253,12 @@ def _fmt(value: Any) -> str:
     return f"{sinal}{grupos}{',' + frac if frac else ''}"
 
 
-def _frase(scenario: str, perfis: dict, unit: str) -> list[dict]:
+def com_unidade(texto: str, unit: str | None) -> str:
+    """Número formatado + unidade; sem unidade (NULL desde a 0005), só o número."""
+    return f"{texto} {unit}" if unit else texto
+
+
+def _frase(scenario: str, perfis: dict, unit: str | None) -> list[dict]:
     """Frase de conclusão por regra (padrão do protótipo da página). Trechos com ênfase."""
     f = perfis[scenario]["fields"]
     situacao = perfis[scenario]["situation"]["code"]
@@ -263,7 +268,7 @@ def _frase(scenario: str, perfis: dict, unit: str) -> list[dict]:
         out.append({"text": texto, "emphasis": enfase})
 
     def q(field: dict) -> str:
-        return f"{_fmt(field['value'])} {unit}"
+        return com_unidade(_fmt(field["value"]), unit)
 
     t("No perfil ")
     t(NOME_CENARIO[scenario], True)

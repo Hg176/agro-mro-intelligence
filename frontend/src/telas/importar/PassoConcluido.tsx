@@ -9,20 +9,24 @@ import type { ResumoCarga } from "@/api/tipos";
 import { Botao, variantesBotao } from "@/componentes/Botao";
 import { inteiro, moedaCompacta } from "@/lib/formato";
 
+import { TEXTOS_CARGA } from "./textos";
+
 type Props = {
+  dataset: "master_data" | "movements";
   resumo: ResumoCarga;
-  aoImportarMovimentos: () => void;
+  /** Só nos Dados mestres: o próximo passo é importar os movimentos. */
+  aoImportarMovimentos: (() => void) | null;
 };
 
 const plural = (n: number, um: string, varios: string) => `${inteiro(n)} ${n === 1 ? um : varios}`;
 
-export function PassoConcluido({ resumo, aoImportarMovimentos }: Props) {
+export function PassoConcluido({ dataset, resumo, aoImportarMovimentos }: Props) {
   return (
     <div className="mt-8 flex flex-col items-center gap-3 pt-4 pb-2 text-center motion-safe:animate-aparecer">
       <span className="grid size-16 place-items-center rounded-full bg-verde-100">
         <Check aria-hidden="true" className="size-[30px] text-verde-700" strokeWidth={2.5} />
       </span>
-      <p className="mt-2 text-rotulo uppercase text-ouro-700">Dados mestres importados</p>
+      <p className="mt-2 text-rotulo uppercase text-ouro-700">{TEXTOS_CARGA[dataset].concluido}</p>
       <h3 className="m-0 font-display text-[44px] leading-[52px] font-extrabold tracking-[-0.03em] tabular-nums">
         {plural(resumo.posicoes, "posição", "posições")} em{" "}
         {plural(resumo.locais, "local", "locais")}
@@ -49,20 +53,31 @@ export function PassoConcluido({ resumo, aoImportarMovimentos }: Props) {
           </div>
         </div>
       </div>
-      <p className="mt-3 max-w-[560px] text-corpo-m text-tinta-600">
-        Próximo passo: importe os <b className="font-semibold">movimentos</b> para descobrir quanto
-        desse valor está parado e o que está abaixo do ponto de pedido.
-      </p>
+      {aoImportarMovimentos ? (
+        <p className="mt-3 max-w-[560px] text-corpo-m text-tinta-600">
+          Próximo passo: importe os <b className="font-semibold">movimentos</b> para descobrir o que
+          está abaixo do ponto de pedido.
+        </p>
+      ) : (
+        <p className="mt-3 max-w-[560px] text-corpo-m text-tinta-600">
+          A Visão geral está sendo recalculada com os dados novos. Pode levar alguns segundos.
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap justify-center gap-3">
         <Link
           to="/app/visao-geral"
-          className={variantesBotao({ variant: "secundario", size: "grande" })}
+          className={variantesBotao({
+            variant: aoImportarMovimentos ? "secundario" : "default",
+            size: "grande",
+          })}
         >
           Ver minha Visão geral
         </Link>
-        <Botao size="grande" onClick={aoImportarMovimentos}>
-          Importar movimentos
-        </Botao>
+        {aoImportarMovimentos && (
+          <Botao size="grande" onClick={aoImportarMovimentos}>
+            Importar movimentos
+          </Botao>
+        )}
       </div>
     </div>
   );

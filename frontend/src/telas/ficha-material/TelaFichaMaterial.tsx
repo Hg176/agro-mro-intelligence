@@ -125,7 +125,11 @@ function Topo({ ficha, materialId }: { ficha: FichaMaterial; materialId: number 
   const id = ficha.identity;
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <Galeria materialId={materialId} descricao={id.short_description} imagens={ficha.images} />
+      <Galeria
+        materialId={materialId}
+        descricao={id.short_description ?? id.code}
+        imagens={ficha.images}
+      />
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-2">
           <p className="text-rotulo uppercase text-ouro-700">Ficha técnica</p>

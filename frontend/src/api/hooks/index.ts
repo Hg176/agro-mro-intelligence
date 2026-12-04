@@ -13,7 +13,7 @@ import { obterPlanejamento } from "@/api/planejamento";
 import { obterRegras } from "@/api/regras";
 import { obterSessao } from "@/api/sessao";
 import type { Decimal, FiltroPlanejamento, NovoMaterial, OpcoesAnalise } from "@/api/tipos";
-import { obterVisaoGeral } from "@/api/visaoGeral";
+import { calculando, obterVisaoGeral } from "@/api/visaoGeral";
 
 /** GET /me. Usado pelo ProvedorSessao (F1-4); as telas leem a sessão por useSessao(). */
 export function useConsultaSessao() {
@@ -33,10 +33,18 @@ export function useBuscaPosicoes(q: string) {
   });
 }
 
+/** Intervalo entre consultas enquanto a Visão geral é calculada no backend (202). */
+export const INTERVALO_VISAO_CALCULANDO_MS = 3000;
+
+/** Visão geral: enquanto a API disser "calculando", consulta de novo (leitura; pode repetir). */
 export function useVisaoGeral() {
   return useQuery({
     queryKey: chaves.visaoGeral,
     queryFn: ({ signal }) => obterVisaoGeral(signal),
+    refetchInterval: (consulta) =>
+      consulta.state.data && calculando(consulta.state.data)
+        ? INTERVALO_VISAO_CALCULANDO_MS
+        : false,
   });
 }
 

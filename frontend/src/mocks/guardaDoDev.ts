@@ -10,7 +10,13 @@ export const PREFIXO_API = "/api/v1";
  * No modo "misto" (padrão do dev) elas vão para o backend pelo proxy do Vite; o resto fica no
  * mock. Rota nova no backend → acrescente aqui.
  */
-export const ROTAS_NO_BACKEND: readonly string[] = ["/sessao", "/me", "/materials"];
+export const ROTAS_NO_BACKEND: readonly string[] = [
+  "/sessao",
+  "/me",
+  "/materials",
+  "/importacao",
+  "/visao-geral",
+];
 
 /**
  * Modo da API no dev (VITE_API_MODO):

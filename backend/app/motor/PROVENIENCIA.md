@@ -26,7 +26,7 @@ funções puras do `lineage` (nenhuma fórmula; **aceito pelo Hugo em 30/11/2026
 | `backend/app/motor/analysis_context.py` | `backend/app/analysis_context.py` | `528472ac18f5bfe24494fac8986e8354e4fb7b0d77239323508e5ddfcef72bec` | `b378ea2e89a1c2fc95ac1bedd178c9edd65cd9921e78f0bd310af343d9fe183e` | `528472ac18f5bfe24494fac8986e8354e4fb7b0d77239323508e5ddfcef72bec` | nenhuma |
 | `backend/app/motor/classifications.py` | `backend/app/classifications.py` | `18a253bcc47dd145204cd9470226f518e9ca02d0b4994be9002fe1d7b3c36dd8` | `67ad73123d094125a0af8ac95577484d1ce812e53df5182f8fbc3b067d98e5d3` | `18a253bcc47dd145204cd9470226f518e9ca02d0b4994be9002fe1d7b3c36dd8` | nenhuma |
 | `backend/app/motor/approved_classifications.py` | `backend/app/approved_classifications.py` | `c2e0bf128fba6832045519c870c65ad01c82b2d72ec77ffba39ca43c388ff5be` | `92737a0590053225ef763bc04c7479575d6546861896e988fabef287b865cf31` | `c2e0bf128fba6832045519c870c65ad01c82b2d72ec77ffba39ca43c388ff5be` | nenhuma |
-| `backend/app/motor/approved_service.py` | `backend/app/approved_service.py` | `6591835f29eff6b8e753e8943ca56545fb58a2db21325fb0749526d24076753e` | `bfdb5d7dd90af30ded37981e512d4b7c17a12357b6e9788f5aab1a67e9c2a288` | `6591835f29eff6b8e753e8943ca56545fb58a2db21325fb0749526d24076753e` | nenhuma |
+| `backend/app/motor/approved_service.py` | `backend/app/approved_service.py` | `6591835f29eff6b8e753e8943ca56545fb58a2db21325fb0749526d24076753e` | `bfdb5d7dd90af30ded37981e512d4b7c17a12357b6e9788f5aab1a67e9c2a288` | `14ff9864570b245edfc35c4eb5e88316c51605bbe9fccd2fde0a580f79c54fe8` | linhas 2-15: `standard_matrix()` lê o JSON uma vez (cache) e devolve cópia (desempenho, decisão do Hugo 04/12/2026) |
 | `backend/app/motor/approved_inventory.py` | `backend/app/approved_inventory.py` | `fcc0472c8937c80def36749551d197044fda435642f1f2d89932dbb921f8509a` | `6e96adc20a9e1ef8554242c1fe9e294fda0cbd04e2e990fdff4dd0a1f4cfa0c3` | `cff8d30cb9ce31dc5e6d1517dc4766b55bba979399dc6a43f38f52194fc2e21d` | linha 45: `lead_time_days=15` → `lead_time_days` (assinatura, decisão 5) |
 
 Detalhe da única linha alterada (`approved_inventory.py:45`, dentro da assinatura de `calculate_approved`):
@@ -34,6 +34,24 @@ Detalhe da única linha alterada (`approved_inventory.py:45`, dentro da assinatu
 ```diff
 -                       declared_average_price=None, lead_time_days=15, service_level=None,
 +                       declared_average_price=None, lead_time_days, service_level=None,
+```
+
+Segunda alteração (`approved_service.py`, 04/12/2026, opção b da medição da tarefa I, decisão do
+Hugo): `resolve_approved_service` relia o JSON da matriz V3 do disco a cada posição (MAPA §4.10
+item 4). Agora o arquivo é lido uma vez por processo (`functools.lru_cache`) e `standard_matrix()`
+devolve uma cópia profunda, para nenhum chamador alterar o cache. Mesmo arquivo, mesmos valores:
+o Golden Master V3 e o E41 continuam iguais sem mudança.
+
+```diff
+-def standard_matrix():
+-    return json.loads((Path(__file__).parent / "data/approved_service_levels_v3.json").read_text(encoding="utf-8"))
++@functools.lru_cache(maxsize=1)
++def _standard_matrix_loaded():
++    return json.loads((Path(__file__).parent / "data/approved_service_levels_v3.json").read_text(encoding="utf-8"))
++
++
++def standard_matrix():
++    return copy.deepcopy(_standard_matrix_loaded())
 ```
 
 `lead_time_days` já era keyword-only (vem depois do `*`); agora não tem padrão e chamar sem ele dá

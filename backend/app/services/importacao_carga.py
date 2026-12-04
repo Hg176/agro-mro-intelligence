@@ -1,0 +1,320 @@
+"""Confirmar a carga (tudo ou nada) e ler o recibo. D03-A03/A04/A05/A07, D12.
+
+Uma transação só, na ordem:
+
+1. ``pg_advisory_xact_lock`` do espaço (duas cargas do mesmo espaço nunca se misturam);
+2. arquivo travado (FOR UPDATE). Já confirmado: 409 com o carga_id existente (clique duplo e
+   reenvio nunca repetem a escrita);
+3. revalida TUDO do zero (mapeamento da última prévia + correções salvas). Linha com erro ou
+   limite da demonstração: recibo ``blocked`` (só ele é gravado) e 422 ``carga_bloqueada``;
+4. aplica (MD: upsert da posição, MD inteiro e propagação do LT; movimentos: append ou replace
+   com fingerprint por linha), sobe ``workspaces.data_version``, fecha o recibo ``completed`` e
+   marca o arquivo como confirmado. Um commit.
+
+Falha no meio (exceção depois do recibo criado): rollback; numa transação NOVA grava o recibo
+``failed`` com o tipo da exceção e responde 500 ``carga_falhou``. Se nem isso gravar: 500
+``carga_nao_registrada`` e log ERROR. Nunca tenta de novo sozinho (D12: escrita incerta não tem
+retry automático).
+
+Regras da carga (decisões registradas no prompt da tarefa I, 04/12/2026):
+- MD: ausente grava NULL (é a declaração nova do MD, não mantém o antigo). LT declarado vai para
+  planning_parameters.lead_time_days com lead_time_source=master_data, a não ser que a origem
+  atual seja customer_manual (prevalece). LT ausente não mexe no parâmetro e não cria 15.
+  Parâmetro criado quando não existe, sem padrão de R nem de cenário. NS: sem valor e sem origem,
+  grava service_level_source="default" (matriz V3; decisão do Hugo, 04/12/2026).
+- Movimentos: posição inexistente nasce sem descrição e sem unidade ("sem dados mestres"). A
+  direção vem dos códigos padrão (external_system "standard"); o ERP escolhido fica no arquivo.
+- Demonstração: mais de 10 SKUs distintos (code) no espaço depois da carga → bloqueada.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import uuid
+from collections.abc import Callable
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import delete, select, text, update
+from sqlalchemy.orm import Session
+
+from app.models import (
+    ImportFile,
+    ImportLoad,
+    Material,
+    MaterialMasterData,
+    Movement,
+    PlanningParameter,
+    Workspace,
+)
+from app.services.imagens_material import Armazenamento
+from app.services.importacao import (
+    LIMITE_ERROS,
+    UUID_PUBLICO,
+    ErroImportacao,
+    agora,
+    arquivo_do_espaco,
+    avaliar,
+    carga_confirmada,
+    correcoes_do_arquivo,
+    planilha_do_arquivo,
+)
+
+LOG = logging.getLogger("agro_mro.importacao")
+
+# Classe do advisory lock (1º inteiro) e o workspace (2º). A Visão geral usa outra classe.
+TRAVA_IMPORTACAO = 7101
+LIMITE_DEMONSTRACAO = 10
+VERSAO_FINGERPRINT = "importacao-v1"
+CAMPOS_MD = ("registered_on", "initial_stock", "initial_stock_date", "opening_balance_timing", "final_stock",
+             "final_stock_date", "maximum_stock", "average_price", "customer_abc", "xyz_criticality", "xyz_source",
+             "purchasability", "purchasability_source", "lead_time_days")
+_LOTE = 1000
+
+
+def travar_espaco(db: Session, classe: int, workspace_id: int) -> None:
+    db.execute(text("SELECT pg_advisory_xact_lock(:c, :w)"), {"c": classe, "w": workspace_id})
+
+
+def fingerprint(workspace_id: int, sha_arquivo: str, numero_linha: int, v: dict[str, Any]) -> str:
+    """Como movement_row_fingerprint do protótipo: uma linha do mesmo arquivo é o mesmo evento."""
+    identidade = (f"{VERSAO_FINGERPRINT}|{workspace_id}|{sha_arquivo}|{numero_linha}|{v['code']}|{v['location']}|"
+                  f"{v['occurred_on'].isoformat()}|{v['external_type']}|{v['quantity']}")
+    return hashlib.sha256(identidade.encode()).hexdigest()
+
+
+def _decimal_texto(valor: Decimal | None) -> str | None:
+    if valor is None:
+        return None
+    texto = format(valor, "f")
+    if "." in texto:
+        texto = texto.rstrip("0").rstrip(".")
+    return "0" if texto in ("", "-0") else texto
+
+
+# --- aplicação ----------------------------------------------------------------------------------
+
+def _materiais(db: Session, workspace_id: int) -> dict[tuple[str, str], Material]:
+    return {(m.code, m.location): m for m in db.scalars(select(Material).where(Material.workspace_id == workspace_id))}
+
+
+def _codigos_depois(db: Session, workspace_id: int, novos: set[str]) -> int:
+    existentes = set(db.scalars(select(Material.code).where(Material.workspace_id == workspace_id).distinct()))
+    return len(existentes | novos)
+
+
+def _aplicar_md(db: Session, workspace_id: int, linhas: list) -> tuple[int, int, set[int]]:
+    materiais = _materiais(db, workspace_id)
+    inseridas = atualizadas = 0
+    novos: list[tuple[Material, dict]] = []
+    tocados: list[tuple[Material, dict]] = []
+    for linha in linhas:
+        v = linha.valores
+        m = materiais.get((v["code"], v["location"]))
+        if m is None:
+            m = Material(workspace_id=workspace_id, code=v["code"], location=v["location"])
+            novos.append((m, v))
+            inseridas += 1
+        else:
+            atualizadas += 1
+        m.short_description, m.unit, m.unit_source = v["short_description"], v["unit"], v["unit_source"]
+        tocados.append((m, v))
+    db.add_all(m for m, _ in novos)
+    db.flush()
+    ids = [m.id for m, _ in tocados]
+    mds = {r.material_id: r for r in db.scalars(select(MaterialMasterData).where(
+        MaterialMasterData.workspace_id == workspace_id, MaterialMasterData.material_id.in_(ids)))}
+    params = {r.material_id: r for r in db.scalars(select(PlanningParameter).where(
+        PlanningParameter.workspace_id == workspace_id, PlanningParameter.material_id.in_(ids)))}
+    for m, v in tocados:
+        md = mds.get(m.id)
+        if md is None:
+            md = MaterialMasterData(workspace_id=workspace_id, material_id=m.id)
+            db.add(md)
+        for campo in CAMPOS_MD:
+            setattr(md, campo, v[campo])
+        p = params.get(m.id)
+        if p is None:
+            p = PlanningParameter(workspace_id=workspace_id, material_id=m.id)
+            db.add(p)
+        if p.service_level is None and p.service_level_source is None:
+            # NS não vem no MD: origem "default" = matriz V3 (decisão do Hugo, 04/12/2026), visível
+            # como padrão e trocável na tela de NS. NS gravado (com ou sem origem) não é tocado.
+            p.service_level_source = "default"
+        if v["lead_time_days"] is not None and p.lead_time_source != "customer_manual":
+            p.lead_time_days, p.lead_time_source = v["lead_time_days"], "master_data"
+    db.flush()
+    return inseridas, atualizadas, set(ids)
+
+
+def _aplicar_movimentos(db: Session, arq: ImportFile, carga: ImportLoad, linhas: list,
+                        substituir: bool) -> tuple[int, int, set[int]]:
+    ws = arq.workspace_id
+    if substituir:
+        db.execute(delete(Movement).where(Movement.workspace_id == ws))
+    materiais = _materiais(db, ws)
+    novos = []
+    for linha in linhas:
+        chave = (linha.valores["code"], linha.valores["location"])
+        if chave not in materiais:
+            m = Material(workspace_id=ws, code=chave[0], location=chave[1],
+                         short_description=None, unit=None, unit_source=None)
+            materiais[chave] = m
+            novos.append(m)
+    db.add_all(novos)
+    db.flush()
+    digitais = [fingerprint(ws, arq.sha256, ln.numero, ln.valores) for ln in linhas]
+    existentes: set[str] = set()
+    if not substituir:
+        for i in range(0, len(digitais), _LOTE):
+            existentes.update(db.scalars(select(Movement.fingerprint).where(
+                Movement.workspace_id == ws, Movement.fingerprint.in_(digitais[i:i + _LOTE]))))
+    registros = []
+    tocados: set[int] = set()
+    for ln, digital in zip(linhas, digitais, strict=True):
+        v = ln.valores
+        material_id = materiais[(v["code"], v["location"])].id
+        tocados.add(material_id)
+        if digital in existentes:
+            continue
+        registros.append({"workspace_id": ws, "material_id": material_id, "occurred_on": v["occurred_on"],
+                          "direction": v["direction"], "quantity": v["quantity"], "unit_price": None,
+                          "source": "importacao", "external_system": "standard", "external_type": v["external_type"],
+                          "mapping_version": None, "fingerprint": digital, "import_load_id": carga.id})
+    for i in range(0, len(registros), _LOTE):
+        db.execute(Movement.__table__.insert(), registros[i:i + _LOTE])
+    return len(registros), len(linhas) - len(registros), tocados
+
+
+def resumo(db: Session, workspace_id: int, tocados: set[int]) -> dict[str, Any]:
+    """ResumoCarga das posições tocadas pela carga. Valor só com uma data final única."""
+    linhas = db.execute(
+        select(Material.location, MaterialMasterData.final_stock, MaterialMasterData.average_price,
+               MaterialMasterData.final_stock_date)
+        .select_from(Material)
+        .outerjoin(MaterialMasterData, (MaterialMasterData.workspace_id == Material.workspace_id)
+                   & (MaterialMasterData.material_id == Material.id))
+        .where(Material.workspace_id == workspace_id, Material.id.in_(list(tocados)))
+    ).all() if tocados else []
+    locais = sorted({r.location for r in linhas})
+    com_preco = [r for r in linhas if r.average_price is not None]
+    valor = None
+    if com_preco and all(r.final_stock is not None for r in com_preco) \
+            and len({r.final_stock_date for r in com_preco}) == 1:
+        valor = sum((r.final_stock * r.average_price for r in com_preco), Decimal(0))
+    return {"posicoes": len(linhas), "locais": len(locais), "nomes_locais": locais,
+            "valor_estoque": _decimal_texto(valor), "sem_preco": len(linhas) - len(com_preco)}
+
+
+# --- confirmar ----------------------------------------------------------------------------------
+
+def _recibo(arq: ImportFile, user_id: int, modo: str, versao: int, recebidas: int) -> ImportLoad:
+    return ImportLoad(workspace_id=arq.workspace_id, public_id=str(uuid.uuid4()), arquivo_id=arq.id,
+                      dataset=arq.dataset, modo=modo, estado="gravando", linhas_recebidas=recebidas,
+                      inseridas=0, atualizadas=0, duplicadas=0, recusadas=0, enviado_por=user_id,
+                      iniciado_em=agora(), data_version_antes=versao)
+
+
+def _bloquear(db: Session, carga: ImportLoad, motivo: str, erros: list[dict], recusadas: int) -> ErroImportacao:
+    carga.estado, carga.motivo, carga.erros, carga.recusadas = "blocked", motivo, erros[:LIMITE_ERROS], recusadas
+    carga.terminado_em, carga.data_version_depois = agora(), carga.data_version_antes
+    db.add(carga)
+    db.commit()
+    LOG.info("carga bloqueada", extra={"carga_id": carga.public_id, "dataset": carga.dataset,
+                                       "linhas": carga.linhas_recebidas, "estado": "blocked"})
+    return ErroImportacao(422, "carga_bloqueada", motivo, carga_id=carga.public_id, erros=erros[:LIMITE_ERROS])
+
+
+def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento, workspace_id: int, user_id: int,
+              plan_state: str, arquivo_id: str, modo: str) -> str:
+    """Devolve o carga_id (completed). Levanta ErroImportacao nos outros casos."""
+    travar_espaco(db, TRAVA_IMPORTACAO, workspace_id)
+    arq = arquivo_do_espaco(db, workspace_id, arquivo_id, travar=True)
+    if arq.estado == "confirmado":
+        raise ErroImportacao(409, "arquivo_ja_confirmado", "Este arquivo já foi confirmado. Veja a carga no histórico.",
+                             carga_id=carga_confirmada(db, arq))
+    if arq.estado == "recusado":
+        raise ErroImportacao(409, "arquivo_recusado", arq.motivo_recusa or "Este arquivo foi recusado na leitura.")
+    if modo == "replace" and arq.dataset != "movements":
+        raise ErroImportacao(422, "modo_invalido", "Substituir tudo só existe para Movimentos. Use acrescentar.")
+    if arq.mapeamento is None:
+        raise ErroImportacao(409, "previa_ausente", "Gere a prévia antes de confirmar.")
+    planilha = planilha_do_arquivo(disco, arq)
+    linhas, previa = avaliar(arq.dataset, planilha, dict(arq.mapeamento), correcoes_do_arquivo(db, arq))
+    if modo == "replace" and not linhas:
+        raise ErroImportacao(422, "substituicao_vazia",
+                             "O arquivo não tem nenhuma linha para substituir os movimentos. Nada foi apagado.")
+    versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id).with_for_update())
+    carga = _recibo(arq, user_id, modo, versao, len(linhas))
+    if previa["com_erro"]:
+        erros = [e for e in previa["erros"] if not e["corrigido"]]
+        raise _bloquear(db, carga, "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
+                        erros, previa["com_erro"])
+    if plan_state == "demonstracao":
+        codigos = {ln.valores["code"] for ln in linhas}
+        if _codigos_depois(db, workspace_id, codigos) > LIMITE_DEMONSTRACAO:
+            raise _bloquear(db, carga, "A demonstração aceita até 10 itens. Nenhuma linha foi aplicada.", [], 0)
+    db.add(carga)
+    db.flush()
+    carga_id = carga.public_id
+    try:
+        if arq.dataset == "master_data":
+            inseridas, atualizadas, tocados = _aplicar_md(db, workspace_id, linhas)
+            duplicadas = 0
+        else:
+            inseridas, duplicadas, tocados = _aplicar_movimentos(db, arq, carga, linhas, modo == "replace")
+            atualizadas = 0
+        nova = db.execute(update(Workspace).where(Workspace.id == workspace_id)
+                          .values(data_version=Workspace.data_version + 1).returning(Workspace.data_version)).scalar_one()
+        carga.estado, carga.inseridas, carga.atualizadas, carga.duplicadas = "completed", inseridas, atualizadas, duplicadas
+        carga.resumo = resumo(db, workspace_id, tocados)
+        carga.terminado_em, carga.data_version_depois = agora(), nova
+        arq.estado = "confirmado"
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        _registrar_falha(novo_db, arq, user_id, modo, versao, len(linhas), carga_id, exc)
+        raise ErroImportacao(500, "carga_falhou",
+                             "A gravação falhou e nada foi aplicado. Confira o histórico antes de tentar de novo.",
+                             carga_id=carga_id) from None
+    LOG.info("carga concluída", extra={"carga_id": carga_id, "dataset": arq.dataset,
+                                       "linhas": len(linhas), "estado": "completed"})
+    return carga_id
+
+
+def _registrar_falha(novo_db: Callable[[], Session], arq: ImportFile, user_id: int, modo: str, versao: int,
+                     recebidas: int, carga_id: str, exc: Exception) -> None:
+    tipo = type(exc).__name__
+    LOG.warning("carga falhou", extra={"carga_id": carga_id, "dataset": arq.dataset, "linhas": recebidas,
+                                       "estado": "failed", "erro_tipo": tipo})
+    try:
+        with novo_db() as outro:
+            falha = ImportLoad(workspace_id=arq.workspace_id, public_id=carga_id, arquivo_id=arq.id,
+                               dataset=arq.dataset, modo=modo, estado="failed", linhas_recebidas=recebidas,
+                               inseridas=0, atualizadas=0, duplicadas=0, recusadas=0, enviado_por=user_id,
+                               iniciado_em=agora(), terminado_em=agora(), data_version_antes=versao,
+                               data_version_depois=versao,
+                               motivo=f"Transação revertida ({tipo}). Nada foi aplicado.")
+            outro.add(falha)
+            outro.commit()
+    except Exception:
+        LOG.error("recibo da falha não gravado", extra={"carga_id": carga_id, "dataset": arq.dataset,
+                                                         "estado": "not_persisted", "erro_tipo": tipo})
+        raise ErroImportacao(500, "carga_nao_registrada",
+                             "A gravação falhou e o registro da falha também. Confira o histórico antes de "
+                             "tentar de novo.") from None
+
+
+# --- leitura do recibo --------------------------------------------------------------------------
+
+def progresso(db: Session, workspace_id: int, carga_id: str) -> dict[str, Any]:
+    carga = db.scalars(select(ImportLoad).where(ImportLoad.workspace_id == workspace_id,
+                                                ImportLoad.public_id == carga_id)).one_or_none() \
+        if UUID_PUBLICO.fullmatch(carga_id or "") else None
+    if carga is None:
+        raise ErroImportacao(404, "carga_nao_encontrada", "Carga não encontrada.")
+    estado = {"completed": "concluida", "gravando": "gravando"}.get(carga.estado, "falhou")
+    return {"carga_id": carga.public_id, "estado": estado, "gravadas": carga.linhas_recebidas,
+            "total": carga.linhas_recebidas, "percentual": "100" if estado != "gravando" else "0",
+            "resumo": carga.resumo, "motivo": carga.motivo}

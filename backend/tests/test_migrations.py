@@ -51,10 +51,31 @@ def test_alembic_check_sem_diferenca_entre_metadata_e_banco() -> None:
 
 
 def test_um_unico_head() -> None:
-    assert code_head() == "0004"
+    assert code_head() == "0005"
 
 
 def test_migracoes_nao_fazem_grant() -> None:
     """O DML do agro_app vem do DEFAULT PRIVILEGES da Fase A, não de GRANT na migração."""
     for path in VERSIONS.glob("*.py"):
         assert not GRANT_SQL.search(path.read_text(encoding="utf-8")), path.name
+
+
+def test_0005_ida_e_volta(owner_engine: Engine) -> None:
+    novas = {"import_files", "import_file_corrections", "import_column_mappings", "import_loads",
+             "visao_geral_leituras"}
+    try:
+        alembic_downgrade("0004")
+        assert not novas & _tabelas(owner_engine)
+        colunas = {c["name"]: c for c in inspect(owner_engine).get_columns("materials")}
+        assert colunas["unit"]["nullable"] is False and "unit_source" not in colunas
+        alembic_upgrade("0005")
+        assert novas <= _tabelas(owner_engine)
+        insp = inspect(owner_engine)
+        colunas = {c["name"]: c for c in insp.get_columns("materials")}
+        assert colunas["unit"]["nullable"] is True and colunas["short_description"]["nullable"] is True
+        ws = {c["name"]: c for c in insp.get_columns("workspaces")}
+        assert ws["data_version"]["nullable"] is False
+        indices = {i["name"]: i for i in insp.get_indexes("movements")}
+        assert indices["uq_movements_workspace_id_fingerprint"]["unique"]
+    finally:
+        alembic_upgrade("head")

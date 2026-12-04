@@ -177,7 +177,7 @@ TMER ainda não altera o resultado.
 
 | Tela                   | O que o usuário faz                                                  | Regras e valores do código                                                                                                                             | Acrescentado no protótipo                                                                                                    |
 |------------------------|----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| Importar dados mestres | Envia a planilha em 4 passos: Arquivo → Colunas → Prévia → Concluído | .xlsx, .xls, .csv até 15 MB; tudo ou nada; acrescentar × substituir                                                                                    | Mapeamento lembrado, 6 erros editáveis linha a linha, progresso real, resumo "812 posições em 3 locais", histórico de cargas |
+| Importar dados mestres | Envia a planilha em 4 passos: Arquivo → Colunas → Prévia → Concluído | .xlsx, .csv, .txt até 15 MB; tudo ou nada; substituir só em Movimentos                                                                                    | Mapeamento lembrado, 6 erros editáveis linha a linha, progresso real, resumo "812 posições em 3 locais", histórico de cargas |
 | Tipos de movimento     | Diz se cada código do extrato é Entrada ou Saída                     | Só IN/OUT; nenhum código de SAP, Senior ou Datasul presumido; versão nova a cada alteração; padrão sem cadastro: IN, ENTRADA, E / OUT, SAÍDA, SAIDA, S | Bloco "códigos novos sem mapeamento" (Z61, 311, 551; 33 linhas fora), remover com confirmação na linha                       |
 | Regras e letras        | Consulta as classes e ajusta cortes                                  | ABC 80% / 95%; PQR 3 / 12 por ano (saídas e entradas); classe N em 180 dias; XYZ e Comprabilidade informados pelo cliente                              | Abas por classe, barra visual dos cortes, exemplo por letra, confirmação "isso recalcula o estoque todo"                     |
 | Nível de serviço       | Define a meta de cada um dos 75 casos PQR × ABC × XYZ                | Matriz V3 do Sander (59,6% a 99,7%; linha S = 0%); 0 ou de 50% a menos de 100%; o 1º caso salvo inicia matriz própria e deixa os outros 74 NC          | Grade por aba PQR, cores por faixa, impacto pela Inversa Normal (fator z), confirmação do 1º caso                            |
@@ -294,9 +294,13 @@ de design e 6 de decisão do Sander ou do Hugo (1 já decidida).
 - [ ] Ficha do material: criar a tela. Hoje busca e cartões levam a
   Materiais.
 
-- [ ] Abas Movimentos e Pedidos em aberto da importação: ainda sem
-  conteúdo próprio. Enquanto isso, o "Ver movimentos" do KPI de
-  movimento da Visão geral mostra "Em breve", sem link.
+- [x] Aba Movimentos da importação: mesmo fluxo dos Dados mestres
+  (04/12/2026), e o "Ver movimentos" da Visão geral leva a ela. Pedidos
+  em aberto continua "Em breve".
+
+- [x] Importar e Visão geral ligados ao backend real (04/12/2026).
+  Formatos: .xlsx, .csv e .txt (o .xls saiu). Dados mestres sem
+  "Substituir tudo". Situação nova "◆ Acima do máximo".
 
 - [ ] Materiais: GET /api/v1/materiais e /materiais/excel precisam
   aceitar `?sinal=` com os 7 códigos de "Sinais para agir" (contrato em

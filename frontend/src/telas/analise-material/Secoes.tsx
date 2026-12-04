@@ -116,7 +116,7 @@ export function CartoesDoPerfil({
   perfil: PerfilAnalise;
   chave: PerfilDecisao;
 }) {
-  const un = analise.identity.unit;
+  const un = analise.identity.unit ?? "";
   const saldo = analise.physical.stock_quantity;
   const apoio = (familia: "safety_stock" | "reorder_point" | "maximum_stock") =>
     chave === "engine"
@@ -193,7 +193,7 @@ export function TabelaPerfis({
   analise: AnaliseMaterial;
   ativo: PerfilDecisao;
 }) {
-  const un = analise.identity.unit;
+  const un = analise.identity.unit ?? "";
   return (
     <section
       aria-labelledby="titulo-perfis"
@@ -423,7 +423,7 @@ function Bloco({
 
 export function NumerosDaAnalise({ analise }: { analise: AnaliseMaterial }) {
   const f = analise.physical;
-  const un = analise.identity.unit;
+  const un = analise.identity.unit ?? "";
   const v = (c: CampoAnalise, texto: (x: CampoAnalise["value"]) => string) =>
     c.value === null ? textoDoMotivo(c.reason) : texto(c.value);
   const c = analise.classes;

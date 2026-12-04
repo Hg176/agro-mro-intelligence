@@ -274,6 +274,63 @@ export async function request<T>(caminho: string, opcoes: OpcoesRequest = {}): P
 }
 
 /* ------------------------------------------------------------------------------------------
+ * Envio com progresso (upload de planilha)
+ * ---------------------------------------------------------------------------------------- */
+
+/**
+ * POST multipart com o progresso REAL do envio (o fetch não informa o progresso do upload; o
+ * XMLHttpRequest informa). Mesmas regras de request(): cookie da sessão, cabeçalho de CSRF,
+ * timeout, ApiErro com a mensagem curta, 401 derruba a sessão, nenhuma nova tentativa.
+ * aoProgresso recebe a fração enviada (0 a 1); 1 = o arquivo chegou e o backend está lendo.
+ */
+export function enviarComProgresso<T>(
+  caminho: string,
+  corpo: FormData,
+  {
+    timeoutMs = TIMEOUT_PADRAO_MS,
+    aoProgresso,
+  }: { timeoutMs?: number; aoProgresso?: (fracao: number) => void },
+): Promise<T> {
+  return new Promise<T>((resolver, rejeitar) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", montarUrl(caminho, undefined));
+    xhr.withCredentials = true;
+    xhr.timeout = timeoutMs;
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.setRequestHeader(CABECALHO_CSRF.nome, CABECALHO_CSRF.valor);
+    xhr.upload.addEventListener("progress", (e) => {
+      if (e.lengthComputable && e.total > 0) aoProgresso?.(Math.min(e.loaded / e.total, 1));
+    });
+    xhr.upload.addEventListener("load", () => aoProgresso?.(1));
+    xhr.addEventListener("timeout", () => rejeitar(new ApiErro(0, "tempo_esgotado")));
+    xhr.addEventListener("error", () => rejeitar(new ApiErro(0, "rede")));
+    xhr.addEventListener("load", () => {
+      let dados: unknown;
+      try {
+        dados = xhr.responseText ? JSON.parse(xhr.responseText) : undefined;
+      } catch {
+        dados = undefined;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (dados === undefined) rejeitar(new ApiErro(xhr.status, "resposta_invalida"));
+        else resolver(dados as T);
+        return;
+      }
+      const detalhe = detalheDoCorpo(dados, xhr.status);
+      const erro = new ApiErro(
+        xhr.status,
+        codigoDoErro(xhr.status, detalhe),
+        mensagemDoCorpo(dados, xhr.status),
+        detalhe,
+      );
+      if (erro.sessaoExpirada) for (const ouvinte of ouvintesSessao) ouvinte(erro);
+      rejeitar(erro);
+    });
+    xhr.send(corpo);
+  });
+}
+
+/* ------------------------------------------------------------------------------------------
  * Arquivos (Baixar Excel)
  * ---------------------------------------------------------------------------------------- */
 

@@ -6,7 +6,7 @@ import { ApiErro } from "@/api/cliente";
 import { buscarPosicoes } from "@/api/busca";
 import { listarMateriais } from "@/api/materiais";
 import { obterSessao } from "@/api/sessao";
-import { obterVisaoGeral } from "@/api/visaoGeral";
+import { calculando, obterVisaoGeral } from "@/api/visaoGeral";
 import { servidorMock } from "@/mocks/servidor";
 
 const naPagina = (busca: string) => history.replaceState(null, "", `/app/visao-geral${busca}`);
@@ -51,6 +51,7 @@ describe("mock: GET /me e o plano", () => {
 describe("mock: estado da tela (?mock=)", () => {
   it("normal devolve a Visão geral do design", async () => {
     const v = await obterVisaoGeral();
+    if (calculando(v)) throw new Error("o mock não calcula");
     expect(v.conclusao?.tipo).toBe("parado_e_abaixo_pp");
     expect(v.contexto.posicoes).toBe(812);
     expect(v.prioridades.itens).toHaveLength(6);

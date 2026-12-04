@@ -1,0 +1,410 @@
+"""Visão geral: leitura da população inteira do espaço + cache por versão dos dados.
+
+Formato: tipo VisaoGeral de frontend/src/api/tipos.ts. Regras (D06-A01/A02, prompt da tarefa I):
+
+- RB-LEI-01: classifica e lê a POPULAÇÃO INTEIRA (app.services.leitura_posicoes) antes de qualquer
+  recorte. RB-LEI-03: a mesma leitura da ficha.
+- Valor do estoque: soma de stock_value (saldo final oficial × preço do MD, R05) das posições com
+  valor disponível. Mais de uma data final entre elas: indisponível ("sem total único").
+- Abaixo do PP / saldo negativo / acima do máximo / sem giro / parâmetro do cliente: predicados de
+  approved_dashboard.signals do protótipo. Não avaliado não conta como normal.
+- Item parado 180 dias, histórico insuficiente e preço ausente: indisponíveis (regra pendente).
+- Números saem como texto decimal exato (sem arredondar: a tela formata); percentuais como
+  amount/percent do protótipo.
+
+Pré-cálculo em segundo plano (opção a, decisão do Hugo 04/12/2026): a confirmação de uma carga
+agenda ``pre_calcular`` depois de responder. O GET usa ``ler_ou_agendar``: leitura da versão atual
+no cache → devolve; senão responde "calculando" e, se ninguém estiver calculando (o advisory lock
+do espaço está livre), agenda o cálculo (assim um processo que caiu no meio não deixa a tela
+presa). Espaço sem posição é calculado na hora (é instantâneo).
+
+Cache (visao_geral_leituras): chave (workspace_id, data_version). A leitura da população roda numa
+transação REPEATABLE READ READ ONLY, que também lê o data_version: o que vai para o cache é
+exatamente o que aquela versão tinha. Cálculo sob pg_advisory_xact_lock do espaço (dois pedidos
+ao mesmo tempo não calculam duas vezes); grava a leitura nova e apaga as de versões anteriores.
+"""
+
+from __future__ import annotations
+
+import logging
+import statistics
+from collections import Counter
+from collections.abc import Callable
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from app.models import Material, MaterialImage, VisaoGeralLeitura, Workspace
+from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
+from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
+from app.services.imagens_material import para_api
+from app.services.importacao import agora, iso_utc
+from app.services.leitura_posicoes import LeituraPosicao, ler_posicoes
+
+LOG = logging.getLogger("agro_mro.visao_geral")
+TRAVA_VISAO_GERAL = 7102
+VERSAO_CALCULO = f"Motor V3 ({VERSAO_MOTOR})"
+REGRAS = "Padrão Agro MRO"
+ABC = ("A", "B", "C", "D")
+PQR = ("P", "Q", "R", "S")
+LIMITE_PRIORIDADES = 6
+SINAIS = (  # código da tela, código AM, filtro de Materiais
+    ("saldo_negativo", "AM-EST-001", "saldo_negativo"),
+    ("reposicao_indicada", "AM-REP-001", "abaixo_pp"),
+    ("acima_maximo", "AM-EST-002", None),
+    ("sem_giro", "AM-GIR-001", "parados"),
+    ("historico_insuficiente", "AM-DAD-001", "sem_calculo"),
+    ("preco_ausente", "AM-DAD-002", None),
+    ("parametro_cliente", "AM-PAR-001", None),
+)
+SITUACAO = {"AM-EST-001": "ruptura", "AM-REP-001": "abaixo_pp", "AM-EST-002": "acima_maximo",
+            "within_limits": "saudavel", "not_evaluated": "sem_calculo"}
+MOTIVOS = {
+    **MOTIVO_TEXTO,
+    "analysis_unavailable": "faltam as datas do período nos dados mestres",
+    "history_shorter_than_lead_time": "o histórico é menor que o prazo de reposição",
+    "official_stock_missing": "falta o saldo final nos dados mestres",
+    "selected_method_unavailable": "nenhum método calculou o limite",
+    "required_field_unavailable": "faltam dados para comparar com os limites",
+}
+SEM_DADOS = "Nenhum dado importado ainda"
+
+
+# --- números ------------------------------------------------------------------------------------
+
+def amount(valor: Decimal | None) -> str | None:
+    """approved_dashboard.amount do protótipo: texto decimal sem zeros à direita."""
+    return None if valor is None else numero(valor)
+
+
+def percent(numerador: Decimal | int, denominador: Decimal | int) -> str | None:
+    """approved_dashboard.percent do protótipo (sem arredondar; a tela formata)."""
+    return amount(Decimal(numerador) * 100 / Decimal(denominador)) if denominador else None
+
+
+def fracao(numerador: Decimal | int, denominador: Decimal | int) -> str | None:
+    return amount(Decimal(numerador) / Decimal(denominador)) if denominador else None
+
+
+def _valor(lp: LeituraPosicao, nome: str) -> Decimal | None:
+    campo = lp.fields[nome]
+    return _dec(campo["value"]) if _disponivel(campo) else None
+
+
+def _kpi(valores: dict, motivo: str | None) -> dict:
+    return {"estado": "indisponivel" if motivo else "disponivel", "motivo": motivo, "valores": valores}
+
+
+# --- posição ------------------------------------------------------------------------------------
+
+def motivo_texto(codigo: str | None, lp: LeituraPosicao) -> str:
+    if lp.master is None:
+        return "Sem dados mestres"
+    texto = MOTIVOS.get(codigo or "", "faltam dados para calcular a política")
+    return texto[0].upper() + texto[1:]
+
+
+def situacao(lp: LeituraPosicao) -> tuple[str, str | None]:
+    codigo = lp.situacao["code"]
+    if codigo == "not_evaluated":
+        return "sem_calculo", motivo_texto(lp.situacao.get("reason"), lp)
+    return SITUACAO[codigo], None
+
+
+def posicao(lp: LeituraPosicao, capa: dict | None) -> dict[str, Any]:
+    """Posicao de tipos.ts. Campos sem fonte no backend (nome do local, grupos, criticidade) = null."""
+    m = lp.material
+    saldo, pp = _valor(lp, "stock_quantity"), _valor(lp, "reorder_point")
+    barra = None
+    if saldo is not None and pp is not None and pp > 0:
+        barra = amount(min(max(saldo / pp, Decimal(0)), Decimal(1)))
+    sit, motivo = situacao(lp)
+    return {"material_id": m.id, "code": m.code, "location": m.location, "location_name": m.location,
+            "short_description": m.short_description, "unit": m.unit, "group_1": None, "group_2": None,
+            "criticality": None, "stock_quantity": amount(saldo), "reorder_point": amount(pp),
+            "fracao_barra_saldo_pp": barra, "situacao": sit, "motivo_situacao": motivo,
+            "abc": lp.classes.get("abc_consumption"), "abc_estoque": None, "capa": capa}
+
+
+def linha_excel(lp: LeituraPosicao) -> dict[str, Any]:
+    sit, motivo = situacao(lp)
+    eff = lp.sheet["classification_view"]["effective"] if lp.sheet else {}
+    return {"code": lp.material.code, "location": lp.material.location,
+            "short_description": lp.material.short_description, "unit": lp.material.unit,
+            "stock_quantity": amount(_valor(lp, "stock_quantity")), "reorder_point": amount(_valor(lp, "reorder_point")),
+            "maximum_stock": amount(_valor(lp, "maximum_stock")), "situacao": sit, "motivo_situacao": motivo,
+            "abc": lp.classes.get("abc_consumption"), "pqr": lp.classes.get("output_grade"),
+            "xyz": eff.get("xyz"), "comprabilidade": eff.get("purchasability"),
+            "stock_value": amount(_valor(lp, "stock_value"))}
+
+
+# --- montagem -----------------------------------------------------------------------------------
+
+def _periodo_unico(leituras: list[LeituraPosicao]) -> dict | None:
+    periodos = {(lp.context.period["start"], lp.context.period["end"]) if lp.context.period else None
+                for lp in leituras}
+    if len(periodos) != 1 or None in periodos:
+        return None
+    inicio, fim = periodos.pop()
+    return {"inicio": inicio, "fim": fim}
+
+
+def _faixas(contagens: list[int]) -> dict[int, int]:
+    """Faixa 0 para zero; 1 a 4 pelos quartis das células não vazias (só apresentação)."""
+    cheias = sorted(c for c in contagens if c > 0)
+    if not cheias:
+        return {}
+    if len(set(cheias)) == 1:
+        return {cheias[0]: 4}
+    q1, q2, q3 = statistics.quantiles(cheias, n=4, method="inclusive")
+    return {c: 1 if c <= q1 else 2 if c <= q2 else 3 if c <= q3 else 4 for c in cheias}
+
+
+def _matriz(leituras: list[LeituraPosicao]) -> dict:
+    cont = Counter((lp.classes.get("output_grade"), lp.classes.get("abc_consumption")) for lp in leituras)
+    valores = [cont[(p, a)] for p in PQR for a in ABC]
+    faixas = _faixas(valores)
+    celulas = [{"linha": p, "coluna": a, "posicoes": cont[(p, a)], "faixa": faixas.get(cont[(p, a)], 0),
+                "destaque": p == "P" and a == "A"} for p in PQR for a in ABC]
+    fora = sum(1 for lp in leituras
+               if lp.classes.get("output_grade") == "N" or lp.classes.get("abc_consumption") == "N")
+    return {"celulas": celulas, "fora_da_grade": fora}
+
+
+def _composicao_posicoes(valores: list[Any], classes: tuple[Any, ...]) -> dict:
+    validos = [v for v in valores if v in classes]
+    total = len(validos)
+    cont = Counter(validos)
+    return {"medida": "posicoes", "destaque": None, "classes": [
+        {"classe": str(c), "percentual": percent(cont[c], total), "fracao_barra": fracao(cont[c], total),
+         "itens": cont[c], "percentual_itens": percent(cont[c], total)} for c in classes]}
+
+
+def _composicao_abc(leituras: list[LeituraPosicao]) -> dict:
+    classes = ("A", "B", "C", "D", "N")
+    com_classe = [lp for lp in leituras if lp.classes.get("abc_consumption") in classes]
+    total_itens = len(com_classe)
+    peso: dict[str, Decimal] = {c: Decimal(0) for c in classes}
+    itens = Counter(lp.classes["abc_consumption"] for lp in com_classe)
+    for lp in com_classe:
+        if lp.classes.get("abc_daily_value") is not None:
+            peso[lp.classes["abc_consumption"]] += _dec(lp.classes["abc_daily_value"])
+    total_peso = sum(peso.values(), Decimal(0))
+    linhas = []
+    for c in classes:
+        sem_valor = c == "N"
+        linhas.append({"classe": c, "percentual": None if sem_valor else percent(peso[c], total_peso),
+                       "fracao_barra": None if sem_valor else fracao(peso[c], total_peso), "itens": itens[c],
+                       "percentual_itens": percent(itens[c], total_itens)})
+    destaque = None
+    if itens["A"] and total_peso:
+        destaque = {"classe": "A", "percentual_itens": percent(itens["A"], total_itens),
+                    "percentual_valor": percent(peso["A"], total_peso)}
+    return {"medida": "valor_consumido", "classes": linhas, "destaque": destaque}
+
+
+def _implantacao(leituras: list[LeituraPosicao]) -> dict:
+    com_md = [lp for lp in leituras if lp.master is not None]
+    classificadas = [lp for lp in leituras if lp.classes.get("abc_consumption") in ("A", "B", "C", "D", "N")
+                     and lp.classes.get("output_grade") in ("P", "Q", "R", "S", "N")]
+    etapas = [
+        ("dados_mestres", bool(com_md)),
+        ("movimentos", any(lp.context.movements or lp.context.exclusions for lp in leituras)),
+        ("precos", bool(com_md) and all(lp.master.average_price is not None for lp in com_md)),
+        ("nivel_servico", bool(classificadas) and all(
+            lp.service is not None and lp.service.get("effective_value") is not None for lp in classificadas)),
+        ("pedidos_em_aberto", False),  # dataset ainda não existe
+    ]
+    return {"concluidas": sum(ok for _, ok in etapas), "total": len(etapas),
+            "etapas": [{"id": i, "concluida": ok} for i, ok in etapas]}
+
+
+def montar(leituras: list[LeituraPosicao], calculado_em: datetime,
+           capas: dict[int, dict] | None = None) -> dict[str, Any]:
+    capas = capas or {}
+    leitura_em = iso_utc(calculado_em)
+    periodo = _periodo_unico(leituras)
+    vazio = not leituras
+
+    # valor do estoque
+    com_valor = [lp for lp in leituras if _valor(lp, "stock_value") is not None]
+    datas = {lp.context.period["end"] for lp in com_valor}
+    if vazio:
+        motivo_valor = SEM_DADOS
+    elif not com_valor:
+        motivo_valor = "Nenhuma posição com preço e saldo final"
+    elif len(datas) > 1:
+        motivo_valor = "Datas finais diferentes; sem total único"
+    else:
+        motivo_valor = None
+    total = sum((_valor(lp, "stock_value") for lp in com_valor), Decimal(0))
+    valor_estoque = _kpi({"valor": None if motivo_valor else amount(total),
+                          "posicoes_com_preco": None if vazio else len(com_valor)}, motivo_valor)
+
+    def ativos(codigo: str) -> list[LeituraPosicao]:
+        return [lp for lp in leituras if lp.sinal(codigo)["active"] is True]
+
+    def avaliados(codigo: str) -> int:
+        return sum(lp.sinal(codigo)["state"] == "evaluated" for lp in leituras)
+
+    abaixo = ativos("AM-REP-001")
+    abaixo_a = sum(lp.classes.get("abc_consumption") == "A" for lp in abaixo)
+    motivo_pp = SEM_DADOS if vazio else None if avaliados("AM-REP-001") else "Nenhuma posição com ponto de pedido calculado"
+    negativos = ativos("AM-EST-001")
+    motivo_neg = SEM_DADOS if vazio else None if avaliados("AM-EST-001") else "Nenhuma posição com saldo final"
+    entradas = sum(m.direction == "IN" for lp in leituras for m in lp.context.movements)
+    saidas = sum(m.direction == "OUT" for lp in leituras for m in lp.context.movements)
+    tem_janela = any(lp.context.period for lp in leituras)
+    motivo_mov = SEM_DADOS if vazio else None if tem_janela else "Nenhuma posição com o período nos dados mestres"
+
+    fila = sorted((lp for lp in leituras if lp.gravidade < 5),
+                  key=lambda lp: (lp.gravidade, lp.material.code, lp.material.location, lp.material.id))
+    sinais = []
+    for codigo, am, filtro in SINAIS:
+        pendente = am in ("AM-DAD-001", "AM-DAD-002")
+        sinais.append({"codigo": codigo, "filtro": filtro,
+                       "posicoes": None if pendente or not avaliados(am) else len(ativos(am))})
+
+    return {
+        "contexto": {"posicoes": len(leituras), "locais": len({lp.material.location for lp in leituras}),
+                     "leitura_em": leitura_em, "periodo": periodo},
+        "conclusao": None if vazio else {"tipo": "parado_e_abaixo_pp", "valores": {
+            "valor_parado": None, "percentual_valor_parado": None, "itens_parados": None,
+            "posicoes_abaixo_pp": None if motivo_pp else len(abaixo),
+            "abaixo_pp_classe_a": None if motivo_pp else abaixo_a}},
+        "implantacao": _implantacao(leituras),
+        "kpis": {
+            "valor_estoque": valor_estoque,
+            "parado_180_dias": _kpi({"valor": None, "itens": None, "percentual_valor": None},
+                                    SEM_DADOS if vazio else "Regra de item parado ainda não definida"),
+            "abaixo_pp": _kpi({"posicoes": None if motivo_pp else len(abaixo),
+                               "classe_a": None if motivo_pp else abaixo_a}, motivo_pp),
+            "saldo_negativo": _kpi({"posicoes": None if motivo_neg else len(negativos)}, motivo_neg),
+            "movimento": _kpi({"entradas": None if motivo_mov else entradas,
+                               "saidas": None if motivo_mov else saidas, "periodo": periodo}, motivo_mov),
+        },
+        "prioridades": {"total_fila": len(fila),
+                        "itens": [posicao(lp, capas.get(lp.material.id)) for lp in fila[:LIMITE_PRIORIDADES]]},
+        "sinais": sinais,
+        "matriz_abc_pqr": _matriz(leituras),
+        "composicao": {
+            "abc": _composicao_abc(leituras),
+            "pqr": _composicao_posicoes([lp.classes.get("output_grade") for lp in leituras], ("P", "Q", "R", "S", "N")),
+            "xyz": _composicao_posicoes([getattr(lp.master, "xyz_criticality", None) for lp in leituras], ("X", "Y", "Z")),
+            "comprabilidade": _composicao_posicoes([getattr(lp.master, "purchasability", None) for lp in leituras],
+                                                   (1, 2, 3)),
+        },
+        "memoria": {"periodo": periodo, "leitura_em": leitura_em, "versao_calculo": VERSAO_CALCULO,
+                    "regras": REGRAS},
+    }
+
+
+# --- banco e cache ------------------------------------------------------------------------------
+
+def _capas(db: Session, workspace_id: int, ids: list[int]) -> dict[int, dict]:
+    if not ids:
+        return {}
+    fotos = db.scalars(select(MaterialImage).where(MaterialImage.workspace_id == workspace_id,
+                                                   MaterialImage.material_id.in_(ids), MaterialImage.position == 1))
+    return {f.material_id: {"image_id": f.id, "thumb_url": para_api(f)["thumb_url"]} for f in fotos}
+
+
+def calcular(db: Session, workspace_id: int) -> tuple[int, dict[str, Any]]:
+    """Lê a população num snapshot só leitura e monta a leitura. Devolve (data_version, conteúdo)."""
+    db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+    versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+    leituras = ler_posicoes(carregar_populacao(db, workspace_id))
+    calculado_em = agora()
+    fila = sorted((lp for lp in leituras if lp.gravidade < 5),
+                  key=lambda lp: (lp.gravidade, lp.material.code, lp.material.location, lp.material.id))
+    capas = _capas(db, workspace_id, [lp.material.id for lp in fila[:LIMITE_PRIORIDADES]])
+    visao = montar(leituras, calculado_em, capas)
+    linhas = [linha_excel(lp) for lp in sorted(leituras, key=lambda lp: (lp.material.code, lp.material.location))]
+    return versao, {"visao": visao, "linhas": linhas, "calculado_em": iso_utc(calculado_em)}
+
+
+def obter(novo_db: Callable[[], Session], workspace_id: int) -> dict[str, Any]:
+    """Conteúdo da leitura da versão atual dos dados ({visao, linhas, calculado_em}), do cache ou novo."""
+    with novo_db() as db:
+        versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+        guardada = _guardada(db, workspace_id, versao)
+        db.rollback()
+    if guardada is not None:
+        return guardada
+    with novo_db() as escrita:
+        escrita.execute(text("SELECT pg_advisory_xact_lock(:c, :w)"), {"c": TRAVA_VISAO_GERAL, "w": workspace_id})
+        versao = escrita.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+        guardada = _guardada(escrita, workspace_id, versao)
+        if guardada is not None:
+            escrita.rollback()
+            return guardada
+        with novo_db() as leitura:
+            versao_lida, conteudo = calcular(leitura, workspace_id)
+            leitura.rollback()
+        escrita.execute(insert(VisaoGeralLeitura).values(
+            workspace_id=workspace_id, data_version=versao_lida, calculado_em=datetime.fromisoformat(
+                conteudo["calculado_em"].replace("Z", "+00:00")),
+            versao_calculo=VERSAO_CALCULO, payload=conteudo,
+        ).on_conflict_do_nothing(index_elements=["workspace_id", "data_version"]))
+        escrita.execute(delete(VisaoGeralLeitura).where(VisaoGeralLeitura.workspace_id == workspace_id,
+                                                        VisaoGeralLeitura.data_version < versao_lida))
+        escrita.commit()
+    return conteudo
+
+
+def _guardada(db: Session, workspace_id: int, versao: int | None) -> dict[str, Any] | None:
+    if versao is None:
+        return None
+    return db.scalar(select(VisaoGeralLeitura.payload).where(VisaoGeralLeitura.workspace_id == workspace_id,
+                                                             VisaoGeralLeitura.data_version == versao))
+
+
+# Tempo do cálculo por posição, medido no dev em 04/12/2026 (3.344 posições em 21,5–22,0 s;
+# tools/sintetico/medir_importacao.py). Só para a estimativa da mensagem "calculando".
+MS_POR_POSICAO = 6.6
+SEGUNDOS_POUCOS = 10
+
+
+def mensagem_calculando(posicoes: int) -> str:
+    """Estimativa pelo número de posições; abaixo de 10 s, "pode levar alguns segundos"."""
+    segundos = posicoes * MS_POR_POSICAO / 1000
+    if segundos < SEGUNDOS_POUCOS:
+        return "Calculando a sua visão geral, pode levar alguns segundos."
+    arredondado = int(-(-segundos // 5) * 5)  # para cima, de 5 em 5
+    if arredondado < 60:
+        return f"Calculando a sua visão geral, leva cerca de {arredondado} segundos."
+    minutos = int(-(-segundos // 60))
+    return f"Calculando a sua visão geral, leva cerca de {minutos} {'minuto' if minutos == 1 else 'minutos'}."
+
+
+def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int
+                   ) -> tuple[dict[str, Any] | None, bool, int]:
+    """(conteúdo, agendar, posições). Conteúdo None = ainda calculando; agendar = ninguém está
+    calculando; posições = tamanho do espaço (para a estimativa de tempo)."""
+    with novo_db() as db:
+        versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+        guardada = _guardada(db, workspace_id, versao)
+        if guardada is not None:
+            db.rollback()
+            return guardada, False, 0
+        tem_posicao = db.scalar(select(func.count()).select_from(Material)
+                                .where(Material.workspace_id == workspace_id)) or 0
+        livre = bool(db.scalar(select(func.pg_try_advisory_xact_lock(TRAVA_VISAO_GERAL, workspace_id))))
+        db.rollback()  # solta a trava de teste
+    if not tem_posicao:
+        return obter(novo_db, workspace_id), False, 0
+    return None, livre, tem_posicao
+
+
+def pre_calcular(novo_db: Callable[[], Session], workspace_id: int) -> None:
+    """Tarefa em segundo plano: calcula e guarda a leitura da versão atual. Nunca levanta."""
+    try:
+        obter(novo_db, workspace_id)
+        LOG.info("leitura pré-calculada", extra={"workspace_id": workspace_id, "estado": "pronta"})
+    except Exception as exc:  # o GET seguinte agenda de novo
+        LOG.error("pré-cálculo da visão geral falhou",
+                  extra={"workspace_id": workspace_id, "estado": "falhou", "erro_tipo": type(exc).__name__})

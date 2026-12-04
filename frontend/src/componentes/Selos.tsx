@@ -18,6 +18,11 @@ const STATUS: Record<Situacao, { icone: string; texto: string; cores: string }> 
     texto: "Abaixo do PP",
     cores: "bg-status-alerta-bg text-status-alerta-texto",
   },
+  acima_maximo: {
+    icone: "◆",
+    texto: "Acima do máximo",
+    cores: "bg-status-alerta-bg text-status-alerta-texto",
+  },
   parado: { icone: "■", texto: "Parado +180d", cores: "bg-status-parado-bg text-status-parado" },
   saudavel: { icone: "✓", texto: "Saudável", cores: "bg-verde-100 text-verde-700" },
   sem_calculo: { icone: "○", texto: "Sem cálculo", cores: "bg-creme-100 text-tinta-600" },

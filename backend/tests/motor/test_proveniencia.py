@@ -89,3 +89,16 @@ def test_dados_e_oraculos_batem_com_o_manifesto() -> None:
 def test_manifesto_nao_cita_arquivo_inexistente() -> None:
     for rel in _manifesto():
         assert (ROOT / rel).is_file(), rel
+
+
+def test_matriz_v3_em_memoria_igual_ao_arquivo_e_isolada() -> None:
+    """Opção b (04/12/2026): a matriz é lida uma vez; cada chamada recebe uma cópia."""
+    import json
+
+    from app.motor.approved_service import standard_matrix
+
+    arquivo = json.loads((ROOT / "backend/app/motor/data/approved_service_levels_v3.json").read_text(encoding="utf-8"))
+    primeira = standard_matrix()
+    assert primeira == arquivo
+    primeira["rows"].clear()
+    assert standard_matrix() == arquivo

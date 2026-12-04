@@ -258,12 +258,12 @@ function Conteudo({ analise, perfil }: { analise: AnaliseMaterial; perfil: Perfi
         <p className="mt-1 mb-3 text-corpo-s text-tinta-600">
           {rotuloDoNs(analise)}
           {analise.parameters.quantity_policy.quantum !== null &&
-            ` · arredondado por embalagem de ${analise.parameters.quantity_policy.quantum} ${analise.identity.unit}`}
+            ` · arredondado por embalagem de ${analise.parameters.quantity_policy.quantum} ${analise.identity.unit ?? ""}`}
         </p>
         <CartoesDoPerfil analise={analise} perfil={p} chave={perfil} />
       </section>
       <TabelaPerfis analise={analise} ativo={perfil} />
-      <ComoOMotorChegou perfil={p} unidade={analise.identity.unit} />
+      <ComoOMotorChegou perfil={p} unidade={analise.identity.unit ?? ""} />
       <NumerosDaAnalise analise={analise} />
       <Acoes perfil={perfil} materialId={analise.identity.id} />
     </>

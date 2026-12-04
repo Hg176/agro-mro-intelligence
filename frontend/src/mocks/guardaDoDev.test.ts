@@ -42,11 +42,19 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
   });
 
   it("misto manda as rotas do backend (e as de VITE_API_REAL); mock só as de VITE_API_REAL", () => {
-    expect(rotasReaisDoModo("misto", [])).toEqual(["/sessao", "/me", "/materials"]);
+    expect(rotasReaisDoModo("misto", [])).toEqual([
+      "/sessao",
+      "/me",
+      "/materials",
+      "/importacao",
+      "/visao-geral",
+    ]);
     expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
       "/sessao",
       "/me",
       "/materials",
+      "/importacao",
+      "/visao-geral",
       "/busca",
     ]);
     expect(rotasReaisDoModo("mock", ["/busca"])).toEqual(["/busca"]);
@@ -66,7 +74,13 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     expect(destinoNoServidorDev("/api/v1/materiais?q=1", { mockLigado: true, reais })).toBe(
       "mock_nao_interceptou",
     );
-    expect(ROTAS_NO_BACKEND).toEqual(["/sessao", "/me", "/materials"]);
+    expect(ROTAS_NO_BACKEND).toEqual([
+      "/sessao",
+      "/me",
+      "/materials",
+      "/importacao",
+      "/visao-geral",
+    ]);
   });
 });
 

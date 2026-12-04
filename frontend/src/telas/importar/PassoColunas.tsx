@@ -12,6 +12,7 @@ import { Esqueleto } from "@/componentes/Esqueleto";
 import { dataDoInstante, inteiro, TRACO } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
+import { Carregando } from "./Feedback";
 import { CONFIANCA, ESCOLHA_MANUAL, NOME_ERP } from "./textos";
 
 type Props = {
@@ -46,7 +47,8 @@ export function PassoColunas({
 }: Props) {
   if (carregando) {
     return (
-      <div role="status" aria-label="Reconhecendo as colunas" className="mt-8 flex flex-col gap-3">
+      <div className="mt-8 flex flex-col gap-3">
+        <Carregando />
         <Esqueleto className="h-12 w-full rounded-xl" />
         <Esqueleto className="h-72 w-full rounded-xl" />
       </div>
@@ -171,7 +173,7 @@ export function PassoColunas({
         <Botao variant="secundario" size="grande" onClick={aoVoltar}>
           Voltar
         </Botao>
-        <span className="flex-1" />
+        <span className="flex flex-1 justify-center">{gerandoPrevia && <Carregando />}</span>
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-tinta-600">
           <input
             type="checkbox"
