@@ -45,22 +45,21 @@ COLUNAS = (("Código", "code", "texto"), ("Local", "location", "texto"), ("Descr
 _PERIGOSOS = ("=", "+", "-", "@")
 
 
-CALCULANDO = "Calculando a sua visão geral, leva cerca de 20 segundos."
-
-
-async def _conteudo(request: Request, contexto: Contexto, tarefas: BackgroundTasks) -> dict[str, Any] | None:
+async def _conteudo(request: Request, contexto: Contexto, tarefas: BackgroundTasks
+                    ) -> tuple[dict[str, Any] | None, str]:
+    """(conteúdo, mensagem). Sem conteúdo: a mensagem "calculando" com a estimativa de tempo."""
     sm = request.app.state.sessionmaker
-    conteudo, agendar = await run_in_threadpool(servico.ler_ou_agendar, sm, contexto.workspace_id)
+    conteudo, agendar, posicoes = await run_in_threadpool(servico.ler_ou_agendar, sm, contexto.workspace_id)
     if conteudo is None and agendar:
         tarefas.add_task(servico.pre_calcular, sm, contexto.workspace_id)
-    return conteudo
+    return conteudo, servico.mensagem_calculando(posicoes)
 
 
 @router.get("", responses={202: {"description": "leitura sendo calculada"}})
 async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> Any:
-    conteudo = await _conteudo(request, contexto, tarefas)
+    conteudo, mensagem = await _conteudo(request, contexto, tarefas)
     if conteudo is None:
-        return JSONResponse(status_code=202, content={"estado": "calculando", "message": CALCULANDO},
+        return JSONResponse(status_code=202, content={"estado": "calculando", "message": mensagem},
                             background=tarefas)
     return conteudo["visao"]
 
@@ -125,10 +124,10 @@ def _br(iso: str) -> str:
 
 @router.get("/excel")
 async def excel(request: Request, contexto: Exporta, tarefas: BackgroundTasks) -> Response:
-    conteudo = await _conteudo(request, contexto, tarefas)
+    conteudo, mensagem = await _conteudo(request, contexto, tarefas)
     if conteudo is None:
         # Resposta (não exceção): só assim a tarefa agendada roda depois do 409.
-        return JSONResponse(status_code=409, content={"detail": {"code": "visao_calculando", "message": CALCULANDO}},
+        return JSONResponse(status_code=409, content={"detail": {"code": "visao_calculando", "message": mensagem}},
                             background=tarefas)
     dados, nome = await run_in_threadpool(planilha, conteudo, request.app.state.settings.APP_DISPLAY_TIMEZONE)
     return Response(

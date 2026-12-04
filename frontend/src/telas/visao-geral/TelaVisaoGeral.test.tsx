@@ -229,7 +229,7 @@ describe("Visão geral: movimentos e leitura sendo calculada", () => {
     try {
       renderizarApp(ROTA, { pagina: "?visao=calculando" });
       const aviso = await screen.findByText(
-        "Calculando a sua visão geral, leva cerca de 20 segundos.",
+        "Calculando a sua visão geral, pode levar alguns segundos.",
       );
       expect(aviso.closest("[role=status]")).not.toBeNull();
       // Esqueleto dos cartões que vão aparecer (sem números inventados).

@@ -399,6 +399,34 @@ describe("Importar dados: Dados mestres (Arquivo → Colunas → Prévia → Con
   );
 });
 
+describe("Importar dados: depois da carga", () => {
+  it(
+    "a barra superior (locais) e a Visão geral leem de novo da API",
+    async () => {
+      const lidas: string[] = [];
+      servidorMock.events.on("request:start", ({ request }) => {
+        const caminho = new URL(request.url).pathname;
+        if (request.method === "GET" && /\/api\/v1\/(me|visao-geral)$/.test(caminho))
+          lidas.push(caminho);
+      });
+      const { container } = await abrirComPainel();
+      const usuario = userEvent.setup();
+      await ateAPrevia(container, usuario);
+      await corrigirTudoMd(usuario);
+      const antes = lidas.filter((c) => c.endsWith("/me")).length;
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
+      );
+      await screen.findByRole("heading", { name: "818 posições em 3 locais" });
+      await waitFor(() =>
+        expect(lidas.filter((c) => c.endsWith("/me")).length).toBeGreaterThan(antes),
+      );
+      servidorMock.events.removeAllListeners();
+    },
+    FLUXO_LONGO,
+  );
+});
+
 describe("Importar dados: Movimentos", () => {
   it(
     "fluxo de movimentos: acrescentar × substituir com o texto das posições atuais; o modo e o mapeamento vão para a API",

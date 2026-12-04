@@ -136,7 +136,7 @@ def test_primeiro_get_calcula_em_segundo_plano(client: TestClient, app_engine: E
     r = client.get(URL, headers=cabecalhos(ws))
     assert r.status_code == 202
     assert r.json() == {"estado": "calculando",
-                        "message": "Calculando a sua visão geral, leva cerca de 20 segundos."}
+                        "message": "Calculando a sua visão geral, pode levar alguns segundos."}
     assert _linhas_do_cache(app_engine, ws) == [0]
     assert client.get(URL, headers=cabecalhos(ws)).status_code == 200
 
@@ -181,3 +181,13 @@ def test_pre_calculo_que_falha_nao_levanta_e_o_get_agenda_de_novo(
     assert client.get(URL, headers=cabecalhos(ws)).status_code == 202
     monkeypatch.setattr(visao_geral, "obter", real)
     assert pronta(client, ws).status_code == 200
+
+
+def test_estimativa_do_tempo_pelo_numero_de_posicoes() -> None:
+    from app.services.visao_geral import mensagem_calculando
+
+    assert mensagem_calculando(5) == "Calculando a sua visão geral, pode levar alguns segundos."
+    assert mensagem_calculando(1000) == "Calculando a sua visão geral, pode levar alguns segundos."  # 6,6 s
+    assert mensagem_calculando(3344) == "Calculando a sua visão geral, leva cerca de 25 segundos."  # 22,1 s
+    assert mensagem_calculando(9000) == "Calculando a sua visão geral, leva cerca de 1 minuto."  # 59,4 s
+    assert mensagem_calculando(20000) == "Calculando a sua visão geral, leva cerca de 3 minutos."  # 132 s

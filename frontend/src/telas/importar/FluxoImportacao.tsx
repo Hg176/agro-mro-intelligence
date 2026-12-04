@@ -136,6 +136,13 @@ export function FluxoImportacao({
   // Ao terminar (bem ou mal), o histórico muda: lê o painel de novo.
   useEffect(() => {
     if (estadoCarga === "concluida" || estadoCarga === "falhou") atualizarPainel();
+    if (estadoCarga === "concluida") {
+      // Os dados do espaço mudaram: a barra superior (locais, período, "Atualizado há"), a Visão
+      // geral e Materiais leem de novo da API.
+      for (const chave of [chaves.sessao, chaves.visaoGeral, chaves.todosMateriais]) {
+        void cliente.invalidateQueries({ queryKey: chave });
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estadoCarga]);
 

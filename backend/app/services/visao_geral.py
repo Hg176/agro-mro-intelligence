@@ -363,21 +363,41 @@ def _guardada(db: Session, workspace_id: int, versao: int | None) -> dict[str, A
                                                              VisaoGeralLeitura.data_version == versao))
 
 
-def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int) -> tuple[dict[str, Any] | None, bool]:
-    """(conteúdo, agendar). Conteúdo None = ainda calculando; agendar = ninguém está calculando."""
+# Tempo do cálculo por posição, medido no dev em 04/12/2026 (3.344 posições em 21,5–22,0 s;
+# tools/sintetico/medir_importacao.py). Só para a estimativa da mensagem "calculando".
+MS_POR_POSICAO = 6.6
+SEGUNDOS_POUCOS = 10
+
+
+def mensagem_calculando(posicoes: int) -> str:
+    """Estimativa pelo número de posições; abaixo de 10 s, "pode levar alguns segundos"."""
+    segundos = posicoes * MS_POR_POSICAO / 1000
+    if segundos < SEGUNDOS_POUCOS:
+        return "Calculando a sua visão geral, pode levar alguns segundos."
+    arredondado = int(-(-segundos // 5) * 5)  # para cima, de 5 em 5
+    if arredondado < 60:
+        return f"Calculando a sua visão geral, leva cerca de {arredondado} segundos."
+    minutos = int(-(-segundos // 60))
+    return f"Calculando a sua visão geral, leva cerca de {minutos} {'minuto' if minutos == 1 else 'minutos'}."
+
+
+def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int
+                   ) -> tuple[dict[str, Any] | None, bool, int]:
+    """(conteúdo, agendar, posições). Conteúdo None = ainda calculando; agendar = ninguém está
+    calculando; posições = tamanho do espaço (para a estimativa de tempo)."""
     with novo_db() as db:
         versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
         guardada = _guardada(db, workspace_id, versao)
         if guardada is not None:
             db.rollback()
-            return guardada, False
+            return guardada, False, 0
         tem_posicao = db.scalar(select(func.count()).select_from(Material)
                                 .where(Material.workspace_id == workspace_id)) or 0
         livre = bool(db.scalar(select(func.pg_try_advisory_xact_lock(TRAVA_VISAO_GERAL, workspace_id))))
         db.rollback()  # solta a trava de teste
     if not tem_posicao:
-        return obter(novo_db, workspace_id), False
-    return None, livre
+        return obter(novo_db, workspace_id), False, 0
+    return None, livre, tem_posicao
 
 
 def pre_calcular(novo_db: Callable[[], Session], workspace_id: int) -> None:
