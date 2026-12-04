@@ -108,6 +108,8 @@ function Conteudo({ dados }: { dados: VisaoGeral }) {
   const { contexto, conclusao } = dados;
   const itensA =
     conclusao?.tipo === "parado_e_abaixo_pp" ? conclusao.valores.abaixo_pp_classe_a : null;
+  // Sem nenhum valor disponível a frase é null e a faixa não aparece (nada de "—" na frase).
+  const frase = conclusao ? fraseDaConclusao(conclusao, FRASES_VISAO_GERAL) : null;
 
   return (
     <>
@@ -128,11 +130,11 @@ function Conteudo({ dados }: { dados: VisaoGeral }) {
         }
       />
 
-      {conclusao && (
+      {conclusao && frase !== null && (
         <FaixaConclusao
-          frase={fraseDaConclusao(conclusao, FRASES_VISAO_GERAL)}
+          frase={frase}
           acao={
-            conclusao.tipo === "parado_e_abaixo_pp" ? (
+            conclusao.tipo === "parado_e_abaixo_pp" && itensA !== null && itensA > 0 ? (
               <Link
                 to={linkMateriais({ filtro: "abaixo_pp", abc: "A" })}
                 className={cn(
@@ -140,7 +142,7 @@ function Conteudo({ dados }: { dados: VisaoGeral }) {
                   "border border-verde-300/50",
                 )}
               >
-                {itensA === null ? "Ver os itens A" : `Ver os ${inteiro(itensA)} itens A`}
+                {itensA === 1 ? "Ver o item A" : `Ver os ${inteiro(itensA)} itens A`}
               </Link>
             ) : null
           }

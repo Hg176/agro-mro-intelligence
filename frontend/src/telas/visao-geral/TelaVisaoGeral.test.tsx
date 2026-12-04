@@ -174,6 +174,44 @@ describe("Visão geral: com o mock", () => {
   });
 });
 
+describe("Visão geral: faixa de conclusão com valores indisponíveis", () => {
+  const comConclusao = (valores: Record<string, unknown>) =>
+    servidorMock.use(
+      http.get("/api/v1/visao-geral", () =>
+        HttpResponse.json({ ...VISAO_GERAL, conclusao: { tipo: "parado_e_abaixo_pp", valores } }),
+      ),
+    );
+
+  it("item parado indisponível: a faixa mostra só o abaixo do PP, sem traço", async () => {
+    comConclusao({
+      valor_parado: null,
+      percentual_valor_parado: null,
+      itens_parados: null,
+      posicoes_abaixo_pp: 4,
+      abaixo_pp_classe_a: 2,
+    });
+    await abrirComDados();
+    const faixa = screen.getByRole("region", { name: "Conclusão" });
+    expect(faixa).toHaveTextContent(
+      "4 posições estão abaixo do ponto de pedido, 2 delas classe A: comece por elas.",
+    );
+    expect(faixa.textContent).not.toContain("—");
+    expect(within(faixa).getByRole("link", { name: "Ver os 2 itens A" })).toBeInTheDocument();
+  });
+
+  it("nada disponível: a faixa não aparece", async () => {
+    comConclusao({
+      valor_parado: null,
+      percentual_valor_parado: null,
+      itens_parados: null,
+      posicoes_abaixo_pp: null,
+      abaixo_pp_classe_a: null,
+    });
+    await abrirComDados();
+    expect(screen.queryByRole("region", { name: "Conclusão" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Visão geral: movimentos e leitura sendo calculada", () => {
   it('"Ver movimentos" leva à aba Movimentos de Importar dados', async () => {
     await abrirComDados();
@@ -280,21 +318,57 @@ describe("Visão geral: Baixar Excel e o plano", () => {
 });
 
 describe("Visão geral: frase por conclusao.tipo", () => {
-  it("parado_e_abaixo_pp preenche com os valores; null vira traço", () => {
+  const frase = (valores: Partial<ConclusaoVisaoGeral["valores"]>) => {
     const conclusao: ConclusaoVisaoGeral = {
       tipo: "parado_e_abaixo_pp",
       valores: {
-        valor_parado: "1000" as Decimal,
+        valor_parado: null,
         percentual_valor_parado: null,
-        itens_parados: 3,
+        itens_parados: null,
         posicoes_abaixo_pp: null,
-        abaixo_pp_classe_a: 1,
+        abaixo_pp_classe_a: null,
+        ...valores,
       },
     };
-    const { container } = render(<p>{fraseDaConclusao(conclusao, FRASES_VISAO_GERAL)}</p>);
-    expect(container).toHaveTextContent(
-      "R$ 1 mil (— do estoque) estão em 3 itens sem saída há mais de 180 dias. E — posições",
+    return fraseDaConclusao(conclusao, FRASES_VISAO_GERAL);
+  };
+
+  it("com tudo disponível, a frase completa", () => {
+    const { container } = render(
+      <p>
+        {frase({
+          valor_parado: "412380" as Decimal,
+          percentual_valor_parado: "17" as Decimal,
+          itens_parados: 214,
+          posicoes_abaixo_pp: 23,
+          abaixo_pp_classe_a: 5,
+        })}
+      </p>,
     );
+    expect(container).toHaveTextContent(
+      "R$ 412 mil (17% do estoque) estão em 214 itens sem saída há mais de 180 dias. E 23 posições estão abaixo do ponto de pedido, 5 delas classe A: comece por elas.",
+    );
+  });
+
+  it("valor indisponível nunca vira traço no meio da frase: usa só o que veio", () => {
+    const { container, rerender } = render(
+      <p>{frase({ posicoes_abaixo_pp: 23, abaixo_pp_classe_a: 5 })}</p>,
+    );
+    expect(container).toHaveTextContent(
+      "23 posições estão abaixo do ponto de pedido, 5 delas classe A: comece por elas.",
+    );
+    expect(container.textContent).not.toContain("—");
+    rerender(<p>{frase({ posicoes_abaixo_pp: 2, abaixo_pp_classe_a: 0 })}</p>);
+    expect(container).toHaveTextContent("2 posições estão abaixo do ponto de pedido.");
+    rerender(<p>{frase({ posicoes_abaixo_pp: 0, abaixo_pp_classe_a: 0 })}</p>);
+    expect(container).toHaveTextContent("Nenhuma posição está abaixo do ponto de pedido agora.");
+    rerender(<p>{frase({ valor_parado: "1000" as Decimal, itens_parados: 3 })}</p>);
+    expect(container).toHaveTextContent("R$ 1 mil estão em 3 itens sem saída há mais de 180 dias.");
+    expect(container.textContent).not.toContain("—");
+  });
+
+  it("sem nenhum valor disponível não há frase", () => {
+    expect(frase({})).toBeNull();
   });
 
   it("código desconhecido não quebra: sem frase", () => {
