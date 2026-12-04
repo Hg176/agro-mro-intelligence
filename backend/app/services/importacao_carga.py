@@ -20,7 +20,8 @@ Regras da carga (decisões registradas no prompt da tarefa I, 04/12/2026):
 - MD: ausente grava NULL (é a declaração nova do MD, não mantém o antigo). LT declarado vai para
   planning_parameters.lead_time_days com lead_time_source=master_data, a não ser que a origem
   atual seja customer_manual (prevalece). LT ausente não mexe no parâmetro e não cria 15.
-  Parâmetro criado vazio quando não existe (sem padrão de R, NS ou cenário).
+  Parâmetro criado quando não existe, sem padrão de R nem de cenário. NS: sem valor e sem origem,
+  grava service_level_source="default" (matriz V3; decisão do Hugo, 04/12/2026).
 - Movimentos: posição inexistente nasce sem descrição e sem unidade ("sem dados mestres"). A
   direção vem dos códigos padrão (external_system "standard"); o ERP escolhido fica no arquivo.
 - Demonstração: mais de 10 SKUs distintos (code) no espaço depois da carga → bloqueada.
@@ -137,6 +138,10 @@ def _aplicar_md(db: Session, workspace_id: int, linhas: list) -> tuple[int, int,
         if p is None:
             p = PlanningParameter(workspace_id=workspace_id, material_id=m.id)
             db.add(p)
+        if p.service_level is None and p.service_level_source is None:
+            # NS não vem no MD: origem "default" = matriz V3 (decisão do Hugo, 04/12/2026), visível
+            # como padrão e trocável na tela de NS. NS gravado (com ou sem origem) não é tocado.
+            p.service_level_source = "default"
         if v["lead_time_days"] is not None and p.lead_time_source != "customer_manual":
             p.lead_time_days, p.lead_time_source = v["lead_time_days"], "master_data"
     db.flush()

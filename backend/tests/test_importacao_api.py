@@ -517,8 +517,9 @@ def test_fluxo_completo_md_movimentos_e_analise(client: TestClient, ws: int, app
         "X", "agro_mro_default", 3, "agro_mro_default")
     assert (um.lt, um.lead_time_source, um.md_lt) == (15, "master_data", 15)
     assert (tres.lt, tres.lead_time_source, tres.md_lt) == (None, None, None)  # sem LT: nada de 15
+    # Sem R nem cenário padrão; NS sem valor entra pela matriz V3 (origem "default", decisão de 04/12).
     assert (um.review_period_days, um.service_level, um.service_level_source, um.selected_scenario) == (
-        None, None, None, None)  # parâmetro vazio, sem padrão
+        None, None, "default", None)
 
     # Todas as posições com MD têm movimento: na V3, um membro da coorte (mesmo período) sem base de
     # consumo bloqueia o ABC da coorte inteira (abc_cohort_incomplete) e, sem ABC, não há NS.
@@ -531,12 +532,6 @@ def test_fluxo_completo_md_movimentos_e_analise(client: TestClient, ws: int, app
                                    "WHERE workspace_id = :w AND code = '000009'"), {"w": ws}).one()
         assert (sem_md.short_description, sem_md.unit, sem_md.unit_source) == (None, None, None)
         ids = dict(conn.execute(text("SELECT code, id FROM materials WHERE workspace_id = :w"), {"w": ws}).all())
-    # NS: a importação não define origem (decisão de 30/11: origem nula não cai na matriz). Para
-    # ver a regra da unidade, o teste marca a origem "default" (entra na matriz V3), como os
-    # testes da análise.
-    with app_engine.begin() as conn:
-        conn.execute(text("UPDATE planning_parameters SET service_level_source = 'default' WHERE workspace_id = :w"),
-                     {"w": ws})
 
     def analise(mid: int):
         return client.post(f"/api/v1/materials/{mid}/analysis", headers=cabecalhos(ws), json={})
@@ -545,6 +540,7 @@ def test_fluxo_completo_md_movimentos_e_analise(client: TestClient, ws: int, app
     assert com_un.status_code == 200, com_un.text
     pp = com_un.json()["scenarios"]["engine"]["reorder_point"]
     assert pp["state"] == "available" and pp["value"] is not None
+    assert com_un.json()["parameters"]["service_level"]["source"] == "agro_mro_v3"
     sem_un = analise(ids["000002"]).json()
     for familia in ("safety_stock", "reorder_point", "maximum_stock"):
         campo = sem_un["scenarios"]["engine"][familia]
@@ -553,6 +549,17 @@ def test_fluxo_completo_md_movimentos_e_analise(client: TestClient, ws: int, app
     sem_md_r = analise(ids["000009"])
     assert sem_md_r.status_code == 422
     assert {i["code"] for i in sem_md_r.json()["detail"]["issues"]} == {"missing_date"}
+
+
+def test_ns_gravado_nao_e_trocado_pelo_padrao(client: TestClient, ws: int, app_engine: Engine) -> None:
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md_linhas(2)))).status_code == 202
+    with app_engine.begin() as conn:
+        conn.execute(text("UPDATE planning_parameters SET service_level = 0.95, service_level_source = 'customer' "
+                          "WHERE material_id = (SELECT min(id) FROM materials)"))
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md_linhas(2)), "de-novo.csv")).status_code == 202
+    with app_engine.connect() as conn:
+        fontes = conn.execute(text("SELECT service_level_source FROM planning_parameters ORDER BY material_id")).scalars()
+        assert list(fontes) == ["customer", "default"]
 
 
 def test_movimentos_append_reimportar_e_replace(client: TestClient, ws: int, app_engine: Engine) -> None:
