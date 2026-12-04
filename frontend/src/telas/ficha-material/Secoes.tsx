@@ -127,7 +127,7 @@ export function Indicadores({ ficha }: { ficha: FichaMaterial }) {
             <CartaoKpi
               key={i.chave}
               rotulo={i.rotulo}
-              valor={valorDoIndicador(campo, ficha.identity.unit, i.unidade, i.casas)}
+              valor={valorDoIndicador(campo, ficha.identity.unit ?? "", i.unidade, i.casas)}
               motivo={textoDoMotivo(campo.reason)}
             />
           );
@@ -213,7 +213,7 @@ export function CadastroTecnico() {
 
 export function DadosMestres({ ficha }: { ficha: FichaMaterial }) {
   const md = ficha.master_data;
-  const un = ficha.identity.unit;
+  const un = ficha.identity.unit ?? "";
   const dias = (v: string | number) => `${comoDecimal(v)} dias`;
   const quantidade = (v: string | number) => `${comoDecimal(v)} ${un}`;
   const politica = md.quantity_policy;
@@ -362,8 +362,8 @@ export function PreviaNoCatalogo({ ficha }: { ficha: FichaMaterial }) {
           </b>
           <span className="text-corpo-s tabular-nums text-tinta-600">
             {ficha.identity.code} · Saldo{" "}
-            {saldo.value === null ? TRACO : `${decimal(saldo.value)} ${ficha.identity.unit}`} · PP{" "}
-            {pp?.value != null ? decimal(pp.value) : "NC"}
+            {saldo.value === null ? TRACO : `${decimal(saldo.value)} ${ficha.identity.unit ?? ""}`}{" "}
+            · PP {pp?.value != null ? decimal(pp.value) : "NC"}
           </span>
         </div>
       </div>

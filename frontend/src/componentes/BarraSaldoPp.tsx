@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 const COR_BARRA: Record<Situacao, string> = {
   ruptura: "bg-status-ruptura",
   abaixo_pp: "bg-status-alerta",
+  acima_maximo: "bg-status-alerta",
   parado: "bg-status-parado",
   saudavel: "bg-verde-700",
   sem_calculo: "bg-tinta-300",

@@ -69,24 +69,68 @@ export const CONFIANCA: Record<ConfiancaColuna, { texto: string; classe: string 
   nenhuma: { texto: "— Sem coluna", classe: "bg-creme-100 text-tinta-600" },
 };
 
-export const MODOS: {
+export type ModoDaTela = {
   id: ModoImportacao;
   titulo: string;
   descricao: (atuais: number | null) => string;
-}[] = [
+};
+
+/**
+ * Modos por carga. Dados mestres só acrescentam e atualizam (substituir só existe para
+ * Movimentos, D03-A02); Movimentos acrescentam ou substituem a tabela inteira.
+ */
+export const MODOS: Record<"master_data" | "movements", ModoDaTela[]> = {
+  master_data: [
+    {
+      id: "append",
+      titulo: "Acrescentar e atualizar",
+      descricao: () =>
+        "Novas posições entram; as que já existem recebem os dados do arquivo. Nada é apagado.",
+    },
+  ],
+  movements: [
+    {
+      id: "append",
+      titulo: "Acrescentar",
+      descricao: () =>
+        "Os movimentos do arquivo entram. Uma linha que já veio numa carga anterior do mesmo arquivo não se repete.",
+    },
+    {
+      id: "replace",
+      titulo: "Substituir tudo",
+      descricao: (atuais) =>
+        `Todos os movimentos atuais saem e ficam só os do arquivo${atuais === null ? "" : ` (as ${inteiro(atuais)} posições continuam)`}. Os arquivos e as cargas anteriores ficam guardados.`,
+    },
+  ],
+};
+
+/** Textos que mudam com o tipo de carga. */
+export const TEXTOS_CARGA: Record<
+  "master_data" | "movements",
   {
-    id: "append",
-    titulo: "Acrescentar e atualizar",
-    descricao: () =>
-      "Novas posições entram; as que já existem recebem os dados do arquivo. Nada é apagado.",
+    arraste: string;
+    titulo: string;
+    precisa: string[];
+    opcional: string;
+    concluido: string;
+  }
+> = {
+  master_data: {
+    arraste: "Arraste a planilha de dados mestres aqui",
+    titulo: "Uma linha por material em cada local",
+    precisa: ["Código do material", "Local", "Descrição"],
+    opcional:
+      "Opcional: unidade, datas e saldos, preço médio, criticidade, comprabilidade e lead time",
+    concluido: "Dados mestres importados",
   },
-  {
-    id: "replace",
-    titulo: "Substituir tudo",
-    descricao: (atuais) =>
-      `${atuais === null ? "As posições atuais saem" : `As ${inteiro(atuais)} posições atuais saem`} e ficam só as do arquivo. Simulações ligadas a posições removidas são arquivadas.`,
+  movements: {
+    arraste: "Arraste a planilha de movimentos aqui",
+    titulo: "Uma linha por movimento",
+    precisa: ["Código do material", "Local", "Data", "Entrada ou saída", "Quantidade"],
+    opcional: "Opcional: o código do tipo de movimento no ERP",
+    concluido: "Movimentos importados",
   },
-];
+};
 
 export const STATUS_CARGA: Record<StatusCarga, { texto: string; classe: string }> = {
   completed: { texto: "✓ Concluída", classe: "bg-verde-100 text-verde-700" },
@@ -102,6 +146,6 @@ export const STATUS_CARGA: Record<StatusCarga, { texto: string; classe: string }
 
 /** Aviso antecipado (o backend valida de verdade). */
 export const LIMITE_ARQUIVO_BYTES = 15 * 1024 * 1024;
-export const EXTENSOES_ACEITAS = [".xlsx", ".xls", ".csv"];
-export const AVISO_FORMATO = "Formato não aceito. Envie .xlsx, .xls ou .csv.";
+export const EXTENSOES_ACEITAS = [".xlsx", ".csv", ".txt"];
+export const AVISO_FORMATO = "Formato não aceito. Envie .xlsx, .csv ou .txt.";
 export const AVISO_TAMANHO = "O arquivo passa do limite de 15 MB.";

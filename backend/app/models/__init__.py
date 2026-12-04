@@ -1,6 +1,13 @@
 """Modelos do produto. Importar este pacote registra todas as tabelas em Base.metadata
 (o Alembic e o guarda de workspace dependem disso)."""
 
+from app.models.importacao import (
+    ImportColumnMapping,
+    ImportFile,
+    ImportFileCorrection,
+    ImportLoad,
+    VisaoGeralLeitura,
+)
 from app.models.material import (
     Material,
     MaterialImage,
@@ -22,4 +29,9 @@ __all__ = [
     "WorkspaceMember",
     "UserSession",
     "LoginAttempt",
+    "ImportFile",
+    "ImportFileCorrection",
+    "ImportColumnMapping",
+    "ImportLoad",
+    "VisaoGeralLeitura",
 ]

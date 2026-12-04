@@ -51,7 +51,7 @@ type Props = {
 export function Movigrama({ analise, perfil }: Props) {
   const [tabelaAberta, setTabelaAberta] = useState(false);
   const idTabela = useId();
-  const unidade = analise.identity.unit;
+  const unidade = analise.identity.unit ?? "";
   const dias = analise.trail.daily;
   const ultimo = dias.at(-1) ?? null;
 

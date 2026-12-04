@@ -62,11 +62,13 @@ export type OrigemDeclarada = "customer" | "agro_mro_default";
 
 /**
  * Situação da posição (selo de status com cor + ícone + texto):
- * ● ruptura · ▲ abaixo_pp · ■ parado · ✓ saudavel · ○ sem_calculo.
- * Rota nova: o protótipo só tem status/below_reorder_point soltos; a situação consolidada
- * é decidida pelo backend.
+ * ● ruptura · ▲ abaixo_pp · ◆ acima_maximo · ■ parado · ✓ saudavel · ○ sem_calculo.
+ * Decidida pelo backend (app/services/visao_geral.py, predicados AM-EST-001 / AM-REP-001 /
+ * AM-EST-002 do protótipo). acima_maximo = saldo acima do estoque máximo (aprovado pelo Hugo,
+ * 04/12/2026). "parado" depende da regra de item parado (pendente com o Sander).
  */
-export type Situacao = "ruptura" | "abaixo_pp" | "parado" | "saudavel" | "sem_calculo";
+export type Situacao =
+  "ruptura" | "abaixo_pp" | "acima_maximo" | "parado" | "saudavel" | "sem_calculo";
 
 /** Criticidade escrita do cadastro. Protótipo: Material.criticality (App.tsx, schemas.py MaterialIn). */
 export type Criticidade = "critical" | "strategic" | "noncritical";
@@ -364,13 +366,16 @@ export type Posicao = {
   material_id: number;
   code: string;
   location: string;
-  /** Nome do local para exibir (ex.: "Almox. central"). */
+  /** Nome do local para exibir (ex.: "Almox. central"). Sem cadastro de locais, é o código. */
   location_name: string;
-  short_description: string;
-  unit: string;
+  /** null = posição criada só pelos movimentos (sem dados mestres). */
+  short_description: string | null;
+  /** null = sem unidade declarada (sem padrão; ES/PP/EM ficam sem cálculo). */
+  unit: string | null;
   group_1: string | null;
   group_2: string | null;
-  criticality: Criticidade;
+  /** null = criticidade escrita ainda não importada. */
+  criticality: Criticidade | null;
   /** Saldo final oficial do MD (D-05). null = sem saldo informado (não é zero). */
   stock_quantity: Decimal | null;
   /** PP efetivo. null = sem cálculo (motivo em motivo_situacao). */
@@ -518,8 +523,15 @@ export type EtapaImplantacao = {
 };
 
 /**
- * Resposta de GET /api/v1/visao-geral. Rota nova, a criar no backend
- * (versão enxuta de GET /approved-math/dashboard do protótipo).
+ * GET /api/v1/visao-geral enquanto a leitura da versão atual dos dados é calculada em segundo
+ * plano (logo depois de uma carga): HTTP 202. A tela mostra a mensagem e consulta de novo.
+ */
+export type VisaoGeralCalculando = { estado: "calculando"; message: string };
+
+/**
+ * Resposta 200 de GET /api/v1/visao-geral (app/api/visao_geral.py; versão enxuta de
+ * GET /approved-math/dashboard do protótipo). Tudo pronto do backend, com o motivo quando
+ * um indicador está indisponível.
  */
 export type VisaoGeral = {
   contexto: {
@@ -1148,8 +1160,8 @@ export type AnaliseMaterial = {
     id: number;
     code: string;
     location: string;
-    unit: string;
-    description: string;
+    unit: string | null;
+    description: string | null;
     /** O mesmo SKU nos locais do workspace (filtro "Local"). */
     locations: { material_id: number; location: string; current: boolean }[];
   };
@@ -1321,8 +1333,10 @@ export type FichaMaterial = {
     id: number;
     code: string;
     location: string;
-    unit: string;
-    short_description: string;
+    unit: string | null;
+    short_description: string | null;
+    /** Origem da unidade, como a do XYZ (customer = declarada na importação). */
+    unit_source: "customer" | "not_declared" | "legacy_unconfirmed";
     locations: { material_id: number; location: string; current: boolean }[];
   };
   /** Cadastro técnico ainda não importado: null com motivo (a tela mostra o estado vazio). */

@@ -22,7 +22,9 @@ const COLUNAS: ColumnDef<Posicao, unknown>[] = [
     header: "Material",
     cell: ({ row }) => (
       <>
-        <div className="font-semibold text-tinta-900">{row.original.short_description}</div>
+        <div className="font-semibold text-tinta-900">
+          {row.original.short_description ?? "Sem dados mestres"}
+        </div>
         <div className="text-corpo-s text-tinta-500">{codigoEmBlocos(row.original.code)}</div>
       </>
     ),
@@ -39,7 +41,7 @@ const COLUNAS: ColumnDef<Posicao, unknown>[] = [
       <BarraSaldoPp
         saldo={row.original.stock_quantity}
         pontoPedido={row.original.reorder_point}
-        unidade={row.original.unit}
+        unidade={row.original.unit ?? ""}
         fracao={row.original.fracao_barra_saldo_pp}
         situacao={row.original.situacao}
         className="w-[150px] font-semibold"
@@ -57,7 +59,7 @@ const COLUNAS: ColumnDef<Posicao, unknown>[] = [
     cell: ({ row }) => (
       <Link
         to={linkMateriais({ q: row.original.code })}
-        aria-label={`Abrir ${row.original.short_description}, ${row.original.location_name}`}
+        aria-label={`Abrir ${row.original.short_description ?? row.original.code}, ${row.original.location_name}`}
         className="grid size-11 place-items-center rounded-md text-tinta-500 hover:bg-verde-50 hover:text-verde-700"
       >
         <ChevronRight aria-hidden="true" className="size-[18px]" />

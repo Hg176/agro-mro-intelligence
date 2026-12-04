@@ -19,6 +19,8 @@ pillow==13.0.0
 python-multipart==0.0.34
 # Senha: Argon2id (login com workspace, 01/12/2026).
 argon2-cffi==25.1.0
+# Importação de planilhas (.xlsx) e Excel da Visão geral.
+openpyxl==3.1.5
 # Transitivas
 argon2-cffi-bindings==26.2.0
 cffi==2.1.1
@@ -26,6 +28,7 @@ annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 click==8.5.1
+et_xmlfile==2.0.0
 greenlet==3.5.6
 h11==0.16.0
 idna==3.20

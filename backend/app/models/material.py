@@ -33,6 +33,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -60,8 +61,12 @@ class Material(WorkspaceScoped, Timestamps, Base):
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     code: Mapped[str] = mapped_column(String(80), nullable=False)
     location: Mapped[str] = mapped_column(String(80), nullable=False)
-    short_description: Mapped[str] = mapped_column(String(180), nullable=False)
-    unit: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Anuláveis desde a 0005: posição criada por movimento sem Dados mestres fica sem descrição e
+    # sem unidade; unidade ausente no MD fica NULL, SEM padrão (decisão do Hugo, 04/12/2026).
+    short_description: Mapped[str | None] = mapped_column(String(180))
+    unit: Mapped[str | None] = mapped_column(String(20))
+    # Origem da unidade: customer (declarada na importação) ou NULL (sem unidade).
+    unit_source: Mapped[str | None] = mapped_column(String(30))
 
 
 class MaterialMasterData(WorkspaceScoped, Timestamps, Base):
@@ -93,7 +98,14 @@ class Movement(WorkspaceScoped, Timestamps, Base):
     __tablename__ = "movements"
     __table_args__ = (
         _fk_material(),
+        ForeignKeyConstraint(
+            ["workspace_id", "import_load_id"], ["import_loads.workspace_id", "import_loads.id"],
+            ondelete="RESTRICT",
+        ),
         Index("ix_movements_workspace_material_day", "workspace_id", "material_id", "occurred_on"),
+        # Reimportar o mesmo arquivo não duplica (fingerprint por linha, D03-A04).
+        Index("uq_movements_workspace_id_fingerprint", "workspace_id", "fingerprint", unique=True,
+              postgresql_where=text("fingerprint IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
@@ -109,6 +121,8 @@ class Movement(WorkspaceScoped, Timestamps, Base):
     external_type: Mapped[str | None] = mapped_column(String(60))
     mapping_version: Mapped[int | None] = mapped_column(Integer)
     fingerprint: Mapped[str | None] = mapped_column(String(64))
+    # Recibo da carga que inseriu o movimento (NULL nos anteriores à 0005).
+    import_load_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class PlanningParameter(WorkspaceScoped, Timestamps, Base):
@@ -121,6 +135,9 @@ class PlanningParameter(WorkspaceScoped, Timestamps, Base):
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     material_id: Mapped[int] = mapped_column(Integer, nullable=False)
     lead_time_days: Mapped[int | None] = mapped_column(Integer)
+    # Origem do LT: master_data (propagado da importação) ou customer_manual (prevalece). NULL:
+    # origem não registrada (anterior à 0005) ou sem LT.
+    lead_time_source: Mapped[str | None] = mapped_column(String(30))
     service_level: Mapped[Decimal | None] = mapped_column(Percentual)
     service_level_source: Mapped[str | None] = mapped_column(String(30))
     review_period_days: Mapped[int | None] = mapped_column(Integer)

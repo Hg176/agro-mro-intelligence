@@ -1,0 +1,92 @@
+# Importação de planilhas e Visão geral (operação)
+
+Como funciona a importação de Dados mestres e Movimentos, onde ficam os arquivos, como ler um
+recibo e o que muda no deploy. Código: `backend/app/importacao/` (leitor, campos, normalização),
+`backend/app/services/importacao.py`, `importacao_carga.py`, `visao_geral.py` e as rotas em
+`backend/app/api/importacao.py` e `visao_geral.py` (migração `0005`).
+
+## 1. Fluxo
+
+1. **Enviar** (`POST /api/v1/importacao/arquivos`, multipart `arquivo`, `dataset`, `erp`): o
+   arquivo é lido e **guardado**, mesmo quando a leitura recusa (estado `recusado`, com o motivo).
+2. **Colunas** (`GET …/arquivos/{id}/colunas`): reconhecimento automático pelos apelidos ou o
+   mapeamento lembrado do mesmo dataset + ERP.
+3. **Prévia** (`POST …/previa`) e **correções** (`PUT …/correcoes`): normaliza todas as linhas,
+   até 100 erros por linha. Nada vai para `materials` ou `movements`.
+4. **Confirmar** (`POST …/confirmar {modo}`): **tudo ou nada**, numa transação só, com recibo em
+   `import_loads`. A Visão geral da versão nova é calculada **em segundo plano** logo depois da
+   resposta; até ficar pronta, `GET /api/v1/visao-geral` responde 202 `calculando`.
+
+Formatos: `.xlsx` (só a aba aberta é lida), `.csv` e `.txt` (UTF-8 ou Latin-1; separador `;`,
+`,`, tab ou `|`). `.xls` e `.xlsm` são recusados com o motivo ("Salve como .xlsx ou .csv").
+
+## 2. Limites
+
+| Limite | Valor | O que acontece acima |
+|---|---|---|
+| Tamanho do arquivo | 15 MiB | 413 `arquivo_grande` antes de ler (nada guardado) |
+| Linhas de dados | 200.000 | recusado com motivo (arquivo guardado) |
+| Colunas | 200 | recusado com motivo |
+| Casas decimais | 4 | erro na linha (a coluna é NUMERIC(18,4); o banco arredondaria em silêncio) |
+| Demonstração | 10 SKUs distintos (code) no espaço | recibo `blocked`, nada aplicado |
+
+Medido no dev (3.344 posições, 50.000 movimentos, 4 de dezembro de 2026):
+- confirmar o MD leva de 2,2 a 2,4 s;
+- confirmar os movimentos leva de 6,1 a 6,3 s;
+- o pré-cálculo da Visão geral, em segundo plano, leva de 21,5 a 22,0 s;
+- a Visão geral lida do cache responde em 0,04 s.
+
+Para medir de novo, use `tools/sintetico/medir_importacao.py`.
+
+## 3. Onde ficam os arquivos (dado de cliente)
+
+`UPLOAD_DIR/importacoes/{workspace_id}/{uuid}{ext}`. O nome original fica só no banco
+(`import_files.original_name`); o caminho (`storage_key`) nunca sai na API. **São planilhas do
+cliente, com dado real**: mesmo cuidado das fotos e do dump do banco.
+- Entram no backup de `UPLOAD_DIR`.
+- Nunca vão para issue, log, print ou teste.
+- Não há exclusão automática. A retenção segue a regra de "preservar até revisão explícita"
+  (CONTEXTO §9.5).
+- Os logs (`agro_mro.importacao`) só levam `arquivo_id`, `carga_id`, `dataset`, número de linhas
+  e estado. Nunca conteúdo de célula, nome de material ou nome do arquivo.
+
+## 4. Tudo ou nada e como ler um recibo
+
+Cada confirmação gera uma linha em `import_loads` (o `carga_id` da API é `public_id`):
+
+| `estado` | O que significa | O que foi aplicado |
+|---|---|---|
+| `completed` | carga gravada; `data_version_antes` → `data_version_depois` | tudo |
+| `blocked` | havia linha com erro (até 100 em `erros`) ou o limite da demonstração | **nada** |
+| `failed` | exceção no meio; `motivo` traz o tipo da exceção (sem traceback) | **nada** (rollback) |
+
+`linhas_recebidas = inseridas + atualizadas + duplicadas` (`duplicadas` são as linhas de
+movimento que já tinham entrado antes: o fingerprint é por arquivo + número da linha).
+
+- **`blocked`**: corrija na prévia (ou na origem) e confirme de novo. O mesmo arquivo pode ser
+  confirmado depois de corrigido.
+- **`failed`**: confira o estado (`SELECT estado, motivo FROM import_loads WHERE public_id = …`)
+  e o log `agro_mro.importacao` com o mesmo `carga_id` antes de tentar de novo.
+- **500 `carga_nao_registrada`**: a carga falhou e nem o recibo da falha gravou. Há log ERROR com
+  o `carga_id`. Nada foi aplicado.
+- **Nunca há nova tentativa automática** (D12). Confirmar o mesmo arquivo duas vezes responde 409
+  `arquivo_ja_confirmado` com o `carga_id` existente.
+- **Substituir** (só Movimentos) apaga os movimentos ativos do espaço. Os arquivos e os recibos
+  antigos continuam guardados (AM-05).
+
+## 5. Visão geral (cache)
+
+`visao_geral_leituras` guarda uma leitura por (espaço, `data_version`). Cada carga `completed`
+sobe `workspaces.data_version` e agenda o cálculo (FastAPI BackgroundTasks, no mesmo processo).
+- Se o processo cair no meio, o próximo GET vê que ninguém está calculando (advisory lock livre)
+  e agenda de novo.
+- Falha no cálculo só gera log ERROR em `agro_mro.visao_geral`; o GET seguinte tenta de novo.
+- Leituras de versões antigas são apagadas ao gravar a nova.
+
+## 6. Nota de deploy (Nginx da VPS)
+
+O Nginx da VPS (ramo `feat/deploy-vps`) tem `client_max_body_size 6m`, pensado para as fotos.
+A importação aceita até 15 MiB: o upload passa pelo Nginx antes de chegar à API e seria cortado
+com 413. É preciso um `location` próprio para `/api/v1/importacao/arquivos`, com
+`client_max_body_size 16m` (15 MiB + o envelope multipart). Isso mora no ramo de deploy e não foi
+alterado aqui.

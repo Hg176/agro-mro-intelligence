@@ -23,7 +23,7 @@ export function pontuar(q: string): { posicao: PosicaoBusca; pontos: number }[] 
 
   const achados: { posicao: PosicaoBusca; pontos: number }[] = [];
   for (const p of POSICOES) {
-    const nd = semAcento(p.short_description);
+    const nd = semAcento(p.short_description ?? "");
     const indiceCodigo = p.code.indexOf(digitos);
     let pontos = 0;
     if (soNumero && indiceCodigo >= 0) pontos = indiceCodigo === 0 ? 100 : 80;
@@ -38,7 +38,7 @@ export function pontuar(q: string): { posicao: PosicaoBusca; pontos: number }[] 
         posicao: {
           material_id: p.material_id,
           code: p.code,
-          short_description: p.short_description,
+          short_description: p.short_description ?? p.code,
           location_name: p.location_name,
           situacao: p.situacao,
           classe: p.abc ?? "NC",

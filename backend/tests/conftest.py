@@ -116,8 +116,13 @@ def alembic_downgrade(revision: str) -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def migrated_schema() -> None:
-    """Esquema do zero, só por Alembic, como agro_owner."""
+def migrated_schema(owner_engine: Engine) -> None:
+    """Esquema do zero, só por Alembic, como agro_owner.
+
+    Esvazia as tabelas antes do downgrade: a sessão anterior pode ter deixado dados que um
+    downgrade recusa de propósito (ex.: a 0005 não inventa unidade para voltar unit a NOT NULL).
+    """
+    _truncate_all(owner_engine)
     alembic_downgrade("base")
     alembic_upgrade("head")
 

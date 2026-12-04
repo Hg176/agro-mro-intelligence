@@ -9,13 +9,18 @@ import { useState } from "react";
 
 import type { ModoImportacao, PreviaImportacao, ProgressoCarga } from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
-import { inteiro, larguraDoPercentual, percentual } from "@/lib/formato";
+import { inteiro } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 
-import { MODOS } from "./textos";
+import { EtapasConfirmacao, type FaseConfirmacao } from "./Feedback";
+import type { ModoDaTela } from "./textos";
 
 type Props = {
+  dataset: "master_data" | "movements";
+  /** Fase da confirmação (null = ainda não confirmou). */
+  fase: FaseConfirmacao | null;
+  modos: ModoDaTela[];
   previa: PreviaImportacao;
   posicoesAtuais: number | null;
   modo: ModoImportacao;
@@ -105,6 +110,9 @@ function ValorEditavel({
 }
 
 export function PassoPrevia({
+  dataset,
+  fase,
+  modos,
   previa,
   posicoesAtuais,
   modo,
@@ -118,7 +126,6 @@ export function PassoPrevia({
   aoVoltar,
   aoConfirmar,
 }: Props) {
-  const largura = larguraDoPercentual(progresso?.percentual ?? null);
   const falhou = progresso?.estado === "falhou";
 
   return (
@@ -137,8 +144,7 @@ export function PassoPrevia({
               : `${inteiro(previa.com_erro)} ${previa.com_erro === 1 ? "linha pede" : "linhas pedem"} correção`}
           </h3>
           <p className="mt-1 text-corpo-s text-tinta-600">
-            Corrija aqui mesmo ou deixe como está: linhas com erro não entram, e o resto é importado
-            normalmente.
+            Corrija aqui mesmo. Enquanto houver linha com erro, nada é importado: é tudo ou nada.
           </p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse">
@@ -204,79 +210,56 @@ export function PassoPrevia({
         </div>
       )}
 
-      <fieldset className="m-0 border-0 p-0">
-        <legend className="p-0 text-[13px] leading-[18px] font-semibold">
-          O que fazer com o que já está no sistema?
-        </legend>
-        <div className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
-          {MODOS.map((o) => {
-            const ativo = o.id === modo;
-            return (
-              <label
-                key={o.id}
-                className={cn(
-                  "flex cursor-pointer gap-3 rounded-xl px-[18px] py-4",
-                  ativo ? "border-2 border-verde-700 bg-verde-50" : "border border-borda bg-branco",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="modo-importacao"
-                  checked={ativo}
-                  disabled={gravando}
-                  onChange={() => aoMudarModo(o.id)}
-                  className="m-0 mt-0.5 size-5 shrink-0 accent-verde-700"
-                />
-                <span className="flex flex-col font-semibold">
-                  {o.titulo}
-                  <span className="text-corpo-s font-normal text-tinta-600">
-                    {o.descricao(posicoesAtuais)}
-                  </span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
-
-      {progresso && (gravando || falhou) && (
-        <div
-          role={falhou ? "alert" : "status"}
-          aria-live="polite"
-          className={cn(
-            "rounded-xl border px-6 py-5",
-            falhou ? "border-status-ruptura bg-status-ruptura-bg" : "border-borda bg-creme-100",
-          )}
-        >
-          {falhou ? (
-            <>
-              <p className="font-semibold text-status-ruptura-texto">
-                A importação não foi concluída
-              </p>
-              <p className="mt-1 text-corpo-s text-tinta-900">{progresso.motivo}</p>
-            </>
-          ) : (
-            <>
-              <div className="flex justify-between gap-3 tabular-nums">
-                <span className="font-semibold">
-                  Gravando {inteiro(progresso.gravadas)} de {inteiro(progresso.total)} posições…
-                </span>
-                <span className="text-tinta-600">{percentual(progresso.percentual)}</span>
-              </div>
-              <div aria-hidden="true" className="mt-2.5 h-2 rounded-[4px] bg-borda">
-                {largura && (
-                  <div
-                    className="h-2 rounded-[4px] bg-verde-700 motion-safe:transition-[width] motion-safe:duration-200"
-                    style={{ width: largura }}
+      {modos.length === 1 ? (
+        <p className="rounded-xl bg-creme-100 px-[18px] py-4 text-corpo-s text-tinta-600">
+          <b className="font-semibold text-tinta-900">{modos[0]!.titulo}:</b>{" "}
+          {modos[0]!.descricao(posicoesAtuais)}
+        </p>
+      ) : (
+        <fieldset className="m-0 border-0 p-0">
+          <legend className="p-0 text-[13px] leading-[18px] font-semibold">
+            O que fazer com o que já está no sistema?
+          </legend>
+          <div className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
+            {modos.map((o) => {
+              const ativo = o.id === modo;
+              return (
+                <label
+                  key={o.id}
+                  className={cn(
+                    "flex cursor-pointer gap-3 rounded-xl px-[18px] py-4",
+                    ativo
+                      ? "border-2 border-verde-700 bg-verde-50"
+                      : "border border-borda bg-branco",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="modo-importacao"
+                    checked={ativo}
+                    disabled={gravando}
+                    onChange={() => aoMudarModo(o.id)}
+                    className="m-0 mt-0.5 size-5 shrink-0 accent-verde-700"
                   />
-                )}
-              </div>
-              <p className="mt-2.5 text-corpo-s text-tinta-600">
-                Pode continuar usando o sistema. Se algo falhar, nada é gravado.
-              </p>
-            </>
-          )}
-        </div>
+                  <span className="flex flex-col font-semibold">
+                    {o.titulo}
+                    <span className="text-corpo-s font-normal text-tinta-600">
+                      {o.descricao(posicoesAtuais)}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+
+      {fase !== null && <EtapasConfirmacao fase={fase} linhas={previa.prontas} dataset={dataset} />}
+
+      {falhou && progresso?.motivo && (
+        <p role="alert" className="text-corpo-m font-medium text-status-ruptura-texto">
+          {progresso.motivo}
+        </p>
       )}
 
       {erroConfirmacao && (
@@ -290,12 +273,14 @@ export function PassoPrevia({
           Voltar
         </Botao>
         <span className="min-w-[200px] flex-1 text-right text-corpo-s text-tinta-600">
-          Tudo ou nada: se algo falhar, nada é gravado.
+          {previa.com_erro > 0
+            ? "Corrija as linhas com erro para confirmar."
+            : "Tudo ou nada: se algo falhar, nada é gravado."}
         </span>
         <AcaoProtegida permissao="importar">
           <Botao
             size="grande"
-            disabled={gravando}
+            disabled={gravando || previa.com_erro > 0}
             aria-busy={gravando || undefined}
             onClick={aoConfirmar}
           >

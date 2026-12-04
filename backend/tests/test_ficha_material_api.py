@@ -53,6 +53,8 @@ def test_oraculos_do_laboratorio(client: TestClient, lab: dict) -> None:
     assert d["identity"] == {
         "id": lab[1], "code": "000100", "location": "ALMOX-01", "unit": "UN",
         "short_description": d["identity"]["short_description"],
+        # Massa do laboratório grava a unidade direto, sem origem (anterior à importação).
+        "unit_source": "legacy_unconfirmed",
         "locations": [{"material_id": lab[1], "location": "ALMOX-01", "current": True},
                       {"material_id": lab[6], "location": "ALMOX-02", "current": False}],
     }
@@ -202,3 +204,23 @@ def test_leitura_nao_grava_nada(client: TestClient, lab: dict, owner_engine: Eng
     for mid in (lab[1], lab[6]):
         assert _get(client, lab["workspace"], mid).status_code == 200
     assert contagens() == antes
+
+
+def test_posicao_sem_unidade_e_sem_descricao_abre_com_origem(client: TestClient, app_engine: Engine) -> None:
+    """Desde a 0005, posição criada por movimento (sem MD) não tem descrição nem unidade."""
+    from sqlalchemy.orm import Session
+
+    from app.models import Material
+    from tests.sessao_teste import criar_espaco
+
+    with Session(app_engine) as db:
+        ws = criar_espaco(db)
+        m = Material(workspace_id=ws, code="000777", location="1001", short_description=None, unit=None)
+        db.add(m)
+        db.commit()
+        mid = m.id
+    r = _get(client, ws, mid)
+    assert r.status_code == 200, r.text
+    ident = r.json()["identity"]
+    assert (ident["unit"], ident["unit_source"], ident["short_description"]) == (None, "not_declared", None)
+    assert r.json()["availability"]["state"] == "unavailable"

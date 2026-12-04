@@ -15,15 +15,19 @@ import { inteiro, tamanhoDeArquivo } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 
+import { ProgressoEnvio } from "./Feedback";
+
 import {
   AVISO_FORMATO,
   AVISO_TAMANHO,
   ERPS,
   EXTENSOES_ACEITAS,
   LIMITE_ARQUIVO_BYTES,
+  TEXTOS_CARGA,
 } from "./textos";
 
 type Props = {
+  dataset: "master_data" | "movements";
   erp: ErpOrigem;
   aoMudarErp: (erp: ErpOrigem) => void;
   arquivo: ArquivoRecebido | null;
@@ -41,6 +45,7 @@ function avisoDoArquivo(arquivo: File): string | null {
 }
 
 export function PassoArquivo({
+  dataset,
   erp,
   aoMudarErp,
   arquivo,
@@ -52,9 +57,10 @@ export function PassoArquivo({
   const idAviso = useId();
   const [aviso, setAviso] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
+  const [fracao, setFracao] = useState(0);
 
   const envio = useMutation({
-    mutationFn: (f: File) => enviarPlanilha(f, "master_data", erp),
+    mutationFn: (f: File) => enviarPlanilha(f, dataset, erp, setFracao),
     onSuccess: aoReceber,
   });
 
@@ -63,6 +69,7 @@ export function PassoArquivo({
     const problema = avisoDoArquivo(f);
     setAviso(problema);
     envio.reset();
+    setFracao(0);
     if (!problema) envio.mutate(f);
   };
 
@@ -143,42 +150,44 @@ export function PassoArquivo({
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <AcaoProtegida permissao="importar" className="w-full items-stretch">
-              <button
-                type="button"
-                aria-describedby={erro ? idAviso : undefined}
-                aria-busy={envio.isPending || undefined}
-                onClick={() => entrada.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setArrastando(true);
-                }}
-                onDragLeave={() => setArrastando(false)}
-                onDrop={soltar}
-                className={cn(
-                  "flex min-h-60 w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed p-8 text-tinta-900",
-                  arrastando ? "border-verde-700 bg-verde-100" : "border-verde-300 bg-verde-50",
-                )}
-              >
-                <span className="grid size-14 place-items-center rounded-[14px] border border-borda bg-branco">
-                  <Upload aria-hidden="true" className="size-[26px] text-verde-700" />
-                </span>
-                <span className="text-titulo-s">
-                  {envio.isPending
-                    ? "Lendo a planilha…"
-                    : "Arraste a planilha de dados mestres aqui"}
-                </span>
-                <span className="text-corpo-s text-tinta-600">
-                  ou{" "}
-                  <span className="font-semibold text-verde-700 underline">
-                    escolha o arquivo no computador
+            {envio.isPending ? (
+              <div className="flex min-h-60 w-full flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-verde-300 bg-verde-50 p-8">
+                <ProgressoEnvio fracao={fracao} />
+              </div>
+            ) : (
+              <AcaoProtegida permissao="importar" className="w-full items-stretch">
+                <button
+                  type="button"
+                  aria-describedby={erro ? idAviso : undefined}
+                  aria-busy={envio.isPending || undefined}
+                  onClick={() => entrada.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setArrastando(true);
+                  }}
+                  onDragLeave={() => setArrastando(false)}
+                  onDrop={soltar}
+                  className={cn(
+                    "flex min-h-60 w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed p-8 text-tinta-900",
+                    arrastando ? "border-verde-700 bg-verde-100" : "border-verde-300 bg-verde-50",
+                  )}
+                >
+                  <span className="grid size-14 place-items-center rounded-[14px] border border-borda bg-branco">
+                    <Upload aria-hidden="true" className="size-[26px] text-verde-700" />
                   </span>
-                </span>
-                <span className="mt-1.5 text-xs text-tinta-600">
-                  .xlsx, .xls ou .csv · até 15 MB · vírgula ou ponto, tanto faz
-                </span>
-              </button>
-            </AcaoProtegida>
+                  <span className="text-titulo-s">{TEXTOS_CARGA[dataset].arraste}</span>
+                  <span className="text-corpo-s text-tinta-600">
+                    ou{" "}
+                    <span className="font-semibold text-verde-700 underline">
+                      escolha o arquivo no computador
+                    </span>
+                  </span>
+                  <span className="mt-1.5 text-xs text-tinta-600">
+                    .xlsx, .csv ou .txt · até 15 MB · vírgula ou ponto, tanto faz
+                  </span>
+                </button>
+              </AcaoProtegida>
+            )}
             <input
               ref={entrada}
               type="file"
@@ -216,29 +225,27 @@ export function PassoArquivo({
       >
         <p className="text-rotulo uppercase text-ouro-700">O que a planilha precisa ter</p>
         <h3 id="t-colunas-precisa" className="mt-2 text-titulo-s">
-          Uma linha por material em cada local
+          {TEXTOS_CARGA[dataset].titulo}
         </h3>
         <ul className="m-0 mt-4 flex list-none flex-col gap-2.5 p-0 text-sm leading-5">
-          {["Código do material", "Descrição", "Local (centro e depósito)", "Preço unitário"].map(
-            (item) => (
-              <li key={item} className="flex gap-2.5">
-                <Check
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-verde-700"
-                  strokeWidth={2.5}
-                />
-                {item}
-              </li>
-            ),
-          )}
+          {TEXTOS_CARGA[dataset].precisa.map((item) => (
+            <li key={item} className="flex gap-2.5">
+              <Check
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-verde-700"
+                strokeWidth={2.5}
+              />
+              {item}
+            </li>
+          ))}
           <li className="flex gap-2.5 text-tinta-600">
             <Minus aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            Opcional: grupo de material e criticidade
+            {TEXTOS_CARGA[dataset].opcional}
           </li>
         </ul>
         <p className="mt-4 text-corpo-s text-tinta-600">
-          Não precisa renomear nada. A gente reconhece as colunas do SAP, TOTVS e Senior e você
-          confere no próximo passo.
+          Não precisa renomear nada: a gente sugere as colunas e você confere no próximo passo. Se
+          você ligar as colunas uma vez, lembramos para as próximas cargas do mesmo ERP.
         </p>
       </aside>
     </div>

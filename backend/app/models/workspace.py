@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Identity, Integer, String, Text, func
+from sqlalchemy import CheckConstraint, Identity, Integer, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -28,6 +28,8 @@ class Workspace(Base):
     # Estado do plano (CONTEXTO §16.1, só os três desta etapa). SEM padrão: quem cria o
     # workspace diz o estado. A mudança pela cobrança fica para o passo do Asaas.
     plan_state: Mapped[str] = mapped_column(Text, nullable=False)
+    # Versão dos dados do espaço: sobe 1 a cada carga completed (chave do cache da Visão geral).
+    data_version: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DataHoraUTC, server_default=func.now(), nullable=False
     )

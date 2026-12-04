@@ -278,7 +278,7 @@ export const VISAO_GERAL: VisaoGeral = {
  * ?mock=vazio: espaço sem dados importados. Nada vira zero: os indicadores ficam
  * indisponíveis com motivo e a conclusão não existe (null).
  */
-const SEM_DADOS = { estado: "indisponivel", motivo: "Sem dados importados" } as const;
+const SEM_DADOS = { estado: "indisponivel", motivo: "Nenhum dado importado ainda" } as const;
 
 export const VISAO_GERAL_VAZIA: VisaoGeral = {
   contexto: { posicoes: 0, locais: 0, leitura_em: VISAO_GERAL.contexto.leitura_em, periodo: null },
