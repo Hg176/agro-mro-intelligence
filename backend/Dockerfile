@@ -40,8 +40,11 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 # tem o X-Forwarded-For ignorado.
 # --no-access-log: o log de acesso do uvicorn mostra a URL com valores e a query string
 # (docs/operacao/monitoramento.md); a linha de acesso é do middleware RequestId.
-# 2 workers: o bloqueio de tentativas de login fica no banco, então a contagem é única.
+# Workers: pela variável WEB_CONCURRENCY (o uvicorn lê quando não há --workers). Padrão 1; o
+# compose de produção fixa "1" (pré-cálculo da Visão geral em BackgroundTasks; ver o comentário
+# lá). O bloqueio de tentativas de login fica no banco, então mais workers não mudaria a contagem.
+ENV WEB_CONCURRENCY=1
 CMD ["uvicorn", "--factory", "app.main:create_app", \
-     "--host", "0.0.0.0", "--port", "8000", "--workers", "2", \
+     "--host", "0.0.0.0", "--port", "8000", \
      "--proxy-headers", "--forwarded-allow-ips", "172.30.0.1", \
      "--no-server-header", "--no-access-log"]

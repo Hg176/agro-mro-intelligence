@@ -77,6 +77,12 @@ services:
       APP_DISPLAY_TIMEZONE: America/Cuiaba
       # Produção usa log JSON (docs/operacao/monitoramento.md). Não é segredo.
       LOG_FORMATO: json
+      # UM processo do uvicorn (lido pelo uvicorn; o CMD do Dockerfile não passa --workers).
+      # O pré-cálculo da Visão geral roda em BackgroundTasks dentro do processo que respondeu a
+      # carga; com um worker só, a mesma memória serve o cache de planilha da importação e não há
+      # dois processos disputando o cálculo. Antes de aumentar: mover o pré-cálculo para uma fila
+      # (decisão pendente do Hugo, docs/operacao/importacao.md).
+      WEB_CONCURRENCY: "1"
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"

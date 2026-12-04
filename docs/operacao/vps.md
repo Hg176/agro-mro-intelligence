@@ -129,6 +129,26 @@ Renovação automática (timer do certbot) pelo webroot `/var/www/certbot`; o ho
 `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` recarrega o Nginx. Conferir:
 `sudo certbot renew --dry-run` e `sudo certbot certificates`.
 
+### Atualizar o site do Nginx (quando o template mudar)
+
+O deploy (`deploy.sh`, como `deploy`) não mexe no Nginx do host. Quando
+`infra/nginx/agro-mro.conf.template` ou `infra/nginx/snippets/` mudarem, depois do deploy, como
+`hugo` (pede a senha do sudo):
+
+```bash
+ssh -t agro-hugo
+cd /srv/agro-mro/app
+sudo cp /etc/nginx/sites-available/agro-mro.conf /root/agro-mro.conf.antes-$(date +%F)
+sudo cp infra/nginx/snippets/*.conf /etc/nginx/snippets/
+DOMINIO="$(grep '^DOMINIO=' .env | cut -d= -f2)"   # o .env é do deploy: se não ler, digite o domínio
+DOMINIO="$DOMINIO" envsubst '${DOMINIO}' < infra/nginx/agro-mro.conf.template \
+  | sudo tee /etc/nginx/sites-available/agro-mro.conf >/dev/null
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+`nginx -t` falhou? Nada foi recarregado: volte a cópia (`sudo cp /root/agro-mro.conf.antes-<data>
+/etc/nginx/sites-available/agro-mro.conf`) e veja o erro.
+
 ## 5. Deploy falhou
 
 O `deploy.sh` para no primeiro erro e diz em qual passo. Nada é desfeito sozinho.
@@ -188,6 +208,8 @@ incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de inci
 | V-D | Espaço "Agro MRO" e o usuário dono (Hugo) criados pelo Hugo com `app.cli` (senha digitada por ele, via `--senha-stdin`); login no navegador conferido por ele. | Desativar o usuário pelo `app.cli` (nunca apagar linha à mão). |
 | V-8 | `/etc/systemd/system/agro-backup.{service,timer}` (cópia de `infra/vps/systemd/`, roda como `deploy`, todo dia 06:15 UTC ± 5 min, `Persistent=true`). Primeiro backup manual 2026-12-03: dump 42.695 bytes + tar das fotos (0 arquivos), `SHA256SUMS` OK, `ULTIMO_OK` escrito; R2 ainda não configurado (só cópia local). `testar_restauracao.sh`: 11 tabelas + fotos iguais, banco de prova apagado. `db_restore_drill.sh` contra a produção: 11 tabelas com contagem e conteúdo iguais, banco de prova apagado. Disco: 5,4 GB de 96 GB usados. | `systemctl disable --now agro-backup.timer`, `rm /etc/systemd/system/agro-backup.*`, `systemctl daemon-reload`. Os backups em `/srv/agro-mro/backups` ficam (apagar só de propósito). |
 | V-9 | SSH fechado para root: `00-agro.conf` com `PermitRootLogin no` e `AllowUsers hugo deploy` (cópia anterior em `/root/00-agro.conf.antes-v9`); `sshd -t` ok antes do restart, com sessão root aberta e reversão automática se o `deploy` não entrasse. Testado em conexões novas: `agro-hugo` e `agro-deploy` entram, `agro-root` recusado (`Permission denied (publickey)`). | Pelo terminal do hPanel (root): `cp /root/00-agro.conf.antes-v9 /etc/ssh/sshd_config.d/00-agro.conf && sshd -t && systemctl restart ssh`. |
+
+| V-11 | (04/12/2026, PR da importação) Nginx: `location = /api/v1/importacao/arquivos` com `client_max_body_size 16m` (o resto do site segue 6m). API com um worker (`WEB_CONCURRENCY: "1"` no compose; o CMD do Dockerfile deixou de passar `--workers 2`). Migração 0005 (importação e cache da Visão geral) entra pelo `deploy.sh`. Testado fora da VPS: `nginx -t` e, num container `nginx:1.24`, 10 MB na rota de envio passam (502 sem API), 17 MB → 413, 10 MB em fotos e na prévia → 413; imagem da API sobe com um processo. | Nginx: voltar a cópia `/root/agro-mro.conf.antes-<data>` e `nginx -t && systemctl reload nginx`. Workers: `WEB_CONCURRENCY` no compose. A 0005 só volta com downgrade do Alembic (perde as tabelas da importação; antes, backup). |
 
 **Estado final (03/12/2026):** app no ar em `https://srv2231099.hstgr.cloud`; só 22/80/443 abertas;
 SSH só por chave, sem root; backup diário local 06:15 UTC com restauração testada.

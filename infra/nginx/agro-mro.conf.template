@@ -59,8 +59,8 @@ server {
     root /srv/agro-mro/www;
     index index.html;
 
-    # Fotos dos materiais vão até 5 MB. Quando a importação de planilhas chegar (até 15 MiB),
-    # aumentar aqui (de preferência só no location da rota de importação).
+    # Padrão do site: as fotos dos materiais vão até 5 MB. Só o envio de planilha tem limite
+    # maior (location próprio abaixo).
     client_max_body_size 6m;
 
     include snippets/agro-seguranca.conf;
@@ -69,6 +69,14 @@ server {
     location = /api/v1/sessao {
         limit_req zone=login burst=10 nodelay;
         limit_req_status 429;
+        include snippets/agro-proxy.conf;
+    }
+
+    # Envio de planilha (Importar dados): até 15 MiB no backend + o envelope multipart. Só esta
+    # rota (POST multipart); as demais de /api/v1/importacao seguem com o limite do site.
+    # A API lê o corpo em blocos e recusa acima de 15 MiB com 413 antes de guardar.
+    location = /api/v1/importacao/arquivos {
+        client_max_body_size 16m;
         include snippets/agro-proxy.conf;
     }
 
