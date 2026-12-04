@@ -294,3 +294,182 @@ def test_arquivo_de_outro_espaco_404(client: TestClient, ws: int, outro: int) ->
     inexistente = "00000000-0000-0000-0000-000000000000"
     assert client.get(f"{URL}/arquivos/{inexistente}/colunas", headers=cabecalhos(ws)).status_code == 404
     assert client.get(f"{URL}/arquivos/nao-e-uuid/colunas", headers=cabecalhos(ws)).status_code == 404
+
+
+# --- confirmar (tudo ou nada) -------------------------------------------------------------------
+
+def preparar(client: TestClient, wid: int, conteudo: bytes, nome: str = "md.csv", dataset: str = "master_data",
+             erp: str = "outro", mapeamento: dict | None = None) -> str:
+    r = enviar(client, wid, conteudo, nome, dataset, erp)
+    assert r.status_code == 201, r.text
+    aid = r.json()["arquivo_id"]
+    assert previa(client, wid, aid, mapeamento).status_code == 200
+    return aid
+
+
+def confirmar(client: TestClient, wid: int, aid: str, modo: str = "append", papel: str = "dono"):
+    return client.post(f"{URL}/arquivos/{aid}/confirmar", headers=cabecalhos(wid, papel), json={"modo": modo})
+
+
+def contagens(engine: Engine, wid: int) -> dict[str, int]:
+    with engine.connect() as conn:
+        out = {t: conn.execute(text(f"SELECT count(*) FROM {t} WHERE workspace_id = :w"), {"w": wid}).scalar_one()
+               for t in ("materials", "material_master_data", "planning_parameters", "movements")}
+        out["data_version"] = conn.execute(text("SELECT data_version FROM workspaces WHERE id = :w"),
+                                           {"w": wid}).scalar_one()
+    return out
+
+
+def _explode(*_a: Any, **_k: Any) -> dict:
+    raise RuntimeError("falha simulada")
+
+
+def test_confirmar_md_grava_e_le_o_recibo(client: TestClient, ws: int, app_engine: Engine) -> None:
+    aid = preparar(client, ws, csv_bytes(md_linhas(3)))
+    r = confirmar(client, ws, aid)
+    assert r.status_code == 202, r.text
+    carga_id = r.json()["carga_id"]
+    p = client.get(f"{URL}/cargas/{carga_id}", headers=cabecalhos(ws)).json()
+    assert p == {"carga_id": carga_id, "estado": "concluida", "gravadas": 3, "total": 3, "percentual": "100",
+                 "resumo": {"posicoes": 3, "locais": 1, "nomes_locais": ["1001"], "valor_estoque": "375",
+                            "sem_preco": 0},
+                 "motivo": None}
+    assert contagens(app_engine, ws) == {"materials": 3, "material_master_data": 3, "planning_parameters": 3,
+                                         "movements": 0, "data_version": 1}
+    with app_engine.connect() as conn:
+        rec = conn.execute(text("SELECT estado, inseridas, atualizadas, duplicadas, recusadas, linhas_recebidas, "
+                                "data_version_antes, data_version_depois FROM import_loads")).one()
+        assert tuple(rec) == ("completed", 3, 0, 0, 0, 3, 0, 1)
+        assert conn.execute(text("SELECT estado FROM import_files")).scalar_one() == "confirmado"
+    painel = client.get(URL, headers=cabecalhos(ws)).json()
+    assert painel["conclusao"] is None and painel["posicoes_atuais"] == 3
+    h = painel["historico"][0]
+    assert (h["id"], h["dataset"], h["arquivo"], h["modo"], h["status"], h["linhas"]) == (
+        carga_id, "master_data", "md.csv", "append", "completed", 3)
+    assert h["por"] == "Pessoa T." and h["recebida_em"].endswith("Z")
+
+
+def test_confirmar_duas_vezes_409_com_a_mesma_carga(client: TestClient, ws: int, app_engine: Engine) -> None:
+    aid = preparar(client, ws, csv_bytes(md_linhas(2)))
+    primeira = confirmar(client, ws, aid).json()["carga_id"]
+    r = confirmar(client, ws, aid)
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "arquivo_ja_confirmado" and r.json()["detail"]["carga_id"] == primeira
+    assert contagens(app_engine, ws)["data_version"] == 1
+    assert previa(client, ws, aid).status_code == 409
+
+
+def test_replace_em_dados_mestres_422(client: TestClient, ws: int) -> None:
+    aid = preparar(client, ws, csv_bytes(md_linhas(1)))
+    r = confirmar(client, ws, aid, "replace")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "modo_invalido"
+
+
+def test_confirmar_sem_previa_409(client: TestClient, ws: int) -> None:
+    aid = enviar(client, ws, csv_bytes(md_linhas(1))).json()["arquivo_id"]
+    assert confirmar(client, ws, aid).json()["detail"]["code"] == "previa_ausente"
+
+
+def test_tudo_ou_nada_uma_linha_ruim_em_mil(client: TestClient, ws: int, app_engine: Engine) -> None:
+    linhas = md_linhas(1000)
+    linhas[500][7] = "-3"  # preço negativo, linha 501 da planilha
+    aid = preparar(client, ws, csv_bytes(linhas))
+    antes = contagens(app_engine, ws)
+    r = confirmar(client, ws, aid)
+    assert r.status_code == 422
+    det = r.json()["detail"]
+    assert det["code"] == "carga_bloqueada" and len(det["erros"]) == 1
+    assert det["erros"][0]["linha"] == 501 and det["erros"][0]["campo"] == "average_price"
+    assert contagens(app_engine, ws) == antes
+    p = client.get(f"{URL}/cargas/{det['carga_id']}", headers=cabecalhos(ws)).json()
+    assert p["estado"] == "falhou" and "nenhuma foi aplicada" in p["motivo"]
+    with app_engine.connect() as conn:
+        assert tuple(conn.execute(text("SELECT estado, recusadas FROM import_loads")).one()) == ("blocked", 1)
+        assert conn.execute(text("SELECT estado FROM import_files")).scalar_one() == "lido"
+    # Corrigida a linha, o mesmo arquivo entra.
+    client.put(f"{URL}/arquivos/{aid}/correcoes", headers=cabecalhos(ws),
+               json={"linha": 501, "campo": "average_price", "valor": "3"})
+    assert confirmar(client, ws, aid).status_code == 202
+    assert contagens(app_engine, ws)["materials"] == 1000
+
+
+def test_falha_injetada_depois_do_insert_nao_grava_nada(client: TestClient, ws: int, app_engine: Engine,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import importacao_carga
+
+    aid = preparar(client, ws, csv_bytes(md_linhas(5)))
+    monkeypatch.setattr(importacao_carga, "resumo", _explode)
+    r = confirmar(client, ws, aid)
+    assert r.status_code == 500
+    det = r.json()["detail"]
+    assert det["code"] == "carga_falhou" and "falha simulada" not in r.text and "Traceback" not in r.text
+    assert contagens(app_engine, ws) == {"materials": 0, "material_master_data": 0, "planning_parameters": 0,
+                                         "movements": 0, "data_version": 0}
+    with app_engine.connect() as conn:
+        rec = conn.execute(text("SELECT public_id, estado, motivo FROM import_loads")).one()
+        assert rec.public_id == det["carga_id"] and rec.estado == "failed" and "RuntimeError" in rec.motivo
+        assert conn.execute(text("SELECT estado FROM import_files")).scalar_one() == "lido"
+    p = client.get(f"{URL}/cargas/{det['carga_id']}", headers=cabecalhos(ws)).json()
+    assert p["estado"] == "falhou"
+
+
+def test_falha_sem_conseguir_registrar(client: TestClient, ws: int, app_engine: Engine,
+                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import importacao_carga
+
+    class SemBanco:
+        def __enter__(self) -> None:
+            raise RuntimeError("banco fora")
+
+        def __exit__(self, *_a: Any) -> None:
+            return None
+
+    real = importacao_carga.confirmar
+
+    def sem_registro(db: Any, _novo_db: Any, *resto: Any) -> str:
+        return real(db, SemBanco, *resto)
+
+    aid = preparar(client, ws, csv_bytes(md_linhas(2)))
+    monkeypatch.setattr(importacao_carga, "resumo", _explode)
+    monkeypatch.setattr(importacao_carga, "confirmar", sem_registro)
+    r = confirmar(client, ws, aid)
+    assert r.status_code == 500
+    assert r.json()["detail"]["code"] == "carga_nao_registrada"
+    with app_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM import_loads")).scalar_one() == 0
+    assert contagens(app_engine, ws)["materials"] == 0
+
+
+def test_demonstracao_acima_de_10_skus_bloqueada(client: TestClient, app_engine: Engine) -> None:
+    with Session(app_engine) as db:
+        wid = criar_espaco(db, "Demo", plano="demonstracao")
+        db.commit()
+    aid = preparar(client, wid, csv_bytes(md_linhas(11)))
+    r = confirmar(client, wid, aid)
+    assert r.status_code == 422
+    det = r.json()["detail"]
+    assert det["code"] == "carga_bloqueada" and det["message"].startswith("A demonstração aceita até 10 itens")
+    assert contagens(app_engine, wid)["materials"] == 0
+    aid = preparar(client, wid, csv_bytes(md_linhas(10)))
+    assert confirmar(client, wid, aid).status_code == 202
+
+
+def test_carga_e_confirmacao_de_outro_espaco_404(client: TestClient, ws: int, outro: int) -> None:
+    aid = preparar(client, ws, csv_bytes(md_linhas(1)))
+    r = confirmar(client, outro, aid)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "arquivo_nao_encontrado"
+    carga_id = confirmar(client, ws, aid).json()["carga_id"]
+    r = client.get(f"{URL}/cargas/{carga_id}", headers=cabecalhos(outro))
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "carga_nao_encontrada"
+    assert client.get(f"{URL}/cargas/xyz", headers=cabecalhos(ws)).status_code == 404
+    assert client.get(URL, headers=cabecalhos(outro)).json()["historico"] == []
+    assert len(client.get(URL, headers=cabecalhos(ws)).json()["historico"]) == 1
+
+
+def test_leitura_e_somente_leitura_nao_confirmam(client: TestClient, ws: int, app_engine: Engine) -> None:
+    aid = preparar(client, ws, csv_bytes(md_linhas(1)))
+    assert confirmar(client, ws, aid, papel="leitura").status_code == 403
+    with app_engine.begin() as conn:
+        conn.execute(text("UPDATE workspaces SET plan_state = 'somente_leitura' WHERE id = :w"), {"w": ws})
+    assert confirmar(client, ws, aid).status_code == 403
+    assert client.get(URL, headers=cabecalhos(ws, "leitura")).status_code == 200

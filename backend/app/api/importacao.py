@@ -29,6 +29,7 @@ from app.api.upload import ler_arquivo
 from app.db.base import get_db
 from app.importacao.leitor import LIMITE_BYTES
 from app.services import importacao as servico
+from app.services import importacao_carga as carga
 from app.services.imagens_material import Armazenamento
 from app.services.importacao import ErroImportacao
 
@@ -129,6 +130,28 @@ def corrigir(arquivo_id: str, corpo: CorrecaoIn, request: Request, contexto: Imp
     try:
         return servico.corrigir(db, _disco(request), contexto.workspace_id, contexto.user_id, arquivo_id,
                                 corpo.linha, corpo.campo, corpo.valor)
+    except ErroImportacao as exc:
+        raise _erro(exc) from None
+    finally:
+        db.rollback()
+
+
+@router.post("/arquivos/{arquivo_id}/confirmar", status_code=202)
+def confirmar(arquivo_id: str, corpo: ConfirmarIn, request: Request, contexto: Importa, db: Banco) -> dict[str, Any]:
+    try:
+        carga_id = carga.confirmar(db, request.app.state.sessionmaker, _disco(request), contexto.workspace_id,
+                                   contexto.user_id, contexto.plan_state, arquivo_id, corpo.modo)
+    except ErroImportacao as exc:
+        raise _erro(exc) from None
+    finally:
+        db.rollback()
+    return {"carga_id": carga_id}
+
+
+@router.get("/cargas/{carga_id}")
+def progresso(carga_id: str, contexto: Membro, db: Banco) -> dict[str, Any]:
+    try:
+        return carga.progresso(db, contexto.workspace_id, carga_id)
     except ErroImportacao as exc:
         raise _erro(exc) from None
     finally:

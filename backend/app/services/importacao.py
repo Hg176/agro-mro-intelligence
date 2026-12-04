@@ -52,7 +52,7 @@ PASTA = "importacoes"
 LIMITE_ERROS = 100
 LIMITE_HISTORICO = 20
 _EXTENSAO = re.compile(r"\.[a-z0-9]{1,8}")
-_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+UUID_PUBLICO = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 EXIBICAO_DIRECAO = {"IN": "Entrada", "OUT": "Saída"}
 EXIBICAO_REFERENCIA = {"before_first_day": "antes", "after_first_day": "depois"}
 
@@ -133,7 +133,7 @@ CACHE = _CachePlanilhas()
 # --- arquivo ------------------------------------------------------------------------------------
 
 def arquivo_do_espaco(db: Session, workspace_id: int, arquivo_id: str, *, travar: bool = False) -> ImportFile:
-    if not _UUID.fullmatch(arquivo_id or ""):
+    if not UUID_PUBLICO.fullmatch(arquivo_id or ""):
         raise _nao_encontrado()
     consulta = select(ImportFile).where(ImportFile.workspace_id == workspace_id, ImportFile.public_id == arquivo_id)
     if travar:
@@ -303,7 +303,7 @@ def validar_mapeamento(dataset: str, colunas_arquivo: list[str], mapeamento: dic
     return resultado
 
 
-def _correcoes(db: Session, arq: ImportFile) -> dict[tuple[int, str], str]:
+def correcoes_do_arquivo(db: Session, arq: ImportFile) -> dict[tuple[int, str], str]:
     return {(c.linha, c.campo): c.valor for c in db.scalars(select(ImportFileCorrection).where(
         ImportFileCorrection.workspace_id == arq.workspace_id, ImportFileCorrection.arquivo_id == arq.id))}
 
@@ -358,7 +358,7 @@ def previa(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, a
     _exigir_lido(db, arq)
     planilha = planilha_do_arquivo(disco, arq)
     valido = validar_mapeamento(arq.dataset, planilha.colunas, mapeamento)
-    _, resultado = avaliar(arq.dataset, planilha, valido, _correcoes(db, arq))
+    _, resultado = avaliar(arq.dataset, planilha, valido, correcoes_do_arquivo(db, arq))
     arq.mapeamento = valido
     if lembrar:
         salvar = {k: v for k, v in valido.items() if v is not None}
@@ -393,7 +393,7 @@ def corrigir(db: Session, disco: Armazenamento, workspace_id: int, user_id: int,
         set_={"valor": valor, "corrigido_por": user_id, "updated_at": func.now()},
     ))
     db.flush()
-    _, resultado = avaliar(arq.dataset, planilha, dict(arq.mapeamento), _correcoes(db, arq))
+    _, resultado = avaliar(arq.dataset, planilha, dict(arq.mapeamento), correcoes_do_arquivo(db, arq))
     db.commit()
     LOG.info("correção", extra={"arquivo_id": arq.public_id, "dataset": arq.dataset,
                                 "linhas": resultado["linhas_lidas"], "estado": "correcao"})
