@@ -1,4 +1,6 @@
 """Exact approved matrix and explicit manual/private/legacy provenance."""
+import copy
+import functools
 import json
 from pathlib import Path
 from .approved_quantity import decimal_value
@@ -6,8 +8,13 @@ from .approved_quantity import decimal_value
 VERSION = "agro-mro-approved-service-v3-1.0.0"
 
 
-def standard_matrix():
+@functools.lru_cache(maxsize=1)
+def _standard_matrix_loaded():
     return json.loads((Path(__file__).parent / "data/approved_service_levels_v3.json").read_text(encoding="utf-8"))
+
+
+def standard_matrix():
+    return copy.deepcopy(_standard_matrix_loaded())
 
 
 def resolve_approved_service(*, stored_value=None, stored_source=None, pqr=None, abc=None, xyz=None,
