@@ -28,27 +28,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Material
-from app.motor.analysis_context import prepare_analysis
-from app.motor.approved_material_sheet import project_sheet
 from app.motor.approved_temporal import build_temporal
 from app.services import imagens_material
 from app.services.analise_material import (
-    CENARIOS,
-    NOME_CENARIO,
     MaterialNaoEncontrado,
-    _calcular,
     _campo,
     _dec,
-    _dependencias,
     _disponivel,
     _fmt,
-    _servico,
-    _situacao,
     _texto,
     carregar_populacao,
     com_unidade,
     numero,
 )
+from app.services.leitura_posicoes import ler_posicao
 
 VERSAO = "agro-mro-ficha-material-1.0.0"
 INDICADORES = ("average_daily_consumption", "daily_demand_std_dev", "tmea_days", "average_stock",
@@ -72,15 +65,6 @@ def _declarado(valor: Any, *, origem: str = "customer") -> dict:
     return {"value": numero(valor) if not isinstance(valor, str) else valor,
             "state": "zero" if (not isinstance(valor, str) and valor == 0) else "available",
             "source": origem, "reason": None}
-
-
-def _perfil_salvo(parameter) -> dict:
-    salvo = getattr(parameter, "selected_scenario", None)
-    if salvo in CENARIOS:
-        return {"value": salvo, "name": NOME_CENARIO[salvo], "source": "planning_parameter", "reason": None}
-    # Ausente (ou valor que não é perfil): lê no Motor, e a origem diz que é o padrão de leitura.
-    return {"value": "engine", "name": NOME_CENARIO["engine"], "source": "reading_default",
-            "reason": "saved_profile_missing" if salvo is None else "saved_profile_unknown"}
 
 
 def _regua(limites: dict, saldo: dict) -> dict:
@@ -196,11 +180,10 @@ def ficha(db: Session, workspace_id: int, material_id: int) -> dict:
 
 
 def montar_ficha(pop, material, imagens: list[dict]) -> dict:
-    master = pop.masters.get(material.id)
-    parameter = pop.parameters.get(material.id)
-    classes = pop.classes[material.id]
-    perfil = _perfil_salvo(parameter)
-    context = prepare_analysis(material, master, pop.grouped[material.id], parameter)
+    # Mesma leitura da Visão geral (RB-LEI-03): app.services.leitura_posicoes.
+    leitura = ler_posicao(pop, material)
+    master, parameter, classes = leitura.master, leitura.parameter, leitura.classes
+    perfil, context = leitura.perfil, leitura.context
 
     md = {
         "initial_stock": _declarado(getattr(master, "initial_stock", None)),
@@ -255,14 +238,9 @@ def montar_ficha(pop, material, imagens: list[dict]) -> dict:
                                   "emphasis": False}],
         }
 
-    service = _servico(parameter, master, classes, None)
-    deps = _dependencias(pop, material)
-    read, physical_only = _calcular(context, material, master, parameter, classes, service, deps,
-                                    perfil["value"], None)
-    sheet = project_sheet(read, {"short_description": material.short_description})
-    fields = sheet["fields"]
+    service, read, physical_only = leitura.service, leitura.read, leitura.physical_only
+    sheet, fields, situacao = leitura.sheet, leitura.fields, leitura.situacao
     r = read.result
-    situacao = _situacao(fields)
     origins = r["analysis_context"]["effective_parameter_origins"]
     for nome in ("lead_time_days", "lead_time_std_dev", "review_period_days"):
         o = origins.get(nome, {})
