@@ -45,7 +45,7 @@ COLUNAS = (("Código", "code", "texto"), ("Local", "location", "texto"), ("Descr
 _PERIGOSOS = ("=", "+", "-", "@")
 
 
-CALCULANDO = "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos."
+CALCULANDO = "Calculando a sua visão geral, leva cerca de 20 segundos."
 
 
 async def _conteudo(request: Request, contexto: Contexto, tarefas: BackgroundTasks) -> dict[str, Any] | None:

@@ -9,13 +9,17 @@ import { useState } from "react";
 
 import type { ModoImportacao, PreviaImportacao, ProgressoCarga } from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
-import { inteiro, larguraDoPercentual, percentual } from "@/lib/formato";
+import { inteiro } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 
+import { EtapasConfirmacao, type FaseConfirmacao } from "./Feedback";
 import type { ModoDaTela } from "./textos";
 
 type Props = {
+  dataset: "master_data" | "movements";
+  /** Fase da confirmação (null = ainda não confirmou). */
+  fase: FaseConfirmacao | null;
   modos: ModoDaTela[];
   previa: PreviaImportacao;
   posicoesAtuais: number | null;
@@ -106,6 +110,8 @@ function ValorEditavel({
 }
 
 export function PassoPrevia({
+  dataset,
+  fase,
   modos,
   previa,
   posicoesAtuais,
@@ -120,7 +126,6 @@ export function PassoPrevia({
   aoVoltar,
   aoConfirmar,
 }: Props) {
-  const largura = larguraDoPercentual(progresso?.percentual ?? null);
   const falhou = progresso?.estado === "falhou";
 
   return (
@@ -249,44 +254,12 @@ export function PassoPrevia({
         </fieldset>
       )}
 
-      {progresso && (gravando || falhou) && (
-        <div
-          role={falhou ? "alert" : "status"}
-          aria-live="polite"
-          className={cn(
-            "rounded-xl border px-6 py-5",
-            falhou ? "border-status-ruptura bg-status-ruptura-bg" : "border-borda bg-creme-100",
-          )}
-        >
-          {falhou ? (
-            <>
-              <p className="font-semibold text-status-ruptura-texto">
-                A importação não foi concluída
-              </p>
-              <p className="mt-1 text-corpo-s text-tinta-900">{progresso.motivo}</p>
-            </>
-          ) : (
-            <>
-              <div className="flex justify-between gap-3 tabular-nums">
-                <span className="font-semibold">
-                  Gravando {inteiro(progresso.gravadas)} de {inteiro(progresso.total)} posições…
-                </span>
-                <span className="text-tinta-600">{percentual(progresso.percentual)}</span>
-              </div>
-              <div aria-hidden="true" className="mt-2.5 h-2 rounded-[4px] bg-borda">
-                {largura && (
-                  <div
-                    className="h-2 rounded-[4px] bg-verde-700 motion-safe:transition-[width] motion-safe:duration-200"
-                    style={{ width: largura }}
-                  />
-                )}
-              </div>
-              <p className="mt-2.5 text-corpo-s text-tinta-600">
-                Pode continuar usando o sistema. Se algo falhar, nada é gravado.
-              </p>
-            </>
-          )}
-        </div>
+      {fase !== null && <EtapasConfirmacao fase={fase} linhas={previa.prontas} dataset={dataset} />}
+
+      {falhou && progresso?.motivo && (
+        <p role="alert" className="text-corpo-m font-medium text-status-ruptura-texto">
+          {progresso.motivo}
+        </p>
       )}
 
       {erroConfirmacao && (

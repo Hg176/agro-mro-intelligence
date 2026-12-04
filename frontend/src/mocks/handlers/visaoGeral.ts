@@ -11,7 +11,7 @@ import type { VisaoGeral, VisaoGeralCalculando } from "@/api/tipos";
 import { aplicarEstadoTela, estadoTela } from "../cenario";
 import { VISAO_GERAL, VISAO_GERAL_VAZIA } from "../dados/visaoGeral";
 
-const MENSAGEM = "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos.";
+const MENSAGEM = "Calculando a sua visão geral, leva cerca de 20 segundos.";
 let leiturasCalculando = 0;
 
 const pediuCalculando = () =>

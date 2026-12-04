@@ -19,6 +19,7 @@ import { confirmarImportacao, corrigirLinha, gerarPrevia, type Mapeamento } from
 import type { ArquivoRecebido, ErpOrigem, ModoImportacao, PreviaImportacao } from "@/api/tipos";
 import { Stepper } from "@/componentes/Stepper";
 
+import { EtapasConfirmacao, type FaseConfirmacao } from "./Feedback";
 import { PassoArquivo } from "./PassoArquivo";
 import { PassoColunas } from "./PassoColunas";
 import { PassoConcluido } from "./PassoConcluido";
@@ -26,6 +27,12 @@ import { PassoPrevia } from "./PassoPrevia";
 import { MODOS, PASSOS } from "./textos";
 
 type Passo = 0 | 1 | 2;
+
+/**
+ * Depois deste tempo sem resposta, a etapa "Validando" dá lugar a "Gravando" (a ordem real do
+ * trabalho no servidor; o estado final vem da resposta).
+ */
+export const TEMPO_VALIDANDO_MS = 1200;
 export type DatasetDoFluxo = "master_data" | "movements";
 
 const mensagem = (erro: unknown, padrao: string) =>
@@ -71,6 +78,7 @@ export function FluxoImportacao({
   const [previa, setPrevia] = useState<PreviaImportacao | null>(null);
   const [modo, setModo] = useState<ModoImportacao>("append");
   const [cargaId, setCargaId] = useState<string | null>(null);
+  const [fase, setFase] = useState<FaseConfirmacao | null>(null);
 
   const colunas = useColunasDoArquivo(passo >= 1 && arquivo ? arquivo.arquivo_id : null);
   const progresso = useProgressoCarga(cargaId);
@@ -98,17 +106,32 @@ export function FluxoImportacao({
   });
   const confirmar = useMutation({
     mutationFn: () => confirmarImportacao(arquivo?.arquivo_id ?? "", modo),
+    onMutate: () => setFase("validando"),
     onSuccess: (r) => setCargaId(r.carga_id),
     onError: (erro) => {
       const { code, cargaId: existente } = detalheDaCarga(erro);
       if (code === "arquivo_ja_confirmado" && existente) {
+        setFase(null);
         setCargaId(existente); // mostra a carga que já foi gravada; nada é reenviado
       } else if (code === "carga_bloqueada") {
+        setFase("erro_validacao");
         gerar.mutate(); // lê a prévia de novo (com os erros) da API
+      } else {
+        setFase("erro_gravacao");
       }
       atualizarPainel(); // recibo blocked/failed (ou incerto) aparece no histórico
     },
   });
+
+  // Validando → Gravando enquanto a resposta não chega (só a ordem das etapas; nada é inventado).
+  useEffect(() => {
+    if (fase !== "validando") return;
+    const relogio = setTimeout(
+      () => setFase((f) => (f === "validando" ? "gravando" : f)),
+      TEMPO_VALIDANDO_MS,
+    );
+    return () => clearTimeout(relogio);
+  }, [fase]);
 
   // Ao terminar (bem ou mal), o histórico muda: lê o painel de novo.
   useEffect(() => {
@@ -116,12 +139,23 @@ export function FluxoImportacao({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estadoCarga]);
 
+  // Fase mostrada: o recibo lido da API decide o fim (pronto ou não concluída).
+  const faseExibida: FaseConfirmacao | null =
+    fase === null
+      ? null
+      : estadoCarga === "concluida"
+        ? "pronto"
+        : estadoCarga === "falhou"
+          ? "erro_gravacao"
+          : fase;
+
   const recomecar = () => {
     setPasso(0);
     setArquivo(null);
     setTrocas({});
     setPrevia(null);
     setCargaId(null);
+    setFase(null);
     gerar.reset();
     confirmar.reset();
   };
@@ -142,6 +176,11 @@ export function FluxoImportacao({
 
       {concluido && progresso.data?.resumo ? (
         <>
+          {faseExibida === "pronto" && previa && (
+            <div className="mt-6">
+              <EtapasConfirmacao fase="pronto" linhas={previa.prontas} dataset={dataset} />
+            </div>
+          )}
           {jaConfirmado && (
             <p role="status" className="mt-6 text-corpo-m text-tinta-600">
               Este arquivo já tinha sido confirmado. Esta é a carga gravada; nada foi enviado de
@@ -182,6 +221,8 @@ export function FluxoImportacao({
         />
       ) : previa ? (
         <PassoPrevia
+          dataset={dataset}
+          fase={faseExibida}
           modos={MODOS[dataset]}
           previa={previa}
           posicoesAtuais={posicoesAtuais}

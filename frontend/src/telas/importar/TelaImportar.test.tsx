@@ -455,6 +455,123 @@ describe("Importar dados: Movimentos", () => {
   );
 });
 
+/** Portão: segura a resposta do mock até o teste liberar. */
+function portao() {
+  let abrir: () => void = () => {};
+  const aberto = new Promise<void>((r) => (abrir = r));
+  return { abrir, aberto };
+}
+
+describe("Importar dados: feedback visual", () => {
+  it(
+    "envio com barra de progresso, Lendo a planilha… nas colunas e na prévia, e as etapas da confirmação",
+    async () => {
+      const envio = portao();
+      const colunas = portao();
+      const confirma = portao();
+      servidorMock.use(
+        http.post("/api/v1/importacao/arquivos", async () => {
+          await envio.aberto;
+          return undefined; // segue para o handler normal do mock
+        }),
+        http.get("/api/v1/importacao/arquivos/:id/colunas", async () => {
+          await colunas.aberto;
+          return undefined;
+        }),
+        http.post("/api/v1/importacao/arquivos/:id/confirmar", async () => {
+          await confirma.aberto;
+          return undefined;
+        }),
+      );
+      const { container } = await abrirComPainel();
+      const usuario = userEvent.setup();
+
+      // Envio: barra com a % (o servidor ainda não respondeu).
+      await usuario.upload(campoDeArquivo(container), planilha());
+      expect(
+        await screen.findByRole("progressbar", { name: "Envio da planilha" }),
+      ).toBeInTheDocument();
+      envio.abrir();
+      await screen.findByText("✓ Arquivo lido");
+
+      // Colunas: "Lendo a planilha…" enquanto a API reconhece as colunas.
+      await usuario.click(screen.getByRole("button", { name: "Continuar para as colunas" }));
+      expect(await screen.findByText("Lendo a planilha…")).toBeInTheDocument();
+      colunas.abrir();
+      await screen.findByText(/Lembramos do seu último mapeamento/);
+      await usuario.click(screen.getByRole("button", { name: "Ver prévia" }));
+      await screen.findByRole("heading", { name: "5 linhas pedem correção" });
+      await corrigirTudoMd(usuario);
+
+      // Confirmação: Validando → Gravando → Pronto, com o número de linhas.
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
+      );
+      const lista = await screen.findByRole("list", { name: "Etapas da confirmação" });
+      expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent(
+        "Validando 818 linhas… (em andamento)",
+      );
+      await waitFor(
+        () =>
+          expect(within(lista).getAllByRole("listitem")[1]).toHaveTextContent(
+            "Gravando 818 posições… (em andamento)",
+          ),
+        { timeout: 3000 },
+      );
+      confirma.abrir();
+      expect(
+        await screen.findByRole("heading", { name: "818 posições em 3 locais" }),
+      ).toBeInTheDocument();
+      const final = screen.getByRole("list", { name: "Etapas da confirmação" });
+      expect(
+        within(final)
+          .getAllByRole("listitem")
+          .map((l) => l.textContent),
+      ).toEqual([
+        "Validando 818 linhas (concluída)",
+        "Gravando 818 posições (concluída)",
+        "Pronto (concluída)",
+      ]);
+      expect(await violacoesSerias(document.body)).toEqual([]);
+    },
+    FLUXO_LONGO,
+  );
+
+  it(
+    "422 carga_bloqueada marca a validação como não concluída",
+    async () => {
+      servidorMock.use(
+        http.post("/api/v1/importacao/arquivos/:id/confirmar", () =>
+          HttpResponse.json(
+            {
+              detail: {
+                code: "carga_bloqueada",
+                message:
+                  "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
+                carga_id: "x",
+                erros: [],
+              },
+            },
+            { status: 422 },
+          ),
+        ),
+      );
+      const { container } = await abrirComPainel();
+      const usuario = userEvent.setup();
+      await ateAPrevia(container, usuario);
+      await corrigirTudoMd(usuario);
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 818 linhas" }),
+      );
+      const lista = await screen.findByRole("list", { name: "Etapas da confirmação" });
+      await waitFor(() =>
+        expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent("(não concluída)"),
+      );
+    },
+    FLUXO_LONGO,
+  );
+});
+
 describe("Importar dados: estados e plano", () => {
   it("?mock=carregando mostra skeleton com status", async () => {
     await abrir("?mock=carregando");

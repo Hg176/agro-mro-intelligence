@@ -136,7 +136,7 @@ def test_primeiro_get_calcula_em_segundo_plano(client: TestClient, app_engine: E
     r = client.get(URL, headers=cabecalhos(ws))
     assert r.status_code == 202
     assert r.json() == {"estado": "calculando",
-                        "message": "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos."}
+                        "message": "Calculando a sua visão geral, leva cerca de 20 segundos."}
     assert _linhas_do_cache(app_engine, ws) == [0]
     assert client.get(URL, headers=cabecalhos(ws)).status_code == 200
 

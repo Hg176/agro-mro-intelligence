@@ -229,9 +229,12 @@ describe("Visão geral: movimentos e leitura sendo calculada", () => {
     try {
       renderizarApp(ROTA, { pagina: "?visao=calculando" });
       const aviso = await screen.findByText(
-        "Calculando a leitura com os dados mais recentes. Isso leva alguns segundos.",
+        "Calculando a sua visão geral, leva cerca de 20 segundos.",
       );
       expect(aviso.closest("[role=status]")).not.toBeNull();
+      // Esqueleto dos cartões que vão aparecer (sem números inventados).
+      expect(screen.getByText("Saúde do estoque")).toBeInTheDocument();
+      expect(screen.queryByText("R$ 2,4 mi")).not.toBeInTheDocument();
       await vi.advanceTimersByTimeAsync(INTERVALO_VISAO_CALCULANDO_MS + 100);
       expect(
         await screen.findByRole("table", { name: "O que resolver primeiro" }),

@@ -2,7 +2,7 @@
  * Importar dados (F1-9), rotas de app/api/importacao.py. O front envia o arquivo e mostra o
  * que a API devolve: não lê a planilha, não valida regra de negócio e não conta linhas.
  */
-import { baixarArquivo, request, type ArquivoBaixado } from "@/api/cliente";
+import { baixarArquivo, enviarComProgresso, request, type ArquivoBaixado } from "@/api/cliente";
 import type {
   ArquivoRecebido,
   ColunasDoArquivo,
@@ -23,22 +23,22 @@ export function obterPainelImportacao(sinal?: AbortSignal): Promise<PainelImport
 }
 
 /**
- * POST /api/v1/importacao/arquivos (multipart) — envia a planilha. O backend lê e guarda o
- * arquivo; nada entra no estoque ainda.
+ * POST /api/v1/importacao/arquivos (multipart) — envia a planilha com o progresso real do envio
+ * (aoProgresso, de 0 a 1). O backend lê e guarda o arquivo; nada entra no estoque ainda.
  */
 export function enviarPlanilha(
   arquivo: File,
   dataset: DatasetImportacao,
   erp: ErpOrigem,
+  aoProgresso?: (fracao: number) => void,
 ): Promise<ArquivoRecebido> {
   const corpo = new FormData();
   corpo.set("arquivo", arquivo, arquivo.name);
   corpo.set("dataset", dataset);
   corpo.set("erp", erp);
-  return request<ArquivoRecebido>("/importacao/arquivos", {
-    metodo: "POST",
-    corpo,
+  return enviarComProgresso<ArquivoRecebido>("/importacao/arquivos", corpo, {
     timeoutMs: TIMEOUT_UPLOAD_MS,
+    aoProgresso,
   });
 }
 

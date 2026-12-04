@@ -192,28 +192,47 @@ function Carregando() {
   );
 }
 
-/** A API está calculando a leitura com os dados novos: aviso com status e o esqueleto. */
+/**
+ * A API está calculando a leitura com os dados novos (202): aviso com status (texto da API) e o
+ * esqueleto dos cartões que vão aparecer. O pulso respeita prefers-reduced-motion (motion-safe).
+ */
 function Calculando({ mensagem }: { mensagem: string }) {
+  const grupos: [string, number, string][] = [
+    ["Dinheiro", 2, "flex-[2_1_420px]"],
+    ["Saúde do estoque", 2, "flex-[2_1_420px]"],
+    ["Movimento no período", 1, "flex-[1_1_220px]"],
+  ];
   return (
     <>
       <CabecalhoPagina rotulo={ROTULO} titulo={TITULO} />
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center gap-3 rounded-xl border border-borda bg-creme-100 px-6 py-5"
+        className="flex items-center gap-3 rounded-xl bg-verde-900 px-7 py-6 text-branco"
       >
         <span
           aria-hidden="true"
-          className="size-3 shrink-0 rounded-full bg-verde-700 motion-safe:animate-pulse"
+          className="size-3 shrink-0 rounded-full bg-ouro-300 motion-safe:animate-pulse"
         />
-        <span className="text-corpo-m text-tinta-900">{mensagem}</span>
+        <span className="text-[17px] leading-[27px]">{mensagem}</span>
       </div>
       <div aria-hidden="true" className="flex flex-col gap-7">
         <Esqueleto className="h-14 w-full rounded-[14px]" />
-        <div className="grid grid-cols-5 gap-5">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Esqueleto key={i} className="h-36 rounded-xl" />
+        <div className="flex flex-wrap gap-5">
+          {grupos.map(([titulo, cartoes, largura]) => (
+            <div key={titulo} className={cn("flex flex-col gap-3", largura)}>
+              <span className="text-rotulo uppercase text-tinta-500">{titulo}</span>
+              <div className="flex gap-3">
+                {Array.from({ length: cartoes }, (_, k) => (
+                  <Esqueleto key={k} className="h-36 flex-1 rounded-xl" />
+                ))}
+              </div>
+            </div>
           ))}
+        </div>
+        <div className="flex gap-5">
+          <Esqueleto className="h-[320px] flex-[2] rounded-xl" />
+          <Esqueleto className="h-[320px] flex-1 rounded-xl" />
         </div>
       </div>
     </>
