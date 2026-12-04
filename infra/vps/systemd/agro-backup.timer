@@ -1,0 +1,12 @@
+# 06:15 UTC = 02:15 em Cuiabá. Persistent: se a VPS estava desligada no horário, roda ao voltar.
+# Ativar (root): systemctl enable --now agro-backup.timer ; conferir: systemctl list-timers 'agro-backup*'
+[Unit]
+Description=Agro MRO: agenda do backup diario
+
+[Timer]
+OnCalendar=*-*-* 06:15:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

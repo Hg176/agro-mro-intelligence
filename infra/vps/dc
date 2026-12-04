@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Atalho do docker compose de PRODUÇÃO (VPS). Use sempre este, nunca "docker compose" puro:
+#
+#   infra/vps/dc ps
+#   infra/vps/dc logs --tail 80 api
+#   infra/vps/dc run --rm migrar
+#
+# --env-file: o .env do servidor (/srv/agro-mro/app/.env) só serve para a interpolação do
+# compose; cada serviço recebe apenas as variáveis listadas no seu "environment:".
+# Nunca rode "dc config" sem filtrar: ele imprime os valores (senhas) já interpolados.
+set -euo pipefail
+
+APP="${AGRO_APP_DIR:-/srv/agro-mro/app}"
+
+exec docker compose \
+  --env-file "$APP/.env" \
+  -f "$APP/infra/docker-compose.prod.yml" \
+  -p agro-mro \
+  "$@"

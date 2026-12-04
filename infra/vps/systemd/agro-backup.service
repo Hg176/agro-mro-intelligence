@@ -1,0 +1,20 @@
+# Backup diário do Agro MRO (banco + fotos). Disparado por agro-backup.timer.
+# Instalar (root): cp infra/vps/systemd/agro-backup.* /etc/systemd/system/ && systemctl daemon-reload
+# Ver: journalctl -u agro-backup -n 50
+[Unit]
+Description=Agro MRO: backup diario (PostgreSQL + fotos)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+ExecStart=/srv/agro-mro/app/infra/vps/backup_diario.sh --motivo diario
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=yes
+PrivateTmp=yes
+# Sem Restart=: backup que falhou não é refeito sozinho (aparece no journal e no ULTIMO_OK antigo).

@@ -1,0 +1,19 @@
+# Contexto do build da API (backend/). Só app/, alembic/, alembic.ini e requirements.txt importam.
+tests/
+reports/
+uploads/
+.venv/
+venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+pytest.ini
+requirements-dev.txt
+.env
+.env.*
+*.db
+*.sqlite*
+Dockerfile
+.dockerignore

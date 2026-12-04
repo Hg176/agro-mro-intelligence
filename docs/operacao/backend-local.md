@@ -4,6 +4,7 @@
 > Pré-requisito: o PostgreSQL local da Fase A no ar e `healthy`
 > ([postgres-local.md](postgres-local.md)).
 > Comandos para o Git Bash do Windows; no Linux troque `.venv/Scripts/` por `.venv/bin/`.
+> Servidor (VPS, Docker, Nginx, HTTPS, deploy e backup): [vps.md](vps.md).
 
 ## 1. Variáveis de ambiente
 

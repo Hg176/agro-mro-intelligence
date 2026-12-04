@@ -83,10 +83,13 @@ sobe `workspaces.data_version` e agenda o cálculo (FastAPI BackgroundTasks, no 
 - Falha no cálculo só gera log ERROR em `agro_mro.visao_geral`; o GET seguinte tenta de novo.
 - Leituras de versões antigas são apagadas ao gravar a nova.
 
-## 6. Nota de deploy (Nginx da VPS)
+## 6. Deploy (Nginx da VPS e workers)
 
-O Nginx da VPS (ramo `feat/deploy-vps`) tem `client_max_body_size 6m`, pensado para as fotos.
-A importação aceita até 15 MiB: o upload passa pelo Nginx antes de chegar à API e seria cortado
-com 413. É preciso um `location` próprio para `/api/v1/importacao/arquivos`, com
-`client_max_body_size 16m` (15 MiB + o envelope multipart). Isso mora no ramo de deploy e não foi
-alterado aqui.
+- **Nginx** (`infra/nginx/agro-mro.conf.template`): o site tem `client_max_body_size 6m` (fotos).
+  Só o envio de planilha tem limite maior: `location = /api/v1/importacao/arquivos` com
+  `client_max_body_size 16m` (15 MiB + envelope multipart). Prévia, correções e confirmação são
+  JSON pequeno e seguem com 6m. O Nginx guarda o corpo grande num arquivo temporário do próprio
+  Nginx enquanto repassa (apagado no fim da requisição). Aplicar na VPS: `vps.md`, seção 4 ("Atualizar o site do Nginx").
+- **Um worker** (`WEB_CONCURRENCY: "1"` no compose de produção): o pré-cálculo da Visão geral
+  roda em BackgroundTasks no processo que respondeu à carga, e o cache de planilha lida é da
+  memória do processo. Mais workers só depois de mover o pré-cálculo para uma fila.
