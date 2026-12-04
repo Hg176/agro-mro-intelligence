@@ -473,3 +473,149 @@ def test_leitura_e_somente_leitura_nao_confirmam(client: TestClient, ws: int, ap
         conn.execute(text("UPDATE workspaces SET plan_state = 'somente_leitura' WHERE id = :w"), {"w": ws})
     assert confirmar(client, ws, aid).status_code == 403
     assert client.get(URL, headers=cabecalhos(ws, "leitura")).status_code == 200
+
+
+# --- fluxo completo: MD + movimentos + análise ----------------------------------------------------
+
+CAB_MOV = ["Código", "Local", "Data", "Tipo movimento", "Quantidade"]
+
+
+def mov_linhas(codigos: list[tuple[str, str]], dias: range = range(1, 90, 3)) -> list[list[Any]]:
+    """Uma saída de 1 a cada 3 dias (01/01 a 30/03/2026) por posição, mais uma entrada no dia 1."""
+    from datetime import date, timedelta
+
+    linhas: list[list[Any]] = [CAB_MOV]
+    for code, local in codigos:
+        linhas.append([code, local, "01/01/2026", "E", "5"])
+        for d in dias:
+            linhas.append([code, local, (date(2026, 1, 1) + timedelta(days=d)).strftime("%d/%m/%Y"), "S", "1"])
+    return linhas
+
+
+def _md_fluxo() -> list[list[Any]]:
+    linhas = md_linhas(3)
+    linhas[2][3] = ""  # 000002 sem unidade
+    linhas[3][10] = ""  # 000003 sem LT
+    return linhas
+
+
+def test_fluxo_completo_md_movimentos_e_analise(client: TestClient, ws: int, app_engine: Engine) -> None:
+    aid = preparar(client, ws, xlsx(_md_fluxo(), formatos={(2, 1): "000000"}), "md.xlsx")
+    assert confirmar(client, ws, aid).status_code == 202
+    with app_engine.connect() as conn:
+        rows = {r.code: r for r in conn.execute(text(
+            "SELECT m.code, m.location, m.unit, m.unit_source, m.short_description, d.xyz_criticality, d.xyz_source, "
+            "d.purchasability, d.purchasability_source, d.lead_time_days AS md_lt, p.lead_time_days AS lt, "
+            "p.lead_time_source, p.review_period_days, p.service_level, p.service_level_source, p.selected_scenario "
+            "FROM materials m JOIN material_master_data d ON d.material_id = m.id "
+            "JOIN planning_parameters p ON p.material_id = m.id WHERE m.workspace_id = :w"), {"w": ws})}
+    assert set(rows) == {"000001", "000002", "000003"}  # zeros à esquerda, mesmo em célula numérica
+    um, dois, tres = rows["000001"], rows["000002"], rows["000003"]
+    assert (um.unit, um.unit_source) == ("UN", "customer")
+    assert (dois.unit, dois.unit_source) == (None, None)
+    assert (um.xyz_criticality, um.xyz_source, um.purchasability, um.purchasability_source) == (
+        "X", "agro_mro_default", 3, "agro_mro_default")
+    assert (um.lt, um.lead_time_source, um.md_lt) == (15, "master_data", 15)
+    assert (tres.lt, tres.lead_time_source, tres.md_lt) == (None, None, None)  # sem LT: nada de 15
+    assert (um.review_period_days, um.service_level, um.service_level_source, um.selected_scenario) == (
+        None, None, None, None)  # parâmetro vazio, sem padrão
+
+    # Todas as posições com MD têm movimento: na V3, um membro da coorte (mesmo período) sem base de
+    # consumo bloqueia o ABC da coorte inteira (abc_cohort_incomplete) e, sem ABC, não há NS.
+    codigos = [("000001", "1001"), ("000002", "1001"), ("000003", "1001"), ("000009", "2001")]
+    mov = preparar(client, ws, csv_bytes(mov_linhas(codigos)),
+                   "mov.csv", "movements")
+    assert confirmar(client, ws, mov).status_code == 202
+    with app_engine.connect() as conn:
+        sem_md = conn.execute(text("SELECT id, short_description, unit, unit_source FROM materials "
+                                   "WHERE workspace_id = :w AND code = '000009'"), {"w": ws}).one()
+        assert (sem_md.short_description, sem_md.unit, sem_md.unit_source) == (None, None, None)
+        ids = dict(conn.execute(text("SELECT code, id FROM materials WHERE workspace_id = :w"), {"w": ws}).all())
+    # NS: a importação não define origem (decisão de 30/11: origem nula não cai na matriz). Para
+    # ver a regra da unidade, o teste marca a origem "default" (entra na matriz V3), como os
+    # testes da análise.
+    with app_engine.begin() as conn:
+        conn.execute(text("UPDATE planning_parameters SET service_level_source = 'default' WHERE workspace_id = :w"),
+                     {"w": ws})
+
+    def analise(mid: int):
+        return client.post(f"/api/v1/materials/{mid}/analysis", headers=cabecalhos(ws), json={})
+
+    com_un = analise(ids["000001"])
+    assert com_un.status_code == 200, com_un.text
+    pp = com_un.json()["scenarios"]["engine"]["reorder_point"]
+    assert pp["state"] == "available" and pp["value"] is not None
+    sem_un = analise(ids["000002"]).json()
+    for familia in ("safety_stock", "reorder_point", "maximum_stock"):
+        campo = sem_un["scenarios"]["engine"][familia]
+        assert (campo["value"], campo["state"], campo["reason"]) == (None, "unavailable", "quantity_quantum_missing")
+    assert sem_un["parameters"]["quantity_policy"]["reason"] == "quantity_quantum_missing"
+    sem_md_r = analise(ids["000009"])
+    assert sem_md_r.status_code == 422
+    assert {i["code"] for i in sem_md_r.json()["detail"]["issues"]} == {"missing_date"}
+
+
+def test_movimentos_append_reimportar_e_replace(client: TestClient, ws: int, app_engine: Engine) -> None:
+    conteudo = csv_bytes(mov_linhas([("000123", "1001")], range(1, 13, 3)))  # 1 entrada + 4 saídas
+    aid = preparar(client, ws, conteudo, "mov.csv", "movements")
+    c1 = confirmar(client, ws, aid).json()["carga_id"]
+    aid2 = preparar(client, ws, conteudo, "mov-de-novo.csv", "movements")
+    c2 = confirmar(client, ws, aid2).json()["carga_id"]
+    with app_engine.connect() as conn:
+        recibos = {r.public_id: r for r in conn.execute(text(
+            "SELECT public_id, inseridas, atualizadas, duplicadas, linhas_recebidas FROM import_loads"))}
+        assert conn.execute(text("SELECT count(*) FROM movements")).scalar_one() == 5
+        assert conn.execute(text("SELECT count(DISTINCT import_load_id) FROM movements")).scalar_one() == 1
+        assert conn.execute(text("SELECT DISTINCT external_system, source FROM movements")).one() == (
+            "standard", "importacao")
+    assert (recibos[c1].inseridas, recibos[c1].duplicadas) == (5, 0)
+    assert (recibos[c2].inseridas, recibos[c2].duplicadas, recibos[c2].linhas_recebidas) == (0, 5, 5)
+    for r in recibos.values():
+        assert r.linhas_recebidas == r.inseridas + r.atualizadas + r.duplicadas
+    # Substituir: os movimentos ativos saem; arquivos e recibos antigos ficam (AM-05).
+    novo = csv_bytes([CAB_MOV, ["000123", "1001", "05/02/2026", "Saída", "2"], ["000456", "2001", "06/02/2026", "IN", "1"]])
+    aid3 = preparar(client, ws, novo, "mov-novo.csv", "movements")
+    assert confirmar(client, ws, aid3, "replace").status_code == 202
+    with app_engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM movements")).scalar_one() == 2
+        assert conn.execute(text("SELECT count(*) FROM import_loads")).scalar_one() == 3
+        assert conn.execute(text("SELECT count(*) FROM import_files")).scalar_one() == 3
+        assert sorted(conn.execute(text("SELECT code FROM materials")).scalars()) == ["000123", "000456"]
+    assert contagens(app_engine, ws)["data_version"] == 3
+    hist = client.get(URL, headers=cabecalhos(ws)).json()["historico"]
+    assert [h["modo"] for h in hist] == ["replace", "append", "append"]
+
+
+def test_movimentos_com_dia_mes_ano_e_tipo_sem_mapeamento(client: TestClient, ws: int) -> None:
+    linhas = [["codigo", "local", "dia", "mes", "ano", "direcao", "qtd"],
+              ["000123", "1001", "5", "3", "2026", "S", "1"],
+              ["000123", "1001", "6", "3", "2026", "Z61", "1"]]
+    aid = enviar(client, ws, csv_bytes(linhas), "mov.csv", "movements").json()["arquivo_id"]
+    m = mapeamento_auto(client, ws, aid)
+    assert m["occurred_on"] is None and m["occurred_day"] == "dia"
+    p = previa(client, ws, aid, m).json()
+    assert p["com_erro"] == 1
+    assert p["erros"][0]["motivo"] == "Tipo Z61 sem mapeamento; use Entrada ou Saída."
+
+
+def test_replace_sem_linhas_422(client: TestClient, ws: int, app_engine: Engine) -> None:
+    conteudo = csv_bytes(mov_linhas([("000123", "1001")], range(1, 4, 3)))
+    assert confirmar(client, ws, preparar(client, ws, conteudo, "a.csv", "movements")).status_code == 202
+    vazio = preparar(client, ws, csv_bytes([CAB_MOV]), "vazio.csv", "movements")
+    r = confirmar(client, ws, vazio, "replace")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "substituicao_vazia"
+    assert contagens(app_engine, ws)["movements"] == 2
+
+
+def test_planilhas_do_gerador_sintetico_entram(client: TestClient, ws: int, app_engine: Engine) -> None:
+    from tools.sintetico.gerar_planilhas import gerar
+
+    md, mov = gerar(20, 120, 400, com_erros=False)
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md))).status_code == 202
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(mov), "m.csv", "movements")).status_code == 202
+    assert contagens(app_engine, ws)["movements"] == 400
+    md_erros, mov_erros = gerar(20, 120, 400, com_erros=True)
+    aid = enviar(client, ws, csv_bytes(md_erros)).json()["arquivo_id"]
+    assert previa(client, ws, aid).json()["com_erro"] == 5
+    aid = enviar(client, ws, csv_bytes(mov_erros), "m.csv", "movements").json()["arquivo_id"]
+    assert previa(client, ws, aid).json()["com_erro"] == 2
