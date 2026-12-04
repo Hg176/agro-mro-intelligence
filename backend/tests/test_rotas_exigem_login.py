@@ -48,7 +48,8 @@ def test_a_guarda_enxerga_as_rotas() -> None:
                      ("POST", "/api/v1/importacao/arquivos/{arquivo_id}/previa"),
                      ("PUT", "/api/v1/importacao/arquivos/{arquivo_id}/correcoes"),
                      ("POST", "/api/v1/importacao/arquivos/{arquivo_id}/confirmar"),
-                     ("GET", "/api/v1/importacao/cargas/{carga_id}"), ("GET", "/api/v1/importacao/modelo")):
+                     ("GET", "/api/v1/importacao/cargas/{carga_id}"), ("GET", "/api/v1/importacao/modelo"),
+                     ("GET", "/api/v1/visao-geral"), ("GET", "/api/v1/visao-geral/excel")):
         assert esperada in rotas
     assert len(rotas) >= 15
 
