@@ -6,6 +6,11 @@ genéricas, números de um gerador pseudoaleatório com semente fixa (mesma saí
     .venv/Scripts/python.exe tools/sintetico/gerar_planilhas.py                  # 50 posições × 365 dias
     .venv/Scripts/python.exe tools/sintetico/gerar_planilhas.py --posicoes 3344 --movimentos 50000
     .venv/Scripts/python.exe tools/sintetico/gerar_planilhas.py --com-erros       # alguns erros de linha
+    .venv/Scripts/python.exe tools/sintetico/gerar_planilhas.py --completa        # tudo calculável
+
+--completa (para conferir ES/PP/EM e ABC na tela): toda posição com unidade UN, preço e ao menos
+uma saída por mês da janela (12 ou mais por ano: PQR P, NS da matriz maior que zero), sem erro.
+Saída em tools/sintetico/saida/completa/.
 
 Saída (fora do git): tools/sintetico/saida/dados-mestres.xlsx e movimentos.xlsx (ou .csv com
 --formato csv). Toda posição com MD recebe ao menos uma saída na janela (na V3, um membro da coorte
@@ -31,8 +36,8 @@ def _br(d: date) -> str:
     return d.strftime("%d/%m/%Y")
 
 
-def gerar(posicoes: int, dias: int, movimentos: int | None, com_erros: bool, semente: int = 20261204
-          ) -> tuple[list[list[str]], list[list[str]]]:
+def gerar(posicoes: int, dias: int, movimentos: int | None, com_erros: bool, semente: int = 20261204,
+          *, completa: bool = False) -> tuple[list[list[str]], list[list[str]]]:
     rnd = random.Random(semente)
     fim = date(2026, 11, 30)
     inicio = fim - timedelta(days=dias - 1)
@@ -42,14 +47,21 @@ def gerar(posicoes: int, dias: int, movimentos: int | None, com_erros: bool, sem
         code, local = f"{i:06d}", LOCAIS[i % len(LOCAIS)]
         chaves.append((code, local))
         preco = f"{rnd.randint(100, 50000) / 100:.2f}".replace(".", ",")
-        md.append([code, local, f"Material sintético {i}", "UN" if i % 10 else "", _br(inicio), _br(fim),
+        unidade = "UN" if completa or i % 10 else ""
+        md.append([code, local, f"Material sintético {i}", unidade, _br(inicio), _br(fim),
                    str(rnd.randint(-2, 60)), preco, rnd.choice(["X", "Y", "Z", ""]), rnd.choice(["1", "2", "3", ""]),
                    str(rnd.randint(5, 60))])
     alvo = movimentos if movimentos is not None else posicoes * dias // 8
     mov: list[list[str]] = [CAB_MOV]
-    # Uma saída garantida por posição; o resto distribuído ao acaso.
+    # Saídas garantidas: uma por posição (na V3, um membro da coorte sem consumo bloqueia o ABC da
+    # coorte inteira); com --completa, uma por mês da janela. O resto é distribuído ao acaso.
+    fatias = max(12, round(dias / 30)) if completa else 1
     for code, local in chaves:
-        mov.append([code, local, _br(inicio + timedelta(days=rnd.randrange(dias))), "S", str(rnd.randint(1, 3))])
+        for k in range(fatias):
+            a, b = k * dias // fatias, max(k * dias // fatias + 1, (k + 1) * dias // fatias)
+            dia = inicio + timedelta(days=rnd.randrange(a, b))
+            mov.append([code, local, _br(dia), "S", str(rnd.randint(1, 3))])
+    alvo = max(alvo, len(mov) - 1)
     while len(mov) - 1 < alvo:
         code, local = rnd.choice(chaves)
         direcao = "E" if rnd.random() < 0.2 else "S"
@@ -89,14 +101,21 @@ def main() -> None:
     p.add_argument("--dias", type=int, default=365)
     p.add_argument("--movimentos", type=int, default=None, help="total de linhas de movimento (padrão: posições × dias ÷ 8)")
     p.add_argument("--com-erros", action="store_true")
+    p.add_argument("--completa", action="store_true", help="toda posição calculável (unidade, preço, saídas todo mês)")
     p.add_argument("--formato", choices=("xlsx", "csv"), default="xlsx")
     p.add_argument("--saida", type=Path, default=PASTA_PADRAO)
     a = p.parse_args()
-    a.saida.mkdir(parents=True, exist_ok=True)
-    md, mov = gerar(a.posicoes, a.dias, a.movimentos, a.com_erros)
+    if a.completa and a.com_erros:
+        p.error("--completa e --com-erros não combinam")
+    saida = a.saida / "completa" if a.completa and a.saida == PASTA_PADRAO else a.saida
+    saida.mkdir(parents=True, exist_ok=True)
+    md, mov = gerar(a.posicoes, a.dias, a.movimentos, a.com_erros, completa=a.completa)
+    faltando = {(l[0], l[1]) for l in md[1:]} - {(l[0], l[1]) for l in mov[1:] if l[3] == "S"}
+    if faltando:  # garantia da coorte: nunca deve acontecer
+        raise SystemExit(f"{len(faltando)} posições sem saída")
     for nome, linhas in (("dados-mestres", md), ("movimentos", mov)):
-        destino = _gravar(a.saida / nome, linhas, a.formato)
-        print(f"{destino.name}: {len(linhas) - 1} linhas")
+        destino = _gravar(saida / nome, linhas, a.formato)
+        print(f"{destino}: {len(linhas) - 1} linhas")
 
 
 if __name__ == "__main__":

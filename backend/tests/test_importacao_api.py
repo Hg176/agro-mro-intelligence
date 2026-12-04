@@ -626,3 +626,22 @@ def test_planilhas_do_gerador_sintetico_entram(client: TestClient, ws: int, app_
     assert previa(client, ws, aid).json()["com_erro"] == 5
     aid = enviar(client, ws, csv_bytes(mov_erros), "m.csv", "movements").json()["arquivo_id"]
     assert previa(client, ws, aid).json()["com_erro"] == 2
+
+
+def test_planilha_sintetica_completa_sai_toda_calculada(client: TestClient, ws: int, app_engine: Engine) -> None:
+    """--completa (tools/sintetico): ES, PP, EM e ABC calculados em TODAS as posições."""
+    from app.services.analise_material import carregar_populacao
+    from app.services.leitura_posicoes import ler_posicoes
+    from tools.sintetico.gerar_planilhas import gerar
+
+    md, mov = gerar(20, 365, 500, com_erros=False, completa=True)
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md))).status_code == 202
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(mov), "m.csv", "movements")).status_code == 202
+    with Session(app_engine) as db:
+        leituras = ler_posicoes(carregar_populacao(db, ws))
+    assert len(leituras) == 20
+    for lp in leituras:
+        assert lp.classes["abc_consumption"] in {"A", "B", "C"}, lp.material.code
+        assert lp.classes["output_grade"] == "P", lp.material.code
+        for campo in ("safety_stock", "reorder_point", "maximum_stock"):
+            assert lp.fields[campo]["state"] in ("available", "zero"), (lp.material.code, campo, lp.fields[campo])
