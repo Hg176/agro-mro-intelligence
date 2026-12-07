@@ -2,7 +2,7 @@
  * Páginas provisórias da casca (F1-4): "Em construção" (tela com design, ainda não feita),
  * "Em breve" (item do menu sem design) e 404.
  */
-import { Construction, Hourglass, MapPinOff } from "lucide-react";
+import { Construction, Hourglass, MapPinOff, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 
@@ -50,6 +50,29 @@ export function EmBreve({ titulo }: { titulo: string }) {
         titulo="Em breve"
         texto="Esta área ainda não tem tela. Ela aparece aqui quando estiver pronta."
       />
+    </>
+  );
+}
+
+/**
+ * Tela pronta no front, mas sem as rotas no backend ainda (config/telasSemBackend.ts).
+ * Aparece em produção no lugar do erro da API.
+ */
+export function EmPreparacao({ titulo }: { titulo: string }) {
+  return (
+    <>
+      <CabecalhoPagina rotulo="Em preparação" titulo={titulo} />
+      <Aviso
+        icone={Wrench}
+        titulo="Esta tela está sendo ligada aos seus dados"
+        texto="Ela já existe e vai mostrar os números do seu espaço em breve. Enquanto isso, a Visão geral e a Importação de dados já funcionam."
+      />
+      <Link
+        to="/app/visao-geral"
+        className="inline-flex min-h-11 items-center self-start font-semibold text-verde-700"
+      >
+        Ir para a Visão geral →
+      </Link>
     </>
   );
 }

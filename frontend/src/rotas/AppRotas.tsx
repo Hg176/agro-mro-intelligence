@@ -2,11 +2,18 @@ import { lazy, Suspense, type ComponentType } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
 import { Esqueleto } from "@/componentes/Esqueleto";
+import { telaDisponivel } from "@/config/telasSemBackend";
 import { LayoutApp } from "@/layout/LayoutApp";
 import { telasDoMenu } from "@/rotas/mapa";
 import { ComTitulo } from "@/rotas/TituloDaAba";
 import { RotaProtegida } from "@/sessao/RotaProtegida";
-import { EmBreve, EmConstrucao, NaoEncontrada, PublicaEmConstrucao } from "@/telas/provisorias";
+import {
+  EmBreve,
+  EmConstrucao,
+  EmPreparacao,
+  NaoEncontrada,
+  PublicaEmConstrucao,
+} from "@/telas/provisorias";
 
 /**
  * Telas do menu já feitas (as outras mostram "Em construção" com o passo). Cada uma é um
@@ -113,7 +120,9 @@ export function AppRotas() {
                 path={t.caminho}
                 element={
                   <ComTitulo titulo={t.titulo}>
-                    {Tela ? (
+                    {!telaDisponivel(t.caminho) ? (
+                      <EmPreparacao titulo={t.titulo} />
+                    ) : Tela ? (
                       <Suspense fallback={<CarregandoTela />}>
                         <Tela />
                       </Suspense>
