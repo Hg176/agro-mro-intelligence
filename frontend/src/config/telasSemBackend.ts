@@ -1,0 +1,26 @@
+/**
+ * Telas que ainda só funcionam com o mock do dev: o backend não tem as rotas delas.
+ * Sem o mock (build de produção, ou VITE_API_MODO=real no dev), elas mostram "Em preparação"
+ * no lugar da tela, em vez do erro "Not found" da API. Nenhum dado de exemplo vai para
+ * produção.
+ * Quando a rota da tela entrar no backend (e em ROTAS_NO_BACKEND, no guarda do dev), tire a
+ * tela desta lista.
+ */
+export const TELAS_SEM_BACKEND: readonly string[] = [
+  "/app/materiais",
+  "/app/planejamento",
+  "/app/regras",
+  "/app/nivel-servico",
+];
+
+type Ambiente = { DEV: boolean; VITE_API_MODO?: string; VITE_API_MOCK?: string };
+
+/** O mesmo critério do main.tsx para ligar o mock: só no dev e fora do modo "real". */
+export function mockLigado(env: Ambiente = import.meta.env): boolean {
+  return env.DEV && env.VITE_API_MODO?.trim() !== "real" && env.VITE_API_MOCK !== "false";
+}
+
+/** A tela abre de verdade? Falso = mostrar "Em preparação". */
+export function telaDisponivel(caminho: string, env: Ambiente = import.meta.env): boolean {
+  return mockLigado(env) || !TELAS_SEM_BACKEND.includes(caminho);
+}

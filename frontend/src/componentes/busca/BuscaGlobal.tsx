@@ -144,8 +144,9 @@ export function BuscaGlobal() {
 
   const total = opcoes.length;
   const indiceAtivo = total ? Math.min(ativo, total - 1) : -1;
-  const carregandoTexto = temTexto && resultado === null;
-  const nada = temTexto && !carregandoTexto && total === 0;
+  const semBuscaDePosicoes = temTexto && resultado === null && consulta.isError;
+  const carregandoTexto = temTexto && resultado === null && !consulta.isError;
+  const nada = temTexto && !carregandoTexto && !semBuscaDePosicoes && total === 0;
 
   const irPara = (destino: string, lembrar: string | null, guardarOrigem = false) => {
     if (lembrar) registrarBusca(lembrar);
@@ -406,6 +407,12 @@ export function BuscaGlobal() {
           {carregandoTexto && total === 0 && (
             <p role="status" className="px-4 py-5 text-center text-corpo-s text-tinta-500">
               Buscando…
+            </p>
+          )}
+
+          {semBuscaDePosicoes && (
+            <p role="status" className="px-4 py-5 text-center text-corpo-s text-tinta-500">
+              Por enquanto, a busca encontra só as telas. A busca de materiais chega em breve.
             </p>
           )}
 
