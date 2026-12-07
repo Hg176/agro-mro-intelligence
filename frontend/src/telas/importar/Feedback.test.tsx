@@ -1,21 +1,58 @@
-/** Feedback visual da importação: barra de envio, "Lendo a planilha…" e etapas da confirmação. */
-import { render, screen, within } from "@testing-library/react";
+/** Feedback visual da importação: envio animado (planilha, barra, linhas), "Lendo a planilha…" e etapas da confirmação. */
+import { act, render, screen, within } from "@testing-library/react";
 
-import { Carregando, EtapasConfirmacao, ProgressoEnvio } from "./Feedback";
+import {
+  Carregando,
+  DEMORANDO_MS,
+  EtapasConfirmacao,
+  ProgressoEnvio,
+  SEM_SINAL_MS,
+} from "./Feedback";
 
 describe("ProgressoEnvio", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("mostra a % real do envio numa barra acessível", () => {
     render(<ProgressoEnvio fracao={0.43} />);
     const barra = screen.getByRole("progressbar", { name: "Envio da planilha" });
     expect(barra).toHaveAttribute("aria-valuenow", "43");
-    expect(screen.getByText("Enviando a planilha…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Enviando a planilha…");
     expect(screen.getByText("43%")).toBeInTheDocument();
   });
 
-  it("com o arquivo todo enviado, passa a Lendo a planilha… (status, com texto)", () => {
-    render(<ProgressoEnvio fracao={1} />);
+  it("com o arquivo todo enviado: Lendo N linhas…, barra correndo sem %", () => {
+    render(
+      <ProgressoEnvio
+        fracao={1}
+        linhas={49_264}
+        arquivo={{ nome: "Movimentos.xlsx", tamanho: 2 * 1024 * 1024 }}
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Lendo cerca de 49.300 linhas…");
+    const barra = screen.getByRole("progressbar", { name: "Leitura da planilha" });
+    expect(barra).not.toHaveAttribute("aria-valuenow");
+    expect(barra).toHaveAttribute("aria-valuetext", "Lendo cerca de 49.300 linhas…");
+    expect(screen.queryByText(/%$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Movimentos\.xlsx/)).toBeInTheDocument();
+  });
+
+  it("sem nenhum sinal de % (rede local, service worker): passa a Lendo… e avisa se demorar", () => {
+    vi.useFakeTimers();
+    render(<ProgressoEnvio fracao={0} linhas={null} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Enviando a planilha…");
+    act(() => vi.advanceTimersByTime(SEM_SINAL_MS));
     expect(screen.getByRole("status")).toHaveTextContent("Lendo a planilha…");
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.queryByText(/levam alguns segundos/)).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(DEMORANDO_MS));
+    expect(screen.getByText("Planilhas grandes levam alguns segundos.")).toBeInTheDocument();
+  });
+
+  it("tudo que se move fica atrás de motion-safe (reduzir movimento)", () => {
+    const { container, rerender } = render(<ProgressoEnvio fracao={0} />);
+    rerender(<ProgressoEnvio fracao={1} />);
+    const animados = [...container.querySelectorAll("[class*='animate-']")];
+    expect(animados.length).toBeGreaterThan(0);
+    for (const el of animados) expect(el.className).not.toMatch(/(^|\s)animate-/);
   });
 });
 

@@ -15,6 +15,7 @@ import { inteiro, tamanhoDeArquivo } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 
+import { estimarLinhas } from "./contarLinhas";
 import { ProgressoEnvio } from "./Feedback";
 
 import {
@@ -58,6 +59,9 @@ export function PassoArquivo({
   const [aviso, setAviso] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
   const [fracao, setFracao] = useState(0);
+  const [enviado, setEnviado] = useState<File | null>(null);
+  const ultimo = useRef<File | null>(null);
+  const [linhasEstimadas, setLinhasEstimadas] = useState<number | null>(null);
 
   const envio = useMutation({
     mutationFn: (f: File) => enviarPlanilha(f, dataset, erp, setFracao),
@@ -70,7 +74,15 @@ export function PassoArquivo({
     setAviso(problema);
     envio.reset();
     setFracao(0);
-    if (!problema) envio.mutate(f);
+    setLinhasEstimadas(null);
+    setEnviado(f);
+    if (problema) return;
+    envio.mutate(f);
+    // Só para o texto de status, em paralelo ao envio; o número que vale vem da API.
+    ultimo.current = f;
+    void estimarLinhas(f).then((n) => {
+      if (ultimo.current === f) setLinhasEstimadas(n);
+    });
   };
 
   const soltar = (e: DragEvent<HTMLButtonElement>) => {
@@ -152,7 +164,11 @@ export function PassoArquivo({
           <div className="flex flex-col gap-2">
             {envio.isPending ? (
               <div className="flex min-h-60 w-full flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed border-verde-300 bg-verde-50 p-8">
-                <ProgressoEnvio fracao={fracao} />
+                <ProgressoEnvio
+                  fracao={fracao}
+                  linhas={linhasEstimadas}
+                  arquivo={enviado ? { nome: enviado.name, tamanho: enviado.size } : null}
+                />
               </div>
             ) : (
               <AcaoProtegida permissao="importar" className="w-full items-stretch">

@@ -291,6 +291,10 @@
   --animate-subir: subir 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; /* barra de salvar */
   --animate-aparecer: aparecer 0.4s ease-out both; /* números do resumo (no lugar da contagem) */
   --animate-crescer: crescer 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; /* barras que crescem */
+  /* Envio de planilha (pedido do Hugo, 07/12/2026): enquanto a % não se move, algo se move. */
+  --animate-deslizar: deslizar 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; /* barra sem % */
+  --animate-varrer: varrer 1.8s ease-in-out infinite; /* faixa que lê a planilha */
+  --animate-flutuar: flutuar 1.2s ease-in-out infinite; /* seta de envio */
 
   @keyframes entrada {
     from {
@@ -331,6 +335,33 @@
   @keyframes aparecer {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes deslizar {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+  @keyframes varrer {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    15%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(var(--varrer-ate, 56px));
+      opacity: 0;
+    }
+  }
+  @keyframes flutuar {
+    50% {
+      transform: translateY(-4px);
     }
   }
   @keyframes crescer {
