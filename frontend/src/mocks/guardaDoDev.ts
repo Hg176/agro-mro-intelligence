@@ -16,6 +16,8 @@ export const ROTAS_NO_BACKEND: readonly string[] = [
   "/materials",
   "/importacao",
   "/visao-geral",
+  "/materiais",
+  "/busca",
 ];
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mockLigado, telaDisponivel } from "./telasSemBackend";
+import { cadastroDeMaterialDisponivel, mockLigado, telaDisponivel } from "./telasSemBackend";
 
 const producao = { DEV: false };
 const devMisto = { DEV: true };
@@ -16,8 +16,8 @@ describe("telas sem backend", () => {
     expect(mockLigado(devSemMock)).toBe(false);
   });
 
-  it("em produção, Materiais, Planejamento, Regras e Nível de serviço ficam em preparação", () => {
-    for (const c of ["/app/materiais", "/app/planejamento", "/app/regras", "/app/nivel-servico"]) {
+  it("em produção, Planejamento, Regras e Nível de serviço ficam em preparação", () => {
+    for (const c of ["/app/planejamento", "/app/regras", "/app/nivel-servico"]) {
       expect(telaDisponivel(c, producao)).toBe(false);
       expect(telaDisponivel(c, devReal)).toBe(false);
       expect(telaDisponivel(c, devMisto)).toBe(true);
@@ -25,8 +25,14 @@ describe("telas sem backend", () => {
   });
 
   it("as telas com backend abrem em produção", () => {
-    for (const c of ["/app/visao-geral", "/app/importar"]) {
+    for (const c of ["/app/visao-geral", "/app/importar", "/app/materiais"]) {
       expect(telaDisponivel(c, producao)).toBe(true);
     }
+  });
+
+  it("o cadastro de material só aparece com o mock", () => {
+    expect(cadastroDeMaterialDisponivel(producao)).toBe(false);
+    expect(cadastroDeMaterialDisponivel(devReal)).toBe(false);
+    expect(cadastroDeMaterialDisponivel(devMisto)).toBe(true);
   });
 });
