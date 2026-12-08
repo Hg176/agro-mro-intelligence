@@ -68,15 +68,19 @@ cd "/c/Documentos/Agro MRO"
 mkdir -p chaves && cd chaves
 ```
 ```bash
-docker run --rm alpine sh -c "apk add -q age >/dev/null && age-keygen" > agro-backup.key
+docker run --rm ubuntu:24.04 sh -c "apt-get update -qq >/dev/null && apt-get install -y -qq age >/dev/null && age-keygen" > agro-backup.key
 ```
 ```bash
 grep "public key" agro-backup.key
 ```
 
-A última linha mostra `# public key: age1...`: essa é a **pública** (pode ir no chat e no `.env`).
+A última linha mostra `# public key: age1...` (62 caracteres): essa é a **pública** (pode ir no chat e no `.env`).
 O arquivo `agro-backup.key` tem a **privada**. Guarde uma cópia no gerenciador de senhas (como
 nota segura, o conteúdo inteiro) e outra num pendrive. **Sem essa chave, nenhum backup do R2 abre.**
+
+Use a imagem `ubuntu:24.04`: ela traz o age 1.1.1, o mesmo da VPS. Versões novas do age (ex.: a do
+Alpine atual) geram chaves pós-quânticas `age1pq1...`, bem longas, que o age da VPS não lê; o
+`configurar_r2.sh` recusa essas chaves.
 
 ### 5. Ligar na VPS
 
