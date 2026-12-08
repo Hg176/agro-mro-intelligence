@@ -121,7 +121,9 @@ vale depois de restaurado e conferido. O banco de prova `agro_mro_restore_check`
 'DROP DATABASE agro_mro_restore_check WITH (FORCE)'` (com o ambiente acima).
 
 O backup agendado aparece em `journalctl -u agro-backup -n 50` (como hugo, com sudo) e na data do
-`ULTIMO_OK`. Retenção local: 7 dias. R2: 30 dias (regra de ciclo de vida do bucket).
+`ULTIMO_OK`. Retenção local: 7 dias. R2: 30 dias (`R2_RETENCAO_DIAS`, apagado pelo próprio script,
+guardando sempre as 7 pastas mais recentes); alerta (código 3) acima de `R2_ALERTA_GB` (8). Como
+ligar o R2 e testar a restauração vinda de lá: [`r2-backup.md`](r2-backup.md).
 
 ### Certificado
 
@@ -213,7 +215,7 @@ incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de inci
 
 **Estado final (03/12/2026):** app no ar em `https://srv2231099.hstgr.cloud`; só 22/80/443 abertas;
 SSH só por chave, sem root; backup diário local 06:15 UTC com restauração testada.
-**Pendente:** R2 + age (V-10), domínio definitivo, monitor externo, versões fixas no CI.
+**Pendente:** R2 + age (V-10: código pronto, falta o Hugo seguir `r2-backup.md`), domínio definitivo, monitor externo, versões fixas no CI.
 **Todo mês:** rodar `infra/vps/testar_restauracao.sh` (como `deploy`) e conferir que termina com
 "restauração: OK" e o banco de prova apagado.
 
