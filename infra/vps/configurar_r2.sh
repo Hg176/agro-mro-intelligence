@@ -90,10 +90,17 @@ log ".env: AGE_RECIPIENT e R2_BUCKET gravados"
 # Testes
 printf 'teste agro-mro %s\n' "$(date -u +%FT%TZ)" | age -r "$AGE_PUB" >/dev/null \
   || die "a chave pública do age não funcionou"
+# Mesmo caminho do backup (arquivo com tamanho conhecido). "rclone rcat" manda em fluxo e o R2
+# responde 501 NotImplemented, então não serve de teste.
 PROVA="_teste-conexao/$(date -u +%Y%m%dT%H%M%SZ).txt"
-echo "prova de escrita" | rclone rcat "$R2_REMOTE:$BUCKET/$PROVA" \
+LOCAL_PROVA="$(mktemp)"; VOLTA_PROVA="$(mktemp)"
+trap 'rm -f "$LOCAL_PROVA" "$VOLTA_PROVA"' EXIT
+echo "prova de escrita" > "$LOCAL_PROVA"
+rclone copyto "$LOCAL_PROVA" "$R2_REMOTE:$BUCKET/$PROVA" \
   || die "não consegui gravar no bucket (confira ID da conta, chaves, nome do bucket e a permissão do token)"
-[ "$(rclone cat "$R2_REMOTE:$BUCKET/$PROVA")" = "prova de escrita" ] || die "gravei mas não consegui ler de volta"
+if ! rclone copyto "$R2_REMOTE:$BUCKET/$PROVA" "$VOLTA_PROVA" || ! cmp -s "$LOCAL_PROVA" "$VOLTA_PROVA"; then
+  die "gravei mas não consegui ler de volta"
+fi
 rclone deletefile "$R2_REMOTE:$BUCKET/$PROVA" || die "não consegui apagar o arquivo de prova (o token precisa de leitura e escrita)"
 rclone rmdirs "$R2_REMOTE:$BUCKET/_teste-conexao" 2>/dev/null || true
 
