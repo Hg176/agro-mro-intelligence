@@ -45,7 +45,7 @@ COLUNAS = (("Código", "code", "texto"), ("Local", "location", "texto"), ("Descr
 _PERIGOSOS = ("=", "+", "-", "@")
 
 
-async def _conteudo(request: Request, contexto: Contexto, tarefas: BackgroundTasks
+async def conteudo_ou_agendar(request: Request, contexto: Contexto, tarefas: BackgroundTasks
                     ) -> tuple[dict[str, Any] | None, str]:
     """(conteúdo, mensagem). Sem conteúdo: a mensagem "calculando" com a estimativa de tempo."""
     sm = request.app.state.sessionmaker
@@ -57,7 +57,7 @@ async def _conteudo(request: Request, contexto: Contexto, tarefas: BackgroundTas
 
 @router.get("", responses={202: {"description": "leitura sendo calculada"}})
 async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> Any:
-    conteudo, mensagem = await _conteudo(request, contexto, tarefas)
+    conteudo, mensagem = await conteudo_ou_agendar(request, contexto, tarefas)
     if conteudo is None:
         return JSONResponse(status_code=202, content={"estado": "calculando", "message": mensagem},
                             background=tarefas)
@@ -79,7 +79,7 @@ def _celula(valor: Any, tipo: str) -> Any:
     return texto_seguro(str(valor))
 
 
-def planilha(conteudo: dict[str, Any], fuso: str) -> tuple[bytes, str]:
+def planilha(conteudo: dict[str, Any], fuso: str, prefixo: str = "visao-geral") -> tuple[bytes, str]:
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
@@ -114,7 +114,7 @@ def planilha(conteudo: dict[str, Any], fuso: str) -> tuple[bytes, str]:
                 60, max(10, *(len(str(c.value or "")) + 2 for c in coluna[:200])))
     saida = io.BytesIO()
     livro.save(saida)
-    return saida.getvalue(), f"visao-geral-{calculado.strftime('%Y-%m-%d')}.xlsx"
+    return saida.getvalue(), f"{prefixo}-{calculado.strftime('%Y-%m-%d')}.xlsx"
 
 
 def _br(iso: str) -> str:
@@ -124,7 +124,7 @@ def _br(iso: str) -> str:
 
 @router.get("/excel")
 async def excel(request: Request, contexto: Exporta, tarefas: BackgroundTasks) -> Response:
-    conteudo, mensagem = await _conteudo(request, contexto, tarefas)
+    conteudo, mensagem = await conteudo_ou_agendar(request, contexto, tarefas)
     if conteudo is None:
         # Resposta (não exceção): só assim a tarefa agendada roda depois do 409.
         return JSONResponse(status_code=409, content={"detail": {"code": "visao_calculando", "message": mensagem}},

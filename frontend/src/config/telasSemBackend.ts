@@ -7,7 +7,6 @@
  * tela desta lista.
  */
 export const TELAS_SEM_BACKEND: readonly string[] = [
-  "/app/materiais",
   "/app/planejamento",
   "/app/regras",
   "/app/nivel-servico",
@@ -23,4 +22,12 @@ export function mockLigado(env: Ambiente = import.meta.env): boolean {
 /** A tela abre de verdade? Falso = mostrar "Em preparação". */
 export function telaDisponivel(caminho: string, env: Ambiente = import.meta.env): boolean {
   return mockLigado(env) || !TELAS_SEM_BACKEND.includes(caminho);
+}
+
+/**
+ * "Novo material" (POST /api/v1/materials, /unidades e /grupos-padrao) ainda não existe no
+ * backend: o botão só aparece com o mock ligado.
+ */
+export function cadastroDeMaterialDisponivel(env: Ambiente = import.meta.env): boolean {
+  return mockLigado(env);
 }

@@ -48,6 +48,8 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/materials",
       "/importacao",
       "/visao-geral",
+      "/materiais",
+      "/busca",
     ]);
     expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
       "/sessao",
@@ -55,12 +57,13 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/materials",
       "/importacao",
       "/visao-geral",
+      "/materiais",
       "/busca",
     ]);
     expect(rotasReaisDoModo("mock", ["/busca"])).toEqual(["/busca"]);
   });
 
-  it("no misto, login, /me e /materials/* vão ao proxy; /materiais (catálogo) fica no mock", () => {
+  it("no misto, login, /me, /materials/* e /materiais vão ao proxy; /regras fica no mock", () => {
     const reais = rotasReaisDoModo("misto", []);
     for (const url of [
       "/api/v1/sessao",
@@ -72,6 +75,9 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       expect(destinoNoServidorDev(url, { mockLigado: true, reais })).toBe("proxy");
     }
     expect(destinoNoServidorDev("/api/v1/materiais?q=1", { mockLigado: true, reais })).toBe(
+      "proxy",
+    );
+    expect(destinoNoServidorDev("/api/v1/regras", { mockLigado: true, reais })).toBe(
       "mock_nao_interceptou",
     );
     expect(ROTAS_NO_BACKEND).toEqual([
@@ -80,6 +86,8 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/materials",
       "/importacao",
       "/visao-geral",
+      "/materiais",
+      "/busca",
     ]);
   });
 });

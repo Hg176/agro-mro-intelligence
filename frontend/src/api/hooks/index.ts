@@ -48,11 +48,22 @@ export function useVisaoGeral() {
   });
 }
 
+/** Intervalo entre consultas de Materiais enquanto as métricas estão indisponíveis. */
+export const INTERVALO_MATERIAIS_SEM_METRICAS_MS = 5000;
+
+/**
+ * Materiais. Métricas indisponíveis (no backend: a leitura ainda está sendo calculada; o
+ * catálogo vem sem elas) → consulta de novo até chegarem.
+ */
 export function useMateriais(parametros: ParametrosMateriais) {
   return useQuery({
     queryKey: chaves.materiais(parametros),
     queryFn: ({ signal }) => listarMateriais(parametros, signal),
     placeholderData: keepPreviousData,
+    refetchInterval: (consulta) =>
+      consulta.state.data?.metricas.estado === "indisponivel"
+        ? INTERVALO_MATERIAIS_SEM_METRICAS_MS
+        : false,
   });
 }
 

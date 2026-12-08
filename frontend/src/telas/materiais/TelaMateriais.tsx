@@ -18,6 +18,7 @@ import { ChipFiltro } from "@/componentes/ChipFiltro";
 import { ErroDaTela } from "@/componentes/ErroDaTela";
 import { Esqueleto } from "@/componentes/Esqueleto";
 import { FaixaConclusao, fraseDaConclusao } from "@/componentes/FaixaConclusao";
+import { cadastroDeMaterialDisponivel } from "@/config/telasSemBackend";
 import { inteiro } from "@/lib/formato";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 import { SINAIS } from "@/telas/visao-geral/textos";
@@ -54,16 +55,18 @@ function Cabecalho({
               texto={`Baixar Excel (${inteiro(dados.total)} posições)`}
             />
           )}
-          <AcaoProtegida permissao="importar">
-            <Botao
-              size="grande"
-              variant={novoPrincipal ? "default" : "secundario"}
-              onClick={aoNovo}
-            >
-              <Plus aria-hidden="true" />
-              Novo material
-            </Botao>
-          </AcaoProtegida>
+          {cadastroDeMaterialDisponivel() && (
+            <AcaoProtegida permissao="importar">
+              <Botao
+                size="grande"
+                variant={novoPrincipal ? "default" : "secundario"}
+                onClick={aoNovo}
+              >
+                <Plus aria-hidden="true" />
+                Novo material
+              </Botao>
+            </AcaoProtegida>
+          )}
         </>
       }
     />

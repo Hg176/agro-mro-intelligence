@@ -72,6 +72,9 @@ MOTIVOS = {
     "required_field_unavailable": "faltam dados para comparar com os limites",
 }
 SEM_DADOS = "Nenhum dado importado ainda"
+# Formato do conteúdo guardado no cache. Conteúdo de outro formato é recalculado (a 2 trouxe
+# "posicoes", a base de Materiais e da busca).
+FORMATO = 2
 
 
 # --- números ------------------------------------------------------------------------------------
@@ -130,10 +133,18 @@ def posicao(lp: LeituraPosicao, capa: dict | None) -> dict[str, Any]:
             "abc": lp.classes.get("abc_consumption"), "abc_estoque": None, "capa": capa}
 
 
+def registro(lp: LeituraPosicao) -> dict[str, Any]:
+    """Posição de Materiais e da busca: a Posicao (sem capa, que muda sem mudar os dados) mais o
+    PQR e os sinais, para os filtros. Os sinais são os mesmos da Visão geral (mesma leitura)."""
+    return {"posicao": posicao(lp, None), "pqr": lp.classes.get("output_grade"),
+            "sinais": [s["code"] for s in lp.sinais if s["active"] is True],
+            "avaliados": [s["code"] for s in lp.sinais if s["state"] == "evaluated"]}
+
+
 def linha_excel(lp: LeituraPosicao) -> dict[str, Any]:
     sit, motivo = situacao(lp)
     eff = lp.sheet["classification_view"]["effective"] if lp.sheet else {}
-    return {"code": lp.material.code, "location": lp.material.location,
+    return {"material_id": lp.material.id, "code": lp.material.code, "location": lp.material.location,
             "short_description": lp.material.short_description, "unit": lp.material.unit,
             "stock_quantity": amount(_valor(lp, "stock_quantity")), "reorder_point": amount(_valor(lp, "reorder_point")),
             "maximum_stock": amount(_valor(lp, "maximum_stock")), "situacao": sit, "motivo_situacao": motivo,
@@ -323,8 +334,11 @@ def calcular(db: Session, workspace_id: int) -> tuple[int, dict[str, Any]]:
                   key=lambda lp: (lp.gravidade, lp.material.code, lp.material.location, lp.material.id))
     capas = _capas(db, workspace_id, [lp.material.id for lp in fila[:LIMITE_PRIORIDADES]])
     visao = montar(leituras, calculado_em, capas)
-    linhas = [linha_excel(lp) for lp in sorted(leituras, key=lambda lp: (lp.material.code, lp.material.location))]
-    return versao, {"visao": visao, "linhas": linhas, "calculado_em": iso_utc(calculado_em)}
+    ordem = sorted(leituras, key=lambda lp: (lp.material.code, lp.material.location))
+    linhas = [linha_excel(lp) for lp in ordem]
+    posicoes = [registro(lp) for lp in ordem]
+    return versao, {"formato": FORMATO, "visao": visao, "linhas": linhas, "posicoes": posicoes,
+                    "calculado_em": iso_utc(calculado_em)}
 
 
 def obter(novo_db: Callable[[], Session], workspace_id: int) -> dict[str, Any]:
@@ -345,11 +359,14 @@ def obter(novo_db: Callable[[], Session], workspace_id: int) -> dict[str, Any]:
         with novo_db() as leitura:
             versao_lida, conteudo = calcular(leitura, workspace_id)
             leitura.rollback()
+        calculado_em = datetime.fromisoformat(conteudo["calculado_em"].replace("Z", "+00:00"))
+        # Atualiza a linha da mesma versão: ela pode estar num formato antigo (FORMATO).
         escrita.execute(insert(VisaoGeralLeitura).values(
-            workspace_id=workspace_id, data_version=versao_lida, calculado_em=datetime.fromisoformat(
-                conteudo["calculado_em"].replace("Z", "+00:00")),
+            workspace_id=workspace_id, data_version=versao_lida, calculado_em=calculado_em,
             versao_calculo=VERSAO_CALCULO, payload=conteudo,
-        ).on_conflict_do_nothing(index_elements=["workspace_id", "data_version"]))
+        ).on_conflict_do_update(index_elements=["workspace_id", "data_version"],
+                                set_={"calculado_em": calculado_em, "versao_calculo": VERSAO_CALCULO,
+                                      "payload": conteudo}))
         escrita.execute(delete(VisaoGeralLeitura).where(VisaoGeralLeitura.workspace_id == workspace_id,
                                                         VisaoGeralLeitura.data_version < versao_lida))
         escrita.commit()
@@ -359,8 +376,9 @@ def obter(novo_db: Callable[[], Session], workspace_id: int) -> dict[str, Any]:
 def _guardada(db: Session, workspace_id: int, versao: int | None) -> dict[str, Any] | None:
     if versao is None:
         return None
-    return db.scalar(select(VisaoGeralLeitura.payload).where(VisaoGeralLeitura.workspace_id == workspace_id,
-                                                             VisaoGeralLeitura.data_version == versao))
+    payload = db.scalar(select(VisaoGeralLeitura.payload).where(VisaoGeralLeitura.workspace_id == workspace_id,
+                                                                VisaoGeralLeitura.data_version == versao))
+    return payload if payload is not None and payload.get("formato") == FORMATO else None
 
 
 # Tempo do cálculo por posição, medido no dev em 04/12/2026 (3.344 posições em 21,5–22,0 s;
