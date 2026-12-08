@@ -90,7 +90,8 @@ r2_retencao() {
   for d in "${PASTAS_R2[@]}"; do
     [ "$n" -gt "$minimo" ] || break
     [[ "$d" < "$limite" ]] || break
-    rclone purge "$R2_REMOTE:$R2_BUCKET/$d"
+    # delete (e não purge): o purge consulta o versionamento do bucket, que o token não lê.
+    rclone delete "$R2_REMOTE:$R2_BUCKET/$d"
     n=$((n-1))
     log "backup: retenção do R2 apagou $d"
   done

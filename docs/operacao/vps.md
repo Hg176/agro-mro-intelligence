@@ -24,7 +24,7 @@
 │                  └── /srv/agro-mro/uploads (fotos, dono 10001, 750)               │
 │                                                                                   │
 │  systemd: agro-backup.timer (06:15 UTC) → backups em /srv/agro-mro/backups        │
-│           (→ Cloudflare R2 criptografado com age, quando o V-10 for feito)        │
+│           (→ Cloudflare R2 criptografado com age, desde 08/12 / V-10)          │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -211,11 +211,12 @@ incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de inci
 | V-8 | `/etc/systemd/system/agro-backup.{service,timer}` (cópia de `infra/vps/systemd/`, roda como `deploy`, todo dia 06:15 UTC ± 5 min, `Persistent=true`). Primeiro backup manual 2026-12-03: dump 42.695 bytes + tar das fotos (0 arquivos), `SHA256SUMS` OK, `ULTIMO_OK` escrito; R2 ainda não configurado (só cópia local). `testar_restauracao.sh`: 11 tabelas + fotos iguais, banco de prova apagado. `db_restore_drill.sh` contra a produção: 11 tabelas com contagem e conteúdo iguais, banco de prova apagado. Disco: 5,4 GB de 96 GB usados. | `systemctl disable --now agro-backup.timer`, `rm /etc/systemd/system/agro-backup.*`, `systemctl daemon-reload`. Os backups em `/srv/agro-mro/backups` ficam (apagar só de propósito). |
 | V-9 | SSH fechado para root: `00-agro.conf` com `PermitRootLogin no` e `AllowUsers hugo deploy` (cópia anterior em `/root/00-agro.conf.antes-v9`); `sshd -t` ok antes do restart, com sessão root aberta e reversão automática se o `deploy` não entrasse. Testado em conexões novas: `agro-hugo` e `agro-deploy` entram, `agro-root` recusado (`Permission denied (publickey)`). | Pelo terminal do hPanel (root): `cp /root/00-agro.conf.antes-v9 /etc/ssh/sshd_config.d/00-agro.conf && sshd -t && systemctl restart ssh`. |
 
+| V-10 | (08/12/2026) Cloudflare R2: bucket `agro-mro-backups` (Standard), token de conta só Object Read & Write nesse bucket, sem filtro de IP; alerta de orçamento na conta. Chave do age gerada no PC do Hugo (age 1.1.1 via `ubuntu:24.04`; privada só com ele). `configurar_r2.sh` gravou o remote `r2` (`no_check_bucket`) e `AGE_RECIPIENT`/`R2_BUCKET` no `.env`. Primeiro envio `teste-r2`: dump 3,0 MB + uploads 6,9 MB `.age` + `SHA256SUMS`. **Restauração a partir do R2 OK**: 16 tabelas e fotos conferidas, 0 aviso, banco de prova e chave apagados. Achados: `rclone rcat` dá 501 no R2 e `purge` loga 403 do versionamento (trocados por `copyto`/`delete`). | `rclone config delete r2` (deploy) e tirar `AGE_RECIPIENT` do `.env`; apagar o token no painel do R2. |
 | V-11 | (04/12/2026, PR da importação) Nginx: `location = /api/v1/importacao/arquivos` com `client_max_body_size 16m` (o resto do site segue 6m). API com um worker (`WEB_CONCURRENCY: "1"` no compose; o CMD do Dockerfile deixou de passar `--workers 2`). Migração 0005 (importação e cache da Visão geral) entra pelo `deploy.sh`. Testado fora da VPS: `nginx -t` e, num container `nginx:1.24`, 10 MB na rota de envio passam (502 sem API), 17 MB → 413, 10 MB em fotos e na prévia → 413; imagem da API sobe com um processo. | Nginx: voltar a cópia `/root/agro-mro.conf.antes-<data>` e `nginx -t && systemctl reload nginx`. Workers: `WEB_CONCURRENCY` no compose. A 0005 só volta com downgrade do Alembic (perde as tabelas da importação; antes, backup). |
 
 **Estado final (03/12/2026):** app no ar em `https://srv2231099.hstgr.cloud`; só 22/80/443 abertas;
 SSH só por chave, sem root; backup diário local 06:15 UTC com restauração testada.
-**Pendente:** R2 + age (V-10: código pronto, falta o Hugo seguir `r2-backup.md`), domínio definitivo, monitor externo, versões fixas no CI.
+**Pendente:** domínio definitivo, monitor externo, versões fixas no CI.
 **Todo mês:** rodar `infra/vps/testar_restauracao.sh` (como `deploy`) e conferir que termina com
 "restauração: OK" e o banco de prova apagado.
 
