@@ -1,7 +1,7 @@
 # VPS de teste/produção (Hostinger KVM 2)
 
 > Montada em dezembro de 2026 (Tarefa V). Ubuntu 24.04 LTS, `srv2231099.hstgr.cloud`
-> (189.24.42.178). Nenhum segredo neste arquivo: senhas ficam só no `.env` do servidor e no
+> (189.24.42.178). Site em **https://agromro.com.br** desde 08/12/2026 (seção 6). Nenhum segredo neste arquivo: senhas ficam só no `.env` do servidor e no
 > gerenciador de senhas do Hugo. Comandos do PC são para o **Git Bash**.
 
 ## 1. Desenho
@@ -166,24 +166,39 @@ Voltar a API para o commit anterior só é seguro se a migração nova não mudo
 incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de incidente, ver
 `backup-restauracao.md`).
 
-## 6. Trocar de domínio (quando o domínio definitivo chegar)
+## 6. Trocar de domínio
 
-1. **DNS**: registro A (e AAAA, se usar IPv6) do domínio novo para 189.24.42.178. Esperar
-   propagar (`nslookup novo.dominio`).
-2. **.env** (como deploy): editar só `DOMINIO=novo.dominio` e `APP_ORIGENS=https://novo.dominio`
-   (sem barra no fim), com `nano .env`, sem imprimir o arquivo.
-3. **Nginx, etapa 1** (como hugo + sudo): renderizar o template do desafio para o domínio novo
-   **ao lado** do site atual (arquivo `agro-mro-novo.conf`), `nginx -t && systemctl reload nginx`.
-4. **Certificado**: `sudo certbot certonly --webroot -w /var/www/certbot -d novo.dominio --dry-run`,
+Domínio atual: **`agromro.com.br`** (desde 08/12/2026). O `www.agromro.com.br` só redireciona para
+ele; o certificado cobre os dois nomes. O DNS fica na HostGator (conta do Sander): o
+`agromro.com.br` está como "Sem hospedagem (apenas Zona de DNS)" e só o **registro A** aponta para
+a VPS (o `www` é CNAME para o próprio domínio). O e-mail `comercial@agromro.com` é do
+`agromro.com`, outro domínio: **não trocar nameservers nem mexer na zona do `.com`**.
+
+Para trocar de novo (todos os templates esperam `DOMINIO` e `www.DOMINIO`):
+
+1. **DNS**: registro A do domínio novo (e do `www`, direto ou por CNAME) para 189.24.42.178.
+   Conferir do PC: `nslookup novo.dominio 8.8.8.8`.
+2. **Nginx, etapa 1** (como hugo + sudo, em `/srv/agro-mro/app`): renderizar o template do desafio
+   **ao lado** do site atual e ligar:
+   `DOMINIO=novo.dominio envsubst '${DOMINIO}' < infra/nginx/agro-mro-acme.conf.template | sudo tee /etc/nginx/sites-available/agro-mro-novo.conf`,
+   `sudo ln -s /etc/nginx/sites-available/agro-mro-novo.conf /etc/nginx/sites-enabled/`,
+   `sudo nginx -t && sudo systemctl reload nginx`.
+3. **Certificado**: `sudo certbot certonly --webroot -w /var/www/certbot -d novo.dominio -d www.novo.dominio --dry-run`,
    depois sem `--dry-run`.
-5. **Nginx completo**: renderizar `agro-mro.conf.template` com o domínio novo em
-   `agro-mro.conf`, apagar o `agro-mro-novo.conf`, `nginx -t && systemctl reload nginx`.
+4. **.env** (como deploy): editar só `DOMINIO=novo.dominio` e `APP_ORIGENS=https://novo.dominio`
+   (sem barra no fim, sem o www), com `nano .env`, sem imprimir o arquivo.
+5. **Nginx completo** (como hugo): guardar a cópia, renderizar `agro-mro.conf.template` com o
+   domínio novo em `agro-mro.conf`, apagar `sites-enabled/agro-mro-novo.conf` e
+   `sites-available/agro-mro-novo.conf`, `sudo nginx -t && sudo systemctl reload nginx`.
 6. **API** (como deploy): `infra/vps/dc up -d api` (relê `APP_ORIGENS`).
-7. **Testar** (seção 7 do registro abaixo: curl do PC, login no navegador).
-8. **HSTS de 1 ano**: em `infra/nginx/snippets/agro-seguranca.conf`, `max-age=31536000`;
-   commit, copiar para `/etc/nginx/snippets/`, `nginx -t`, reload. Só depois de tudo funcionando
-   (HSTS longo prende o navegador no HTTPS).
-9. Atualizar o monitor externo (`/api/v1/saude`) e este arquivo.
+7. **Testar** do PC: `curl -sI http://novo.dominio` (301), `curl -sI https://www.novo.dominio` (301
+   para o principal), `curl -s https://novo.dominio/api/v1/saude`, login no navegador.
+8. **Nome antigo**: sem server no Nginx ele cai no `default_server` (444 / handshake recusado) e a
+   renovação dele falharia; apagar o certificado: `sudo certbot delete --cert-name nome.antigo`.
+9. **HSTS de 1 ano**: em `infra/nginx/snippets/agro-seguranca.conf`, `max-age=31536000`;
+   commit, copiar para `/etc/nginx/snippets/`, `nginx -t`, reload. Só depois de alguns dias com
+   tudo funcionando (HSTS longo prende o navegador no HTTPS).
+10. Atualizar o monitor externo (`/api/v1/saude`) e este arquivo.
 
 ## 7. Se o SSH travar
 
@@ -213,10 +228,11 @@ incompatível; na dúvida, restaurar o backup `pre-deploy` (procedimento de inci
 
 | V-10 | (08/12/2026) Cloudflare R2: bucket `agro-mro-backups` (Standard), token de conta só Object Read & Write nesse bucket, sem filtro de IP; alerta de orçamento na conta. Chave do age gerada no PC do Hugo (age 1.1.1 via `ubuntu:24.04`; privada só com ele). `configurar_r2.sh` gravou o remote `r2` (`no_check_bucket`) e `AGE_RECIPIENT`/`R2_BUCKET` no `.env`. Primeiro envio `teste-r2`: dump 3,0 MB + uploads 6,9 MB `.age` + `SHA256SUMS`. **Restauração a partir do R2 OK**: 16 tabelas e fotos conferidas, 0 aviso, banco de prova e chave apagados. Achados: `rclone rcat` dá 501 no R2 e `purge` loga 403 do versionamento (trocados por `copyto`/`delete`). | `rclone config delete r2` (deploy) e tirar `AGE_RECIPIENT` do `.env`; apagar o token no painel do R2. |
 | V-11 | (04/12/2026, PR da importação) Nginx: `location = /api/v1/importacao/arquivos` com `client_max_body_size 16m` (o resto do site segue 6m). API com um worker (`WEB_CONCURRENCY: "1"` no compose; o CMD do Dockerfile deixou de passar `--workers 2`). Migração 0005 (importação e cache da Visão geral) entra pelo `deploy.sh`. Testado fora da VPS: `nginx -t` e, num container `nginx:1.24`, 10 MB na rota de envio passam (502 sem API), 17 MB → 413, 10 MB em fotos e na prévia → 413; imagem da API sobe com um processo. | Nginx: voltar a cópia `/root/agro-mro.conf.antes-<data>` e `nginx -t && systemctl reload nginx`. Workers: `WEB_CONCURRENCY` no compose. A 0005 só volta com downgrade do Alembic (perde as tabelas da importação; antes, backup). |
+| V-12 | (08/12/2026) Domínio `agromro.com.br` (+ `www` redirecionando), seção 6. HostGator: domínio em "apenas Zona de DNS", registro A 189.24.42.178 TTL 300 (antes 162.240.81.81). Nginx: etapa 1 em `agro-mro-novo.conf`, certificado Let's Encrypt de `agromro.com.br` + `www`, `.env` com `DOMINIO`/`APP_ORIGENS` novos, site completo re-renderizado do template (com o bloco do www). Certificado de `srv2231099.hstgr.cloud` apagado. | Voltar a cópia `/root/agro-mro.conf.antes-<data>`, `DOMINIO`/`APP_ORIGENS` antigos no `.env`, `infra/vps/dc up -d api`; o certificado antigo teria de ser emitido de novo. |
 
 **Estado final (03/12/2026):** app no ar em `https://srv2231099.hstgr.cloud`; só 22/80/443 abertas;
 SSH só por chave, sem root; backup diário local 06:15 UTC com restauração testada.
-**Pendente:** domínio definitivo, monitor externo, versões fixas no CI.
+**Pendente:** monitor externo, versões fixas no CI. (Domínio definitivo: V-12.)
 **Todo mês:** rodar `infra/vps/testar_restauracao.sh` (como `deploy`) e conferir que termina com
 "restauração: OK" e o banco de prova apagado.
 

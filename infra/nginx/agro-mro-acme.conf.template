@@ -5,7 +5,7 @@
 server {
     listen 80;
     listen [::]:80;
-    server_name ${DOMINIO};
+    server_name ${DOMINIO} www.${DOMINIO};
     server_tokens off;
 
     location ^~ /.well-known/acme-challenge/ {
