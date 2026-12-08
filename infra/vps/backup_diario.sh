@@ -10,6 +10,9 @@
 # - Apaga as pastas locais com mais de 7 dias.
 # - R2: se existir o remote "r2" no rclone do deploy E AGE_RECIPIENT no .env, criptografa com age
 #   e envia (rclone copy + rclone check). Senão, só registra "R2 ainda não configurado".
+#   No R2: apaga pastas com mais de R2_RETENCAO_DIAS (padrão 30, guardando sempre as 7 mais
+#   recentes) e sai com código 3 se o bucket passar de R2_ALERTA_GB (padrão 8; o gratuito é 10).
+#   Quem liga o R2 é o infra/vps/configurar_r2.sh.
 # - Só grava /srv/agro-mro/backups/ULTIMO_OK quando TUDO deu certo.
 # Falhou qualquer passo: sai != 0, sem nova tentativa automática.
 set -euo pipefail
@@ -73,6 +76,32 @@ done
 # 5) Cópia externa criptografada (Cloudflare R2), se configurada.
 AGE_RECIPIENT="$(ler_env AGE_RECIPIENT)"
 R2_BUCKET="$(ler_env R2_BUCKET)"; R2_BUCKET="${R2_BUCKET:-agro-mro-backups}"
+R2_BYTES=""
+r2_retencao() {
+  local dias minimo=7 limite n d
+  dias="$(ler_env R2_RETENCAO_DIAS)"; dias="${dias:-30}"
+  if ! [[ "$dias" =~ ^[0-9]{1,3}$ ]] || [ "$dias" -lt 7 ]; then
+    die "R2_RETENCAO_DIAS inválido (número, 7 ou mais)"
+  fi
+  limite="$(date -u -d "$dias days ago" +%F)"
+  mapfile -t PASTAS_R2 < <(rclone lsf --dirs-only "$R2_REMOTE:$R2_BUCKET" | tr -d '/' \
+    | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort || true)
+  n="${#PASTAS_R2[@]}"
+  for d in "${PASTAS_R2[@]}"; do
+    [ "$n" -gt "$minimo" ] || break
+    [[ "$d" < "$limite" ]] || break
+    rclone purge "$R2_REMOTE:$R2_BUCKET/$d"
+    n=$((n-1))
+    log "backup: retenção do R2 apagou $d"
+  done
+}
+r2_bytes_usados() {
+  local b
+  b="$(rclone size --json "$R2_REMOTE:$R2_BUCKET" | sed -n 's/.*"bytes":\([0-9]*\).*/\1/p')"
+  [[ "$b" =~ ^[0-9]+$ ]] || die "não consegui ler o tamanho do bucket no R2"
+  printf '%s' "$b"
+}
+
 if command -v rclone >/dev/null && rclone listremotes 2>/dev/null | grep -qx "$R2_REMOTE:" \
    && [[ "$AGE_RECIPIENT" == age1* ]]; then
   ENVIO="$(mktemp -d "$DEST/.r2.XXXXXX")"
@@ -88,11 +117,30 @@ if command -v rclone >/dev/null && rclone listremotes 2>/dev/null | grep -qx "$R
   rclone check --one-way "$ENVIO" "$ALVO" || die "rclone check: o R2 não confere com o enviado"
   rm -rf "$ENVIO"; trap - EXIT
   log "backup: R2 ok ($ALVO)"
+
+  # Retenção no R2 (plano gratuito: 10 GB). Apaga as pastas AAAA-MM-DD com mais de
+  # R2_RETENCAO_DIAS (padrão 30), mas nunca deixa menos que as 7 mais recentes: se a VPS
+  # ficar dias sem backup, os últimos que deram certo continuam lá.
+  r2_retencao
+  # Uso do bucket depois do envio e da limpeza; acima de R2_ALERTA_GB (padrão 8) o backup
+  # termina com erro (código 3) DEPOIS de gravar o ULTIMO_OK, para aparecer no journal.
+  R2_BYTES="$(r2_bytes_usados)"
+  log "backup: R2 em uso $(awk -v b="$R2_BYTES" 'BEGIN{printf "%.2f", b/1073741824}') GB"
 else
   log "backup: R2 ainda não configurado (só cópia local)"
 fi
 
 date -u +%Y-%m-%dT%H:%M:%SZ > "$BACKUPS/ULTIMO_OK.novo"
-echo "motivo=$MOTIVO pasta=$DIA" >> "$BACKUPS/ULTIMO_OK.novo"
+echo "motivo=$MOTIVO pasta=$DIA${R2_BYTES:+ r2_bytes=$R2_BYTES}" >> "$BACKUPS/ULTIMO_OK.novo"
 mv "$BACKUPS/ULTIMO_OK.novo" "$BACKUPS/ULTIMO_OK"
 log "backup ($MOTIVO): OK -> $(basename "$DUMP"), $(basename "$FOTOS")"
+
+if [ -n "$R2_BYTES" ]; then
+  ALERTA_GB="$(ler_env R2_ALERTA_GB)"; ALERTA_GB="${ALERTA_GB:-8}"
+  [[ "$ALERTA_GB" =~ ^[0-9]{1,3}$ ]] || die "R2_ALERTA_GB inválido (número inteiro de GB)"
+  if [ "$R2_BYTES" -gt $((ALERTA_GB * 1073741824)) ]; then
+    log "ALERTA: o bucket do R2 passou de $ALERTA_GB GB (o gratuito vai até 10 GB)."
+    log "ALERTA: baixe R2_RETENCAO_DIAS no .env ou veja o tamanho das fotos (docs/operacao/vps.md)."
+    exit 3
+  fi
+fi
