@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { cadastroDeMaterialDisponivel, mockLigado, telaDisponivel } from "./telasSemBackend";
+import {
+  cadastroDeMaterialDisponivel,
+  edicaoDeRegrasDisponivel,
+  mockLigado,
+  telaDisponivel,
+} from "./telasSemBackend";
 
 const producao = { DEV: false };
 const devMisto = { DEV: true };
@@ -16,8 +21,8 @@ describe("telas sem backend", () => {
     expect(mockLigado(devSemMock)).toBe(false);
   });
 
-  it("em produção, Planejamento, Regras e Nível de serviço ficam em preparação", () => {
-    for (const c of ["/app/planejamento", "/app/regras", "/app/nivel-servico"]) {
+  it("em produção, Planejamento e Nível de serviço ficam em preparação", () => {
+    for (const c of ["/app/planejamento", "/app/nivel-servico"]) {
       expect(telaDisponivel(c, producao)).toBe(false);
       expect(telaDisponivel(c, devReal)).toBe(false);
       expect(telaDisponivel(c, devMisto)).toBe(true);
@@ -25,9 +30,14 @@ describe("telas sem backend", () => {
   });
 
   it("as telas com backend abrem em produção", () => {
-    for (const c of ["/app/visao-geral", "/app/importar", "/app/materiais"]) {
+    for (const c of ["/app/visao-geral", "/app/importar", "/app/materiais", "/app/regras"]) {
       expect(telaDisponivel(c, producao)).toBe(true);
     }
+  });
+
+  it("editar os cortes das regras só com o mock", () => {
+    expect(edicaoDeRegrasDisponivel(producao)).toBe(false);
+    expect(edicaoDeRegrasDisponivel(devMisto)).toBe(true);
   });
 
   it("o cadastro de material só aparece com o mock", () => {

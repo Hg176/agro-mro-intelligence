@@ -8,6 +8,7 @@ import { Link } from "react-router";
 
 import type { AbaRegras, CortesDoEspaco, PainelRegra } from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
+import { edicaoDeRegrasDisponivel } from "@/config/telasSemBackend";
 import { inteiro, larguraDaFracao } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { AcaoProtegida } from "@/sessao/AcaoProtegida";
@@ -59,6 +60,8 @@ export function PainelClassificacao({
 }: Props) {
   const def = ABAS[aba];
   const base = useId();
+  // Sem a escrita no backend: os cortes aparecem, mas não editam (config/telasSemBackend.ts).
+  const somenteLeitura = !edicaoDeRegrasDisponivel();
   const campos = def.campos ?? [];
   const mudou = campos.some((c) => rascunho[c.chave] !== salvo[c.chave]);
   const errosFormato = Object.fromEntries(
@@ -180,7 +183,11 @@ export function PainelClassificacao({
               <h3 id={`${base}-titulo`} className="text-base leading-6 font-bold">
                 {def.cortesTitulo}
               </h3>
-              <p className="mt-0.5 text-corpo-s text-tinta-600">{def.cortesNota}</p>
+              <p className="mt-0.5 text-corpo-s text-tinta-600">
+                {somenteLeitura
+                  ? "Por enquanto, seu espaço usa os cortes do padrão Agro MRO. Ajustar os cortes chega em breve."
+                  : def.cortesNota}
+              </p>
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
               {campos.map((c) => {
@@ -198,6 +205,7 @@ export function PainelClassificacao({
                         type="text"
                         inputMode={c.inteiro ? "numeric" : "decimal"}
                         autoComplete="off"
+                        readOnly={somenteLeitura}
                         value={rascunho[c.chave]}
                         aria-invalid={erro ? true : undefined}
                         aria-describedby={`${id}-padrao${erro ? ` ${id}-erro` : ""}`}
@@ -239,27 +247,29 @@ export function PainelClassificacao({
                 {erroSalvar}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <AcaoProtegida permissao="editar_regras">
-                <Botao
-                  type="submit"
-                  size="grande"
-                  disabled={!mudou || temErroFormato || salvando}
-                  aria-busy={salvando || undefined}
-                >
-                  {salvando ? "Salvando e recalculando…" : def.salvarRotulo}
-                </Botao>
-              </AcaoProtegida>
-              {mudou && !salvando && (
-                <button
-                  type="button"
-                  onClick={aoDesfazer}
-                  className="min-h-11 cursor-pointer border-0 bg-transparent px-3 text-sm leading-5 font-semibold text-tinta-600 underline"
-                >
-                  Desfazer
-                </button>
-              )}
-            </div>
+            {!somenteLeitura && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <AcaoProtegida permissao="editar_regras">
+                  <Botao
+                    type="submit"
+                    size="grande"
+                    disabled={!mudou || temErroFormato || salvando}
+                    aria-busy={salvando || undefined}
+                  >
+                    {salvando ? "Salvando e recalculando…" : def.salvarRotulo}
+                  </Botao>
+                </AcaoProtegida>
+                {mudou && !salvando && (
+                  <button
+                    type="button"
+                    onClick={aoDesfazer}
+                    className="min-h-11 cursor-pointer border-0 bg-transparent px-3 text-sm leading-5 font-semibold text-tinta-600 underline"
+                  >
+                    Desfazer
+                  </button>
+                )}
+              </div>
+            )}
           </form>
         ) : (
           <div className="rounded-[14px] border border-borda p-[18px]">
