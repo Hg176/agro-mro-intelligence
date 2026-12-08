@@ -6,11 +6,7 @@
  * Quando a rota da tela entrar no backend (e em ROTAS_NO_BACKEND, no guarda do dev), tire a
  * tela desta lista.
  */
-export const TELAS_SEM_BACKEND: readonly string[] = [
-  "/app/planejamento",
-  "/app/regras",
-  "/app/nivel-servico",
-];
+export const TELAS_SEM_BACKEND: readonly string[] = ["/app/planejamento", "/app/nivel-servico"];
 
 type Ambiente = { DEV: boolean; VITE_API_MODO?: string; VITE_API_MOCK?: string };
 
@@ -29,5 +25,13 @@ export function telaDisponivel(caminho: string, env: Ambiente = import.meta.env)
  * backend: o botão só aparece com o mock ligado.
  */
 export function cadastroDeMaterialDisponivel(env: Ambiente = import.meta.env): boolean {
+  return mockLigado(env);
+}
+
+/**
+ * Regras e letras: o backend só lê (GET /api/v1/regras, cortes do padrão Agro MRO). Salvar e
+ * restaurar cortes ainda não existem, então sem o mock a tela fica só leitura.
+ */
+export function edicaoDeRegrasDisponivel(env: Ambiente = import.meta.env): boolean {
   return mockLigado(env);
 }

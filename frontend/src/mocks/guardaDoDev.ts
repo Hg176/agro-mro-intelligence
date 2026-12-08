@@ -9,6 +9,8 @@ export const PREFIXO_API = "/api/v1";
  * Rotas que JÁ existem no backend FastAPI (caminho depois de /api/v1, com as filhas).
  * No modo "misto" (padrão do dev) elas vão para o backend pelo proxy do Vite; o resto fica no
  * mock. Rota nova no backend → acrescente aqui.
+ * GET /regras já existe no backend, mas salvar/restaurar cortes não: /regras fica no mock no dev
+ * até a escrita existir (para ver o real: VITE_API_REAL=/regras).
  */
 export const ROTAS_NO_BACKEND: readonly string[] = [
   "/sessao",
