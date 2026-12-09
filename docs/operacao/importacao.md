@@ -27,8 +27,18 @@ Formatos: `.xlsx` (só a aba aberta é lida), `.csv` e `.txt` (UTF-8 ou Latin-1;
 | Tamanho do arquivo | 15 MiB | 413 `arquivo_grande` antes de ler (nada guardado) |
 | Linhas de dados | 200.000 | recusado com motivo (arquivo guardado) |
 | Colunas | 200 | recusado com motivo |
+| Células lidas (vazias incluídas) | 5.000.000 (200 mil linhas × 25 colunas) | recusado: "grande demais depois de aberta" |
+| Linhas lidas (vazias incluídas) | 1.048.576 (máximo do Excel) | recusado: "grande demais depois de aberta" |
+| .xlsx descompactado (soma das partes do zip) | 300 MiB; textos compartilhados 100 MiB; 1.000 partes | recusado antes de abrir |
 | Casas decimais | 4 | erro na linha (a coluna é NUMERIC(18,4); o banco arredondaria em silêncio) |
 | Demonstração | 10 SKUs distintos (code) no espaço | recibo `blocked`, nada aplicado |
+
+Os quatro tetos de "grande demais" existem contra arquivo malicioso: um .xlsx de 0,7 MB com
+milhões de células repetidas levava 78 s e 800 MB de RAM para abrir (a API tem 1 GB e um
+processo), e um .csv de 60 KB com uma linha larguíssima prendia a CPU por 15 s. Com os tetos, o
+pior caso para em ~35 s e ~300 MB (medido em 09/12/2026). A `dimension` declarada na aba do
+.xlsx é ignorada (não cria células vazias). Testes: `backend/tests/importacao/test_leitor_arquivo_malicioso.py`.
+O cache de planilhas lidas também tem teto de 5 milhões de células somadas (sai a mais antiga).
 
 Medido no dev (3.344 posições, 50.000 movimentos, 4 de dezembro de 2026):
 - confirmar o MD leva de 2,2 a 2,4 s;
