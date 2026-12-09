@@ -1,4 +1,6 @@
 # Site do Agro MRO no Nginx do HOST (VPS). Template: a ÚNICA variável trocada é ${DOMINIO}.
+# O site responde em ${DOMINIO}; www.${DOMINIO} só redireciona para ele (o certificado cobre os dois:
+#   certbot certonly --webroot -w /var/www/certbot -d ${DOMINIO} -d www.${DOMINIO}).
 # Renderizar (root):
 #   DOMINIO=... envsubst '${DOMINIO}' < infra/nginx/agro-mro.conf.template > /etc/nginx/sites-available/agro-mro.conf
 #   cp infra/nginx/snippets/*.conf /etc/nginx/snippets/
@@ -25,11 +27,12 @@ server {
     ssl_reject_handshake on;
 }
 
-# HTTP: só o desafio do Let's Encrypt (renovação) e o redirecionamento para HTTPS.
+# HTTP: só o desafio do Let's Encrypt (renovação) e o redirecionamento para HTTPS (o www vai
+# direto para o nome principal).
 server {
     listen 80;
     listen [::]:80;
-    server_name ${DOMINIO};
+    server_name ${DOMINIO} www.${DOMINIO};
     server_tokens off;
 
     location ^~ /.well-known/acme-challenge/ {
@@ -40,6 +43,22 @@ server {
     location / {
         return 301 https://${DOMINIO}$request_uri;
     }
+}
+
+# HTTPS no www: mesmo certificado, só redireciona para o nome principal.
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name www.${DOMINIO};
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMINIO}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMINIO}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    include snippets/agro-seguranca.conf;
+    return 301 https://${DOMINIO}$request_uri;
 }
 
 server {
