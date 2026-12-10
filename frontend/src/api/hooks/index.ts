@@ -11,7 +11,7 @@ import { criarMaterial, listarMateriais, type ParametrosMateriais } from "@/api/
 import { obterImpacto, obterNivelServico, obterPreviaAdocao } from "@/api/nivelServico";
 import { obterPlanejamento } from "@/api/planejamento";
 import { obterRegras } from "@/api/regras";
-import { obterSessao } from "@/api/sessao";
+import { obterOpcoesEntrar, obterSessao } from "@/api/sessao";
 import type { Decimal, FiltroPlanejamento, NovoMaterial, OpcoesAnalise } from "@/api/tipos";
 import { calculando, obterVisaoGeral } from "@/api/visaoGeral";
 
@@ -21,6 +21,16 @@ export function useConsultaSessao() {
     queryKey: chaves.sessao,
     queryFn: ({ signal }) => obterSessao(signal),
     staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** GET /sessao/opcoes (tela Entrar). Falhou: trata como tudo desligado (só e-mail e senha). */
+export function useOpcoesEntrar() {
+  return useQuery({
+    queryKey: chaves.opcoesEntrar,
+    queryFn: ({ signal }) => obterOpcoesEntrar(signal),
+    staleTime: 10 * 60_000,
     retry: false,
   });
 }

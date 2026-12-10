@@ -1,7 +1,10 @@
 # Usuários, espaços e login (operação)
 
-> Login com workspace (01/12/2026). Ainda não existe cadastro pelo site, convite pela tela nem
-> recuperação de senha: usuários e membros são criados pelo comando `python -m app.cli`.
+> Login com workspace (01/12/2026). Ainda não existe cadastro pelo site nem convite pela tela:
+> usuários e membros são criados pelo comando `python -m app.cli`. Recuperação de senha por
+> e-mail e "Entrar com Google" (só para quem já tem conta) existem desde 10/12/2026 e são
+> ligados pelo `.env`: veja `email.md`. Comandos novos: `desligar-google --email E` e
+> `fila-email`; `trocar-senha` agora também põe o aviso "senha alterada" na fila.
 > Comandos para o **Git Bash** do Windows, a partir da raiz do repositório.
 
 ## Modelo em uma frase

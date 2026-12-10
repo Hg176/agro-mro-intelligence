@@ -14,6 +14,7 @@ export const PREFIXO_API = "/api/v1";
  */
 export const ROTAS_NO_BACKEND: readonly string[] = [
   "/sessao",
+  "/senha",
   "/me",
   "/materials",
   "/importacao",

@@ -184,3 +184,35 @@ def test_processo_de_verdade_le_a_senha_do_stdin(app_engine: Engine) -> None:
     assert senha not in proc.stdout + proc.stderr
     with Session(app_engine) as db:
         assert senhas.conferir(db.scalar(select(User.password_hash).where(User.email == email)), senha)
+
+
+def test_trocar_senha_avisa_por_email_e_fila_email_mostra(app_engine: Engine) -> None:
+    from app.models import EmailOutbox
+
+    email = email_novo()
+    _rodar(app_engine, "criar-usuario", "--email", email, "--nome", "Ana Souza", "--espaco-novo", "E", "--plano",
+           "ativo", "--papel", "dono", "--senha-stdin", senha=senha_nova())
+    assert _rodar(app_engine, "fila-email")[1].strip() == "Fila de e-mail vazia."
+    assert _rodar(app_engine, "trocar-senha", "--email", email, "--senha-stdin", senha=senha_nova())[0] == 0
+    with Session(app_engine) as db:
+        aviso = db.scalars(select(EmailOutbox)).one()
+        assert (aviso.kind, aviso.to_email, aviso.payload["nome"]) == ("senha_alterada", email, "Ana Souza")
+        assert aviso.expires_at is not None
+    codigo, out, _ = _rodar(app_engine, "fila-email")
+    assert codigo == 0
+    assert out.strip() == "Fila de e-mail: pendente 1, enviando 0, enviado 0, falhou 0, expirado 0"
+
+
+def test_desligar_google(app_engine: Engine) -> None:
+    email = email_novo()
+    _rodar(app_engine, "criar-usuario", "--email", email, "--nome", "X", "--espaco-novo", "E", "--plano",
+           "ativo", "--papel", "dono", "--senha-stdin", senha=senha_nova())
+    codigo, _, err = _rodar(app_engine, "desligar-google", "--email", email)
+    assert codigo == 1 and "não tem conta Google" in err
+    with Session(app_engine) as db:
+        db.scalars(select(User)).one().google_sub = "sub-123"
+        db.commit()
+    codigo, out, _ = _rodar(app_engine, "desligar-google", "--email", email)
+    assert codigo == 0 and "Conta Google desligada" in out
+    with Session(app_engine) as db:
+        assert db.scalars(select(User)).one().google_sub is None

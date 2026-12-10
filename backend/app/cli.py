@@ -5,7 +5,10 @@
     python -m app.cli adicionar-membro --email E --workspace-id N --papel dono|analista|leitura
     python -m app.cli desativar-usuario --email E          (também revoga as sessões)
     python -m app.cli criar-espaco --nome "Nome" --plano demonstracao|ativo|somente_leitura
-    python -m app.cli trocar-senha --email E --senha-stdin  (também encerra todas as sessões)
+    python -m app.cli trocar-senha --email E --senha-stdin  (também encerra todas as sessões e
+                                                              põe o aviso "senha alterada" na fila)
+    python -m app.cli desligar-google --email E            (desfaz a ligação com a conta Google)
+    python -m app.cli fila-email                            (quantos e-mails em cada estado)
 
 Não existe comando de remover membro: a assinatura é por CPF e cada espaço é da própria pessoa
 (decisão do Hugo, 02/12/2026).
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import timedelta
 from typing import TextIO
 
 from sqlalchemy import func, select
@@ -32,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from app.core import senhas
 from app.core.permissoes import ESTADOS_PLANO, PAPEIS
+from app.correio import fila
 from app.models import User, Workspace, WorkspaceMember
 from app.services.autenticacao import agora_utc, normalizar_email, revogar_todas_do_usuario
 
@@ -122,8 +127,30 @@ def trocar_senha(db: Session, args: argparse.Namespace, entrada: TextIO) -> str:
     senha = _ler_senha(entrada)
     usuario.password_hash = senhas.gerar_hash(senha)
     # Quem tinha a senha antiga não fica com sessão aberta (inclusive em outro aparelho).
-    revogadas = revogar_todas_do_usuario(db, usuario.id, agora=agora_utc())
+    agora = agora_utc()
+    revogadas = revogar_todas_do_usuario(db, usuario.id, agora=agora)
+    # Aviso para a pessoa (se a fila estiver desligada, vence em 1 dia sem enviar).
+    fila.enfileirar(db, tipo="senha_alterada", para=usuario.email, user_id=usuario.id, agora=agora,
+                    dados={"nome": usuario.name, "quando": agora.isoformat()},
+                    chave=f"senha_alterada:cli:{usuario.id}:{agora.isoformat()}", expira_em=agora + timedelta(days=1))
     return f"Senha trocada; {revogadas} sessões encerradas."
+
+
+def desligar_google(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    usuario = _usuario(db, args.email)
+    if usuario.google_sub is None:
+        raise ErroDoComando("Este usuário não tem conta Google ligada.")
+    usuario.google_sub = None
+    revogadas = revogar_todas_do_usuario(db, usuario.id, agora=agora_utc())
+    return f"Conta Google desligada do usuário {usuario.id}; {revogadas} sessão(ões) encerrada(s)."
+
+
+def fila_email(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> str:
+    totais = fila.resumo(db)
+    if not totais:
+        return "Fila de e-mail vazia."
+    ordem = ("pendente", "enviando", "enviado", "falhou", "expirado")
+    return "Fila de e-mail: " + ", ".join(f"{estado} {totais.get(estado, 0)}" for estado in ordem)
 
 
 def desativar_usuario(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
@@ -167,6 +194,13 @@ def _parser() -> argparse.ArgumentParser:
     d = sub.add_parser("desativar-usuario", help="desativa o usuário e encerra as sessões")
     d.add_argument("--email", required=True)
     d.set_defaults(funcao=desativar_usuario)
+
+    g = sub.add_parser("desligar-google", help="desfaz a ligação com a conta Google e encerra as sessões")
+    g.add_argument("--email", required=True)
+    g.set_defaults(funcao=desligar_google)
+
+    f = sub.add_parser("fila-email", help="mostra quantos e-mails há em cada estado da fila")
+    f.set_defaults(funcao=fila_email)
     return p
 
 

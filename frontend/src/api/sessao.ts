@@ -53,3 +53,46 @@ export function escolherEspaco(workspaceId: number): Promise<{ espaco_atual_id: 
     corpo: { workspace_id: workspaceId },
   });
 }
+
+/** O que a tela Entrar mostra: "Entrar com Google" e "Esqueci a senha" (backend decide). */
+export type OpcoesEntrar = { google: boolean; recuperar_senha: boolean };
+
+/** GET /api/v1/sessao/opcoes — pública. */
+export function obterOpcoesEntrar(sinal?: AbortSignal): Promise<OpcoesEntrar> {
+  return request<OpcoesEntrar>("/sessao/opcoes", { sinal, ignorar401: true });
+}
+
+/**
+ * Endereço do "Entrar com Google". É navegação de página inteira (não fetch): o backend
+ * redireciona para o Google e, na volta, grava o cookie e manda para a volta (/app/...).
+ */
+export function linkEntrarComGoogle(manterConectado: boolean, volta: string): string {
+  const busca = new URLSearchParams({ manter_conectado: String(manterConectado), volta });
+  return `/api/v1/sessao/google/inicio?${busca.toString()}`;
+}
+
+/**
+ * POST /api/v1/senha/esqueci — a resposta é a mesma exista o e-mail ou não (202 com a frase).
+ * 429 = muitos pedidos deste aparelho.
+ */
+export function pedirNovaSenha(email: string): Promise<{ message: string }> {
+  return request<{ message: string }>("/senha/esqueci", {
+    metodo: "POST",
+    corpo: { email },
+    ignorar401: true,
+  });
+}
+
+/** POST /api/v1/senha/conferir — o link ainda vale? (400 link_invalido). */
+export function conferirLinkDeSenha(token: string): Promise<void> {
+  return request<void>("/senha/conferir", { metodo: "POST", corpo: { token }, ignorar401: true });
+}
+
+/** POST /api/v1/senha/redefinir — troca a senha e encerra todas as sessões (204). */
+export function redefinirSenha(token: string, senha: string): Promise<void> {
+  return request<void>("/senha/redefinir", {
+    metodo: "POST",
+    corpo: { token, senha },
+    ignorar401: true,
+  });
+}

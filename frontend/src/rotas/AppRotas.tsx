@@ -55,6 +55,8 @@ const PASSO: Record<string, string> = {
 /** Análise do material: arquivo próprio no build (Recharts só carrega aqui). */
 const TelaEntrar = lazy(() => import("@/telas/entrar/TelaEntrar"));
 const TelaEscolherEspaco = lazy(() => import("@/telas/escolher-espaco/TelaEscolherEspaco"));
+const TelaEsqueciSenha = lazy(() => import("@/telas/conta/TelaEsqueciSenha"));
+const TelaRedefinirSenha = lazy(() => import("@/telas/conta/TelaRedefinirSenha"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
 const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
 
@@ -93,6 +95,27 @@ export function AppRotas() {
           <ComTitulo titulo="Entrar">
             <Suspense fallback={<p role="status">Carregando…</p>}>
               <TelaEntrar />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+
+      <Route
+        path="/esqueci-senha"
+        element={
+          <ComTitulo titulo="Esqueci a senha">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaEsqueciSenha />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+      <Route
+        path="/redefinir-senha"
+        element={
+          <ComTitulo titulo="Criar senha nova">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaRedefinirSenha />
             </Suspense>
           </ComTitulo>
         }

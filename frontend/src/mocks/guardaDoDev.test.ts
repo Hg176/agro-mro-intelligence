@@ -44,6 +44,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
   it("misto manda as rotas do backend (e as de VITE_API_REAL); mock só as de VITE_API_REAL", () => {
     expect(rotasReaisDoModo("misto", [])).toEqual([
       "/sessao",
+      "/senha",
       "/me",
       "/materials",
       "/importacao",
@@ -53,6 +54,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     ]);
     expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
       "/sessao",
+      "/senha",
       "/me",
       "/materials",
       "/importacao",
@@ -82,6 +84,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     );
     expect(ROTAS_NO_BACKEND).toEqual([
       "/sessao",
+      "/senha",
       "/me",
       "/materials",
       "/importacao",
