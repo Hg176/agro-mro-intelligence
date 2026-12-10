@@ -48,9 +48,9 @@ def test_me_no_formato_do_front(app_engine: Engine) -> None:
         "periodo": {"inicio": "2026-09-01", "fim": "2026-09-30"},
         "atualizacao": {"em": (AGORA - timedelta(days=2)).isoformat(), "ha_dias": 2},
     }
-    # null = não declarado (limite e cobrança são outro passo), nunca zero.
-    assert d["plano"] == {"estado": "demonstracao", "itens_usados": 3, "itens_limite": None,
-                          "fracao_uso": None, "renova_em": None}
+    # Demonstração: usados = linhas do MD (estas posições não têm MD), limite 10 (Sander, 10/12/2026).
+    assert d["plano"] == {"estado": "demonstracao", "itens_usados": 0, "itens_limite": 10,
+                          "fracao_uso": "0", "renova_em": None}
     assert d["papel"] == "analista" and d["tem_outros_espacos"] is False
     assert d["permissoes"] == {"importar": True, "simular": True, "validar": True, "exportar_excel": False,
                                "editar_regras": True, "editar_fotos": True, "gerenciar_espaco": False}

@@ -24,7 +24,13 @@ Regras da carga (decisões registradas no prompt da tarefa I, 04/12/2026):
   grava service_level_source="default" (matriz V3; decisão do Hugo, 04/12/2026).
 - Movimentos: posição inexistente nasce sem descrição e sem unidade ("sem dados mestres"). A
   direção vem dos códigos padrão (external_system "standard"); o ERP escolhido fica no arquivo.
-- Demonstração: mais de 10 SKUs distintos (code) no espaço depois da carga → bloqueada.
+- Demonstração (regra do Sander, 10/12/2026): o MD aceita até 10 linhas (item + local) no espaço
+  depois da carga; mais que isso → bloqueada. Movimentos ficam livres, mas só valem para as
+  posições que já estão no MD: as linhas dos outros itens são ignoradas (contadas no recibo em
+  ``resumo.ignoradas_demonstracao``). Sem MD no espaço, ou sem nenhuma linha de item do MD →
+  bloqueada (nada é apagado, nem no "substituir tudo"). Depois da carga gravada, o arquivo
+  original da demonstração é apagado do disco (custo de disco e backup perto de zero; o recibo e
+  os dados gravados ficam). Arquivo de plano pago continua guardado.
 """
 
 from __future__ import annotations
@@ -51,6 +57,7 @@ from app.models import (
 from app.services.imagens_material import Armazenamento
 from app.services.importacao import (
     LIMITE_ERROS,
+    CACHE,
     UUID_PUBLICO,
     ErroImportacao,
     agora,
@@ -99,9 +106,33 @@ def _materiais(db: Session, workspace_id: int) -> dict[tuple[str, str], Material
     return {(m.code, m.location): m for m in db.scalars(select(Material).where(Material.workspace_id == workspace_id))}
 
 
-def _codigos_depois(db: Session, workspace_id: int, novos: set[str]) -> int:
-    existentes = set(db.scalars(select(Material.code).where(Material.workspace_id == workspace_id).distinct()))
-    return len(existentes | novos)
+def _posicoes_com_md(db: Session, workspace_id: int) -> set[tuple[str, str]]:
+    """Posições (item + local) do espaço que têm linha no MD."""
+    return set(db.execute(
+        select(Material.code, Material.location)
+        .join(MaterialMasterData, (MaterialMasterData.workspace_id == Material.workspace_id)
+              & (MaterialMasterData.material_id == Material.id))
+        .where(Material.workspace_id == workspace_id)).tuples())
+
+
+def _regra_demonstracao(db: Session, carga: ImportLoad, workspace_id: int, dataset: str,
+                        linhas: list) -> tuple[list, int]:
+    """Aplica a regra da demonstração. Devolve as linhas que valem e quantas foram ignoradas."""
+    com_md = _posicoes_com_md(db, workspace_id)
+    if dataset == "master_data":
+        novas = {(ln.valores["code"], ln.valores["location"]) for ln in linhas}
+        if len(com_md | novas) > LIMITE_DEMONSTRACAO:
+            raise _bloquear(db, carga, f"A demonstração aceita até {LIMITE_DEMONSTRACAO} linhas no MD (item + local). "
+                                       "Nenhuma linha foi aplicada.", [], 0)
+        return linhas, 0
+    if not com_md:
+        raise _bloquear(db, carga, "Na demonstração, importe primeiro o MD (até "
+                                   f"{LIMITE_DEMONSTRACAO} linhas). Os movimentos só valem para os itens dele.", [], 0)
+    validas = [ln for ln in linhas if (ln.valores["code"], ln.valores["location"]) in com_md]
+    if not validas:
+        raise _bloquear(db, carga, "Nenhuma linha deste arquivo é de um item do MD da demonstração. "
+                                   "Nada foi aplicado.", [], 0)
+    return validas, len(linhas) - len(validas)
 
 
 def _aplicar_md(db: Session, workspace_id: int, linhas: list) -> tuple[int, int, set[int]]:
@@ -251,10 +282,9 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
         erros = [e for e in previa["erros"] if not e["corrigido"]]
         raise _bloquear(db, carga, "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
                         erros, previa["com_erro"])
+    ignoradas = 0
     if plan_state == "demonstracao":
-        codigos = {ln.valores["code"] for ln in linhas}
-        if _codigos_depois(db, workspace_id, codigos) > LIMITE_DEMONSTRACAO:
-            raise _bloquear(db, carga, "A demonstração aceita até 10 itens. Nenhuma linha foi aplicada.", [], 0)
+        linhas, ignoradas = _regra_demonstracao(db, carga, workspace_id, arq.dataset, linhas)
     db.add(carga)
     db.flush()
     carga_id = carga.public_id
@@ -269,6 +299,8 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
                           .values(data_version=Workspace.data_version + 1).returning(Workspace.data_version)).scalar_one()
         carga.estado, carga.inseridas, carga.atualizadas, carga.duplicadas = "completed", inseridas, atualizadas, duplicadas
         carga.resumo = resumo(db, workspace_id, tocados)
+        if ignoradas:
+            carga.resumo["ignoradas_demonstracao"] = ignoradas
         carga.terminado_em, carga.data_version_depois = agora(), nova
         arq.estado = "confirmado"
         db.commit()
@@ -278,6 +310,9 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
         raise ErroImportacao(500, "carga_falhou",
                              "A gravação falhou e nada foi aplicado. Confira o histórico antes de tentar de novo.",
                              carga_id=carga_id) from None
+    if plan_state == "demonstracao":
+        CACHE.descartar((arq.workspace_id, arq.public_id, arq.sha256))
+        disco.apagar(arq.storage_key)
     LOG.info("carga concluída", extra={"carga_id": carga_id, "dataset": arq.dataset,
                                        "linhas": len(linhas), "estado": "completed"})
     return carga_id
