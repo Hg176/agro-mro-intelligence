@@ -49,6 +49,9 @@ class User(Timestamps, Base):
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # "sub" da conta Google ligada (migração 0006). Único; NULL = sem Google. Ligado no primeiro
+    # "Entrar com Google" de quem já tem conta com o mesmo e-mail (não há cadastro aberto).
+    google_sub: Mapped[str | None] = mapped_column(Text, unique=True)
 
 
 # E-mail único sem diferenciar maiúsculas (índice funcional).

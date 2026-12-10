@@ -11,6 +11,7 @@ DELETE /api/v1/sessao/todas    204, "sair de todos os aparelhos": revoga TODAS a
                                passa pela proteção de CSRF como qualquer escrita.
 GET    /api/v1/sessao/espacos  {espacos, espaco_atual_id} (precisa de sessão)
 PUT    /api/v1/sessao/espaco   {workspace_id} → troca o espaço; não membro ou inexistente = 404
+GET    /api/v1/sessao/opcoes   {google, recuperar_senha} (pública): o que a tela Entrar mostra
 
 Cookie: HttpOnly, SameSite=Lax, Path=/api, Secure em produção. Só com "manter conectado" leva
 Max-Age, igual ao teto da sessão (MAXIMA_PERSISTENTE, 30 dias = 2592000 s); sem ele é cookie de
@@ -98,6 +99,13 @@ def entrar(corpo: EntrarIn, request: Request, response: Response, db: Banco, ago
              extra={"user_id": login.user_id})
     _gravar_cookie(request, response, login.token, corpo.manter_conectado)
     return {"espacos": _espacos(login.espacos), "espaco_atual_id": login.espaco_atual_id}
+
+
+@router.get("/opcoes")
+def opcoes(request: Request) -> dict:
+    """Pública e sem banco: só diz se "Entrar com Google" e "Esqueci a senha" estão ligados."""
+    settings = request.app.state.settings
+    return {"google": settings.google_ativo(), "recuperar_senha": settings.recuperar_senha_ativa()}
 
 
 @router.delete("", status_code=204)

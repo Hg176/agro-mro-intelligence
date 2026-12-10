@@ -83,6 +83,12 @@ services:
       # dois processos disputando o cálculo. Antes de aumentar: mover o pré-cálculo para uma fila
       # (decisão pendente do Hugo, docs/operacao/importacao.md).
       WEB_CONCURRENCY: "1"
+      # Conta (docs/operacao/email.md). Vazias = recursos desligados (a tela Entrar esconde).
+      # A API NÃO recebe a senha do SMTP (só o serviço "email").
+      APP_URL_PUBLICA: ${APP_URL_PUBLICA:-}
+      EMAIL_ATIVO: ${EMAIL_ATIVO:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"
@@ -97,6 +103,52 @@ services:
       - no-new-privileges:true
     mem_limit: 1g
     pids_limit: 256
+    networks: [agro]
+    logging: *logging
+
+  # Worker da fila de e-mail (app/correio/worker.py). Mesma imagem da API, outro comando.
+  # Fica no profile "email": só sobe quando o .env tem EMAIL_ATIVO=true (o deploy.sh confere).
+  #   infra/vps/dc --profile email up -d email
+  email:
+    image: agro-mro-api:local
+    profiles: [email]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Só o que o worker usa: banco (agro_app), endereço do site e o SMTP. Sem o segredo do Google.
+    # Sem ":?" aqui (o compose interpolaria até com o profile desligado e derrubaria o deploy da
+    # API): faltou variável, o próprio worker recusa ao subir e diz qual (ConfigError).
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL no .env}
+      APP_URL_PUBLICA: ${APP_URL_PUBLICA:-}
+      APP_DISPLAY_TIMEZONE: America/Cuiaba
+      EMAIL_MODO: smtp
+      EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
+      EMAIL_RESPONDER_PARA: ${EMAIL_RESPONDER_PARA:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORTA: ${SMTP_PORTA:-587}
+      SMTP_SEGURANCA: ${SMTP_SEGURANCA:-starttls}
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_SENHA: ${SMTP_SENHA:-}
+      LOG_FORMATO: json
+    command: ["python", "-m", "app.correio.worker"]
+    # Vivo = gravou /tmp/agro-email-vivo nos últimos 60 s (o laço grava a cada volta).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/agro-email-vivo') < 60 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 64
     networks: [agro]
     logging: *logging
 

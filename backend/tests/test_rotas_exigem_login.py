@@ -27,6 +27,12 @@ ALLOWLIST = {
     ("DELETE", "/api/v1/sessao"): "sair sem sessão responde 204",
     ("GET", "/api/v1/saude"): "monitor externo (sem dado)",
     ("HEAD", "/api/v1/saude"): "monitor externo (sem dado)",
+    ("GET", "/api/v1/sessao/opcoes"): "a tela Entrar precisa saber o que mostrar (sem dado)",
+    ("GET", "/api/v1/sessao/google/inicio"): "é o início do login com Google",
+    ("GET", "/api/v1/sessao/google/retorno"): "é a volta do login com Google",
+    ("POST", "/api/v1/senha/esqueci"): "quem esqueceu a senha está sem sessão (resposta neutra)",
+    ("POST", "/api/v1/senha/conferir"): "o link do e-mail é aberto sem sessão",
+    ("POST", "/api/v1/senha/redefinir"): "o link do e-mail é aberto sem sessão",
 }
 
 
