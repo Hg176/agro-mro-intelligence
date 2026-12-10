@@ -98,6 +98,9 @@ read -rs SENHA; printf '%s' "$SENHA" | infra/vps/dc run --rm -T api python -m ap
 
 O `-T` é obrigatório para o stdin chegar ao comando. Detalhes em [usuarios.md](usuarios.md).
 
+Fila de e-mail e Google: `docs/operacao/email.md` (serviço `email` do compose, sobe só com
+`EMAIL_ATIVO=true`; `infra/vps/dc logs --tail 50 email`).
+
 ### Backup e teste de restauração
 
 ```bash

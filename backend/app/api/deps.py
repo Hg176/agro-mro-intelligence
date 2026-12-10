@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.core.permissoes import PERMISSOES
 from app.db.base import get_db
 from app.services import autenticacao as auth
+from app.services import demonstracao
 
 COOKIE_SESSAO = "agro_sessao"
 
@@ -82,10 +83,16 @@ def workspace_atual(
     request: Request,
     sessao: Annotated[SessaoAtual, Depends(sessao_atual)],
     db: Annotated[Session, Depends(get_db)],
+    agora: Annotated[datetime, Depends(relogio)],
 ) -> Contexto:
     espaco = (auth.espaco_do_membro(db, sessao.user_id, sessao.workspace_id)
               if sessao.workspace_id is not None else None)
-    db.rollback()
+    if espaco is not None:
+        # Último acesso do espaço (no máximo 1 escrita por hora): zera o prazo da demonstração.
+        demonstracao.registrar_acesso(db, espaco.id, agora=agora)
+        db.commit()
+    else:
+        db.rollback()
     if espaco is None:
         raise HTTPException(
             409, {"code": "espaco_nao_escolhido", "message": "Escolha um espaço para continuar."}

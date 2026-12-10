@@ -6,6 +6,16 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   APP_DISPLAY_TIMEZONE, UPLOAD_DIR (fotos dos materiais, fora de pasta servida) e
   APP_ORIGENS (origens aceitas no cabeçalho Origin das escritas; proteção CSRF), LOG_FORMATO
   (texto | json, padrão texto) e LOG_NIVEL (DEBUG | INFO | WARNING | ERROR, padrão INFO).
+  Opcionais da conta (10/12/2026): APP_URL_PUBLICA (endereço do site, para os links dos
+  e-mails e o retorno do Google), EMAIL_ATIVO (a recuperação de senha só aparece com o worker de
+  e-mail no ar) e GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET ("Entrar com Google"; os dois ou nenhum).
+  Cadastro aberto (0007): CADASTRO_ABERTO (padrão false) + TERMOS_VERSAO (versão publicada dos
+  termos e da privacidade, ex.: "2027-01"). Só abre com o e-mail no ar (confirmação do cadastro
+  e avisos da demonstração dependem dele).
+- ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
+  DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
+  EMAIL_REMETENTE e, no modo smtp, SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA, SMTP_USUARIO e
+  SMTP_SENHA. A API NÃO recebe a senha do SMTP; o worker não recebe o segredo do Google.
 - ``MigrationSettings`` (Alembic): APP_ENV e DATABASE_URL_MIGRATIONS (papel
   agro_owner, dono do schema). A API não recebe a senha do dono.
 
@@ -25,11 +35,12 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+from email.utils import parseaddr
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -99,6 +110,15 @@ def _check_origens(value: str) -> str:
     return ",".join(itens)
 
 
+def _check_url_publica(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    valor = value.strip()
+    if not _ORIGEM.fullmatch(valor):
+        raise ValueError("use http(s)://host[:porta], sem caminho e sem barra no fim")
+    return valor
+
+
 class AppSettings(_Base):
     DATABASE_URL: SecretStr
     APP_DISPLAY_TIMEZONE: str = Field(default="America/Cuiaba")
@@ -109,11 +129,65 @@ class AppSettings(_Base):
     # Logs técnicos (app/core/logs.py). Valor fora da lista: ConfigError com o nome da variável.
     LOG_FORMATO: Literal["texto", "json"] = "texto"
     LOG_NIVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Conta (opcionais). Sem APP_URL_PUBLICA não há link de e-mail nem retorno do Google.
+    APP_URL_PUBLICA: str | None = None
+    EMAIL_ATIVO: bool = False
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    CADASTRO_ABERTO: bool = False
+    TERMOS_VERSAO: str | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod
     def valida_url(cls, value: SecretStr) -> SecretStr:
         return _check_database_url(value)
+
+    @field_validator("APP_URL_PUBLICA")
+    @classmethod
+    def valida_url_publica(cls, value: str | None) -> str | None:
+        return _check_url_publica(value)
+
+    @field_validator("GOOGLE_CLIENT_ID")
+    @classmethod
+    def valida_google_id(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9._-]+\.apps\.googleusercontent\.com", value.strip()):
+            raise ValueError("esperado <id>.apps.googleusercontent.com")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def google_completo(self) -> AppSettings:
+        tem_id = self.GOOGLE_CLIENT_ID is not None
+        segredo = self.GOOGLE_CLIENT_SECRET
+        tem_segredo = segredo is not None and bool(segredo.get_secret_value().strip())
+        if tem_id != tem_segredo:
+            raise ValueError("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntos (os dois ou nenhum)")
+        return self
+
+    @field_validator("TERMOS_VERSAO")
+    @classmethod
+    def valida_termos(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", value.strip()):
+            raise ValueError("use só letras, números, ponto, hífen ou sublinhado (ex.: 2027-01)")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def cadastro_completo(self) -> AppSettings:
+        if self.CADASTRO_ABERTO and self.TERMOS_VERSAO is None:
+            raise ValueError("CADASTRO_ABERTO=true precisa de TERMOS_VERSAO (termos e privacidade publicados)")
+        return self
+
+    def cadastro_ativo(self) -> bool:
+        return self.CADASTRO_ABERTO and self.recuperar_senha_ativa()
+
+    def recuperar_senha_ativa(self) -> bool:
+        return self.EMAIL_ATIVO and self.APP_URL_PUBLICA is not None
+
+    def google_ativo(self) -> bool:
+        return self.GOOGLE_CLIENT_ID is not None and self.APP_URL_PUBLICA is not None
 
     @field_validator("APP_DISPLAY_TIMEZONE")
     @classmethod
@@ -141,6 +215,61 @@ class AppSettings(_Base):
         return make_url(self.DATABASE_URL.get_secret_value())
 
 
+class EmailWorkerSettings(_Base):
+    DATABASE_URL: SecretStr
+    APP_URL_PUBLICA: str
+    APP_DISPLAY_TIMEZONE: str = Field(default="America/Cuiaba")
+    EMAIL_MODO: Literal["smtp", "console"]
+    # Ex.: "Agro MRO <nao-responda@mail.agromro.com.br>" (domínio com SPF/DKIM no provedor).
+    EMAIL_REMETENTE: str
+    EMAIL_RESPONDER_PARA: str | None = None
+    SMTP_HOST: str | None = None
+    SMTP_PORTA: int = Field(default=587, ge=1, le=65535)
+    SMTP_SEGURANCA: Literal["starttls", "ssl"] = "starttls"
+    SMTP_USUARIO: str | None = None
+    SMTP_SENHA: SecretStr | None = None
+    # Segundos entre buscas na fila quando ela está vazia.
+    EMAIL_INTERVALO_S: float = Field(default=3.0, ge=0.5, le=60)
+    LOG_FORMATO: Literal["texto", "json"] = "texto"
+    LOG_NIVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def valida_url(cls, value: SecretStr) -> SecretStr:
+        return _check_database_url(value)
+
+    @field_validator("APP_URL_PUBLICA")
+    @classmethod
+    def valida_url_publica(cls, value: str) -> str:
+        valor = _check_url_publica(value)
+        if valor is None:
+            raise ValueError("vazia")
+        return valor
+
+    @field_validator("EMAIL_REMETENTE")
+    @classmethod
+    def valida_remetente(cls, value: str) -> str:
+        _, endereco = parseaddr(value)
+        if not re.fullmatch(r"[^@\s<>]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", endereco or ""):
+            raise ValueError('use "Nome <endereco@dominio>" ou só o endereço')
+        return value.strip()
+
+    @model_validator(mode="after")
+    def smtp_completo(self) -> EmailWorkerSettings:
+        if self.EMAIL_MODO == "console" and self.APP_ENV == "prod":
+            raise ValueError("EMAIL_MODO=console mostra o link no log: proibido em produção")
+        if self.EMAIL_MODO == "smtp":
+            senha = self.SMTP_SENHA.get_secret_value().strip() if self.SMTP_SENHA else ""
+            valores = {"SMTP_HOST": self.SMTP_HOST, "SMTP_USUARIO": self.SMTP_USUARIO, "SMTP_SENHA": senha}
+            faltam = [n for n, v in valores.items() if not (v or "").strip()]
+            if faltam:
+                raise ValueError("no modo smtp faltam: " + ", ".join(faltam))
+        return self
+
+    def database_url(self) -> URL:
+        return make_url(self.DATABASE_URL.get_secret_value())
+
+
 class MigrationSettings(_Base):
     DATABASE_URL_MIGRATIONS: SecretStr
 
@@ -162,7 +291,7 @@ def _format(cls_name: str, exc: ValidationError) -> str:
             missing.append(name)
         else:
             msg = str(err["msg"]).removeprefix("Value error, ")
-            invalid.append(f"{name}: {msg}")
+            invalid.append(f"{name}: {msg}" if err["loc"] else msg)
     parts = []
     if missing:
         parts.append("variável de ambiente ausente: " + ", ".join(missing))
@@ -177,6 +306,14 @@ def load_settings() -> AppSettings:
         return AppSettings()  # type: ignore[call-arg]
     except ValidationError as exc:
         raise ConfigError(_format("API", exc)) from None
+
+
+def load_email_worker_settings() -> EmailWorkerSettings:
+    """Lê e valida a configuração do worker de e-mail. Falha com ``ConfigError`` sem segredo."""
+    try:
+        return EmailWorkerSettings()  # type: ignore[call-arg]
+    except ValidationError as exc:
+        raise ConfigError(_format("worker de e-mail", exc)) from None
 
 
 def load_migration_settings() -> MigrationSettings:

@@ -1,6 +1,13 @@
 """Modelos do produto. Importar este pacote registra todas as tabelas em Base.metadata
 (o Alembic e o guarda de workspace dependem disso)."""
 
+from app.models.conta import (
+    EmailOutbox,
+    GoogleLoginRequest,
+    PasswordResetRequest,
+    PasswordResetToken,
+    SignupRequest,
+)
 from app.models.importacao import (
     ImportColumnMapping,
     ImportFile,
@@ -34,4 +41,9 @@ __all__ = [
     "ImportColumnMapping",
     "ImportLoad",
     "VisaoGeralLeitura",
+    "EmailOutbox",
+    "PasswordResetToken",
+    "PasswordResetRequest",
+    "SignupRequest",
+    "GoogleLoginRequest",
 ]

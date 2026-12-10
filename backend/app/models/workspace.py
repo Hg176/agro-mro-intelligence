@@ -33,3 +33,11 @@ class Workspace(Base):
     created_at: Mapped[datetime] = mapped_column(
         DataHoraUTC, server_default=func.now(), nullable=False
     )
+    # Último acesso de um membro (0007; gravado no máximo 1 vez por hora). A demonstração sem
+    # acesso há 180 dias é apagada (Hugo e Sander, 10/12/2026). NULL = nunca acessado: vale
+    # created_at.
+    last_access_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # Avisos de "sua demonstração vai ser apagada" já enviados desde o último acesso: 0, 1 (15
+    # dias antes) ou 2 (1 dia antes). Volta a 0 quando alguém entra.
+    demo_warnings_sent: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
+    demo_warned_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)

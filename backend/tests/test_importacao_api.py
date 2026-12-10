@@ -440,18 +440,79 @@ def test_falha_sem_conseguir_registrar(client: TestClient, ws: int, app_engine: 
     assert contagens(app_engine, ws)["materials"] == 0
 
 
-def test_demonstracao_acima_de_10_skus_bloqueada(client: TestClient, app_engine: Engine) -> None:
+def _espaco_demo(app_engine: Engine) -> int:
     with Session(app_engine) as db:
         wid = criar_espaco(db, "Demo", plano="demonstracao")
         db.commit()
+    return wid
+
+
+def test_demonstracao_md_acima_de_10_linhas_bloqueada(client: TestClient, app_engine: Engine) -> None:
+    wid = _espaco_demo(app_engine)
     aid = preparar(client, wid, csv_bytes(md_linhas(11)))
     r = confirmar(client, wid, aid)
     assert r.status_code == 422
     det = r.json()["detail"]
-    assert det["code"] == "carga_bloqueada" and det["message"].startswith("A demonstração aceita até 10 itens")
+    assert det["code"] == "carga_bloqueada"
+    assert det["message"].startswith("A demonstração aceita até 10 linhas no MD (item + local)")
     assert contagens(app_engine, wid)["materials"] == 0
     aid = preparar(client, wid, csv_bytes(md_linhas(10)))
     assert confirmar(client, wid, aid).status_code == 202
+
+
+def test_demonstracao_conta_item_mais_local(client: TestClient, app_engine: Engine) -> None:
+    """Mesmo código em dois locais são duas linhas do MD (regra do Sander, 10/12/2026)."""
+    wid = _espaco_demo(app_engine)
+    linhas = md_linhas(6)
+    linhas += [[c[0], "2001", *c[2:]] for c in md_linhas(5)[1:]]  # 5 códigos repetidos no local 2001
+    r = confirmar(client, wid, preparar(client, wid, csv_bytes(linhas)))
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "carga_bloqueada"
+    # Reimportar as mesmas 10 posições não conta duas vezes.
+    assert confirmar(client, wid, preparar(client, wid, csv_bytes(md_linhas(10)))).status_code == 202
+    assert confirmar(client, wid, preparar(client, wid, csv_bytes(md_linhas(10)))).status_code == 202
+    r = confirmar(client, wid, preparar(client, wid, csv_bytes(md_linhas(1, inicio=11))))
+    assert r.status_code == 422
+
+
+def test_demonstracao_movimentos_so_dos_itens_do_md(client: TestClient, app_engine: Engine) -> None:
+    wid = _espaco_demo(app_engine)
+    # Sem MD: bloqueia e não grava nada.
+    mov = preparar(client, wid, csv_bytes(mov_linhas([("000001", "1001")], range(1, 4))), "mov.csv", "movements")
+    r = confirmar(client, wid, mov)
+    assert r.status_code == 422 and "importe primeiro o MD" in r.json()["detail"]["message"]
+    assert confirmar(client, wid, preparar(client, wid, csv_bytes(md_linhas(2)))).status_code == 202
+
+    # Linhas de itens fora do MD (outro código, ou mesmo código em outro local) são ignoradas.
+    posicoes = [("000001", "1001"), ("000002", "1001"), ("000001", "2001"), ("000099", "1001")]
+    mov = preparar(client, wid, csv_bytes(mov_linhas(posicoes, range(1, 4))), "mov.csv", "movements")
+    r = confirmar(client, wid, mov)
+    assert r.status_code == 202, r.text
+    recibo = client.get(f"{URL}/cargas/{r.json()['carga_id']}", headers=cabecalhos(wid)).json()
+    assert recibo["resumo"]["ignoradas_demonstracao"] == 8  # 2 posições x (1 entrada + 3 saídas)
+    c = contagens(app_engine, wid)
+    assert c["movements"] == 8 and c["materials"] == 2  # nenhuma posição nova nasce dos movimentos
+    # O arquivo original da demonstração é apagado depois da carga gravada; o recibo fica.
+    with app_engine.connect() as conn:
+        chaves = conn.execute(text("SELECT storage_key, estado FROM import_files WHERE workspace_id = :w"),
+                              {"w": wid}).all()
+    pasta = Path(os.environ["UPLOAD_DIR"])
+    assert all(not (pasta / k).exists() for k, e in chaves if e == "confirmado")
+    assert any((pasta / k).exists() for k, e in chaves if e != "confirmado")  # o bloqueado sem MD
+
+    # Nenhuma linha do MD: bloqueia, e no "substituir tudo" nada é apagado.
+    fora = preparar(client, wid, csv_bytes(mov_linhas([("000099", "1001")], range(1, 4))), "mov.csv", "movements")
+    r = confirmar(client, wid, fora, modo="replace")
+    assert r.status_code == 422 and r.json()["detail"]["message"].startswith("Nenhuma linha deste arquivo")
+    assert contagens(app_engine, wid)["movements"] == 8
+
+
+def test_plano_ativo_nao_filtra_movimentos(client: TestClient, ws: int, app_engine: Engine) -> None:
+    mov = preparar(client, ws, csv_bytes(mov_linhas([("000001", "1001")], range(1, 4))), "mov.csv", "movements")
+    r = confirmar(client, ws, mov)
+    assert r.status_code == 202
+    recibo = client.get(f"{URL}/cargas/{r.json()['carga_id']}", headers=cabecalhos(ws)).json()
+    assert "ignoradas_demonstracao" not in recibo["resumo"]
+    assert contagens(app_engine, ws)["movements"] == 4
 
 
 def test_carga_e_confirmacao_de_outro_espaco_404(client: TestClient, ws: int, outro: int) -> None:

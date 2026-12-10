@@ -11,6 +11,7 @@ import { servidorMock } from "@/mocks/servidor";
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
 import { renderizarApp } from "../../../tests/utils/renderizar";
 
+import { fraseErroGoogle } from "./TelaEntrar";
 import { DESTINO_PADRAO, voltaSegura } from "./volta";
 
 const FRASE = "E-mail ou senha não conferem. Confira os dois e tente de novo.";
@@ -51,13 +52,31 @@ describe("voltaSegura", () => {
   });
 });
 
+describe("fraseErroGoogle", () => {
+  it.each([
+    [null, null],
+    ["outra_coisa", null],
+    ["google_cancelado", "Você cancelou a entrada com o Google. Tente de novo quando quiser."],
+    [
+      "google_codigo_novo",
+      "Não foi possível entrar com o Google agora. Tente de novo ou entre com e-mail e senha.",
+    ],
+    [
+      "google_<script>",
+      "Não foi possível entrar com o Google agora. Tente de novo ou entre com e-mail e senha.",
+    ],
+  ])("%j", (erro, esperado) => {
+    expect(fraseErroGoogle(erro)).toBe(esperado);
+  });
+});
+
 describe("Entrar", () => {
   beforeAll(async () => {
     await import("./TelaEntrar");
   }, 60_000);
 
   it("desenho: campos com autocomplete, manter conectado, links escondidos e sem violações", async () => {
-    const { container } = await abrir();
+    const { container } = await abrir("/entrar", "?sessao=deslogado&opcoes=desligadas");
     expect(email()).toHaveAttribute("autocomplete", "username");
     expect(email()).toHaveAttribute("type", "email");
     expect(senha()).toHaveAttribute("autocomplete", "current-password");
@@ -67,6 +86,7 @@ describe("Entrar", () => {
     expect(screen.getByRole("link", { name: "Voltar ao site" })).toHaveAttribute("href", "/");
     for (const escondido of [
       "Esqueci a senha",
+      "Entrar com Google",
       "Receber link de acesso por e-mail",
       "Criar conta grátis",
       "explore a demonstração",
@@ -77,6 +97,40 @@ describe("Entrar", () => {
       screen.getByText("Conexão segura · seus dados ficam só no seu espaço"),
     ).toBeInTheDocument();
     expect(await violacoesSerias(container)).toEqual([]);
+  });
+
+  it("com o backend ligado: Esqueci a senha e Entrar com Google (link com manter e volta)", async () => {
+    const { container } = await abrir(`/entrar?volta=${encodeURIComponent("/app/regras")}`);
+    expect(await screen.findByRole("link", { name: "Esqueci a senha" })).toHaveAttribute(
+      "href",
+      "/esqueci-senha",
+    );
+    const google = screen.getByRole("link", { name: "Entrar com Google" });
+    expect(google).toHaveAttribute(
+      "href",
+      "/api/v1/sessao/google/inicio?manter_conectado=false&volta=%2Fapp%2Fregras",
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("checkbox", { name: "Manter conectado neste computador" }));
+    expect(google.getAttribute("href")).toContain("manter_conectado=true");
+    expect(await violacoesSerias(container)).toEqual([]);
+  });
+
+  it("volta do Google com erro mostra a frase certa", async () => {
+    await abrir("/entrar?erro=google_sem_conta");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não encontramos uma conta com o e-mail desta conta Google.",
+    );
+    expect(email()).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("depois de redefinir a senha: aviso de senha alterada", async () => {
+    await abrir("/entrar?aviso=senha_alterada");
+    expect(screen.getByText("Senha alterada. Entre com a senha nova.")).toHaveAttribute(
+      "role",
+      "status",
+    );
   });
 
   it("mostrar senha: o olho alterna o tipo com aria-pressed e rótulo", async () => {
