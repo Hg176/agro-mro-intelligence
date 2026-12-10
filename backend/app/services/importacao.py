@@ -100,26 +100,35 @@ def nome_original(nome: str | None) -> str:
 # --- cache da planilha lida (por processo) ------------------------------------------------------
 
 class _CachePlanilhas:
-    """Planilhas já lidas, por (workspace_id, public_id, sha256). Poucas entradas: cada uma pode
-    ter até 200.000 linhas. Só é consultado depois de o banco confirmar o dono do arquivo."""
+    """Planilhas já lidas, por (workspace_id, public_id, sha256). Só é consultado depois de o
+    banco confirmar o dono do arquivo.
 
-    def __init__(self, tamanho: int = 4) -> None:
+    Teto por quantidade (``tamanho``) E por células somadas (``celulas``): cada célula é um texto
+    em memória, e a API tem um processo só com memória limitada. A planilha mais recente fica
+    sempre; as mais antigas saem até caber no teto."""
+
+    def __init__(self, tamanho: int = 4, celulas: int = leitor.LIMITE_CELULAS) -> None:
         self.tamanho = tamanho
-        self._itens: OrderedDict[tuple[int, str, str], leitor.Planilha] = OrderedDict()
+        self.celulas = celulas
+        self._itens: OrderedDict[tuple[int, str, str], tuple[leitor.Planilha, int]] = OrderedDict()
         self._trava = threading.Lock()
 
     def obter(self, chave: tuple[int, str, str]) -> leitor.Planilha | None:
         with self._trava:
             item = self._itens.get(chave)
-            if item is not None:
-                self._itens.move_to_end(chave)
-            return item
+            if item is None:
+                return None
+            self._itens.move_to_end(chave)
+            return item[0]
 
     def guardar(self, chave: tuple[int, str, str], planilha: leitor.Planilha) -> None:
+        celulas = len(planilha.colunas) * (len(planilha.linhas) + 1)
         with self._trava:
-            self._itens[chave] = planilha
+            self._itens[chave] = (planilha, celulas)
             self._itens.move_to_end(chave)
-            while len(self._itens) > self.tamanho:
+            while len(self._itens) > 1 and (
+                len(self._itens) > self.tamanho or sum(c for _, c in self._itens.values()) > self.celulas
+            ):
                 self._itens.popitem(last=False)
 
     def limpar(self) -> None:
