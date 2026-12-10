@@ -57,6 +57,9 @@ const TelaEntrar = lazy(() => import("@/telas/entrar/TelaEntrar"));
 const TelaEscolherEspaco = lazy(() => import("@/telas/escolher-espaco/TelaEscolherEspaco"));
 const TelaEsqueciSenha = lazy(() => import("@/telas/conta/TelaEsqueciSenha"));
 const TelaRedefinirSenha = lazy(() => import("@/telas/conta/TelaRedefinirSenha"));
+const TelaCriarConta = lazy(() => import("@/telas/conta/TelaCriarConta"));
+const TelaConfirmarCadastro = lazy(() => import("@/telas/conta/TelaConfirmarCadastro"));
+const TelaDocumentoLegal = lazy(() => import("@/telas/conta/TelaDocumentoLegal"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
 const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
 
@@ -116,6 +119,47 @@ export function AppRotas() {
           <ComTitulo titulo="Criar senha nova">
             <Suspense fallback={<p role="status">Carregando…</p>}>
               <TelaRedefinirSenha />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+
+      <Route
+        path="/criar-conta"
+        element={
+          <ComTitulo titulo="Criar conta">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaCriarConta />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+      <Route
+        path="/confirmar-cadastro"
+        element={
+          <ComTitulo titulo="Confirmar cadastro">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaConfirmarCadastro />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+      <Route
+        path="/termos"
+        element={
+          <ComTitulo titulo="Termos de uso">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaDocumentoLegal tipo="termos" />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+      <Route
+        path="/privacidade"
+        element={
+          <ComTitulo titulo="Política de privacidade">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaDocumentoLegal tipo="privacidade" />
             </Suspense>
           </ComTitulo>
         }

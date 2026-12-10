@@ -45,6 +45,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     expect(rotasReaisDoModo("misto", [])).toEqual([
       "/sessao",
       "/senha",
+      "/cadastro",
       "/me",
       "/materials",
       "/importacao",
@@ -55,6 +56,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
       "/sessao",
       "/senha",
+      "/cadastro",
       "/me",
       "/materials",
       "/importacao",
@@ -85,6 +87,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
     expect(ROTAS_NO_BACKEND).toEqual([
       "/sessao",
       "/senha",
+      "/cadastro",
       "/me",
       "/materials",
       "/importacao",

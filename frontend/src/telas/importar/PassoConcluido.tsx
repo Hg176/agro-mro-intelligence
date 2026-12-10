@@ -56,8 +56,8 @@ export function PassoConcluido({ dataset, resumo, aoImportarMovimentos }: Props)
       {resumo.ignoradas_demonstracao ? (
         <p role="note" className="mt-3 max-w-[560px] text-corpo-m text-tinta-600">
           {plural(resumo.ignoradas_demonstracao, "linha de item", "linhas de itens")} fora da sua
-          demonstração {resumo.ignoradas_demonstracao === 1 ? "foi ignorada" : "foram ignoradas"}.
-          A demonstração calcula só os itens do seu MD.
+          demonstração {resumo.ignoradas_demonstracao === 1 ? "foi ignorada" : "foram ignoradas"}. A
+          demonstração calcula só os itens do seu MD.
         </p>
       ) : null}
       {aoImportarMovimentos ? (

@@ -54,8 +54,16 @@ export function escolherEspaco(workspaceId: number): Promise<{ espaco_atual_id: 
   });
 }
 
-/** O que a tela Entrar mostra: "Entrar com Google" e "Esqueci a senha" (backend decide). */
-export type OpcoesEntrar = { google: boolean; recuperar_senha: boolean };
+/**
+ * O que a tela Entrar mostra: "Entrar com Google", "Esqueci a senha" e "Criar conta grátis"
+ * (backend decide). termos_versao: versão dos termos que o cadastro aceita (null = fechado).
+ */
+export type OpcoesEntrar = {
+  google: boolean;
+  recuperar_senha: boolean;
+  cadastro: boolean;
+  termos_versao: string | null;
+};
 
 /** GET /api/v1/sessao/opcoes — pública. */
 export function obterOpcoesEntrar(sinal?: AbortSignal): Promise<OpcoesEntrar> {
@@ -69,6 +77,47 @@ export function obterOpcoesEntrar(sinal?: AbortSignal): Promise<OpcoesEntrar> {
 export function linkEntrarComGoogle(manterConectado: boolean, volta: string): string {
   const busca = new URLSearchParams({ manter_conectado: String(manterConectado), volta });
   return `/api/v1/sessao/google/inicio?${busca.toString()}`;
+}
+
+/**
+ * "Criar conta com Google": a mesma ida ao Google, com o aceite dos termos (versão publicada).
+ * Sem conta com esse Google/e-mail, o backend cria a conta e o espaço de demonstração.
+ */
+export function linkCriarContaComGoogle(termos: string): string {
+  const busca = new URLSearchParams({ criar_conta: "true", termos, volta: "/app/visao-geral" });
+  return `/api/v1/sessao/google/inicio?${busca.toString()}`;
+}
+
+/** POST /api/v1/cadastro — resposta neutra (202). 422 com code por campo; 429 = limite do IP. */
+export function pedirCadastro(dados: {
+  nome: string;
+  email: string;
+  senha: string;
+  termos: string;
+}): Promise<{ message: string }> {
+  return request<{ message: string }>("/cadastro", {
+    metodo: "POST",
+    corpo: dados,
+    ignorar401: true,
+  });
+}
+
+/** POST /api/v1/cadastro/conferir — o link de confirmação ainda vale? (400 link_invalido). */
+export function conferirLinkDeCadastro(token: string): Promise<void> {
+  return request<void>("/cadastro/conferir", {
+    metodo: "POST",
+    corpo: { token },
+    ignorar401: true,
+  });
+}
+
+/** POST /api/v1/cadastro/confirmar — cria a conta e a demonstração e já entra (cookie). */
+export function confirmarCadastro(token: string): Promise<RespostaLogin> {
+  return request<RespostaLogin>("/cadastro/confirmar", {
+    metodo: "POST",
+    corpo: { token },
+    ignorar401: true,
+  });
 }
 
 /**

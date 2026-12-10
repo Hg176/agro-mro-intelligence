@@ -44,10 +44,12 @@ POST /senha/esqueci ──► mesma transação: token (sha256) + linha na email
 
 ## 3. Entrar com Google (regras)
 
-- **Sem cadastro aberto** (por enquanto): o Google só entra em conta que já existe. No primeiro
+- **"Entrar com Google"** só entra em conta que já existe. No primeiro
   acesso, a conta Google com o mesmo e-mail (verificado pelo Google) é ligada à conta e a pessoa
   recebe o aviso por e-mail. Depois disso vale o identificador do Google (`users.google_sub`).
 - E-mail sem conta: volta para Entrar com "Não encontramos uma conta...". Nada é criado.
+- **"Criar conta com Google"** (tela Criar conta, com o cadastro aberto) cria a conta e o espaço
+  de demonstração. Veja `cadastro.md`.
 - Fluxo OpenID Connect com PKCE, `state` (cookie + banco, uso único, 10 min) e `nonce`. O
   `id_token` vem direto do Google pelo servidor, em HTTPS; conferimos emissor, público, validade,
   nonce e e-mail verificado.
