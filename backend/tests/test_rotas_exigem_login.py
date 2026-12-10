@@ -33,6 +33,9 @@ ALLOWLIST = {
     ("POST", "/api/v1/senha/esqueci"): "quem esqueceu a senha está sem sessão (resposta neutra)",
     ("POST", "/api/v1/senha/conferir"): "o link do e-mail é aberto sem sessão",
     ("POST", "/api/v1/senha/redefinir"): "o link do e-mail é aberto sem sessão",
+    ("POST", "/api/v1/cadastro"): "quem cria conta ainda não tem sessão",
+    ("POST", "/api/v1/cadastro/conferir"): "o link de confirmação é aberto sem sessão",
+    ("POST", "/api/v1/cadastro/confirmar"): "a confirmação cria a conta e abre a primeira sessão",
 }
 
 

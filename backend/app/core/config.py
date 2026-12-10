@@ -9,6 +9,9 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   Opcionais da conta (10/12/2026): APP_URL_PUBLICA (endereço do site, para os links dos
   e-mails e o retorno do Google), EMAIL_ATIVO (a recuperação de senha só aparece com o worker de
   e-mail no ar) e GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET ("Entrar com Google"; os dois ou nenhum).
+  Cadastro aberto (0007): CADASTRO_ABERTO (padrão false) + TERMOS_VERSAO (versão publicada dos
+  termos e da privacidade, ex.: "2027-01"). Só abre com o e-mail no ar (confirmação do cadastro
+  e avisos da demonstração dependem dele).
 - ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
   DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
   EMAIL_REMETENTE e, no modo smtp, SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA, SMTP_USUARIO e
@@ -131,6 +134,8 @@ class AppSettings(_Base):
     EMAIL_ATIVO: bool = False
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    CADASTRO_ABERTO: bool = False
+    TERMOS_VERSAO: str | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -159,6 +164,24 @@ class AppSettings(_Base):
         if tem_id != tem_segredo:
             raise ValueError("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntos (os dois ou nenhum)")
         return self
+
+    @field_validator("TERMOS_VERSAO")
+    @classmethod
+    def valida_termos(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", value.strip()):
+            raise ValueError("use só letras, números, ponto, hífen ou sublinhado (ex.: 2027-01)")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def cadastro_completo(self) -> AppSettings:
+        if self.CADASTRO_ABERTO and self.TERMOS_VERSAO is None:
+            raise ValueError("CADASTRO_ABERTO=true precisa de TERMOS_VERSAO (termos e privacidade publicados)")
+        return self
+
+    def cadastro_ativo(self) -> bool:
+        return self.CADASTRO_ABERTO and self.recuperar_senha_ativa()
 
     def recuperar_senha_ativa(self) -> bool:
         return self.EMAIL_ATIVO and self.APP_URL_PUBLICA is not None

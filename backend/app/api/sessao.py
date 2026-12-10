@@ -103,9 +103,12 @@ def entrar(corpo: EntrarIn, request: Request, response: Response, db: Banco, ago
 
 @router.get("/opcoes")
 def opcoes(request: Request) -> dict:
-    """Pública e sem banco: só diz se "Entrar com Google" e "Esqueci a senha" estão ligados."""
+    """Pública e sem banco: diz se "Entrar com Google", "Esqueci a senha" e "Criar conta" estão
+    ligados, e a versão dos termos que o cadastro precisa aceitar (null = cadastro fechado)."""
     settings = request.app.state.settings
-    return {"google": settings.google_ativo(), "recuperar_senha": settings.recuperar_senha_ativa()}
+    cadastro = settings.cadastro_ativo()
+    return {"google": settings.google_ativo(), "recuperar_senha": settings.recuperar_senha_ativa(),
+            "cadastro": cadastro, "termos_versao": settings.TERMOS_VERSAO if cadastro else None}
 
 
 @router.delete("", status_code=204)

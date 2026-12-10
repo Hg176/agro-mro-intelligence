@@ -14,7 +14,11 @@ pessoa (assinatura por CPF). Por isso ficam na allowlist do guarda de workspace,
 - ``password_reset_requests``: cada pedido de "esqueci a senha" (sha256 do e-mail + IP), para o
   limite de pedidos. Apagado depois de 24 h.
 - ``google_login_requests``: o "state" de cada ida ao Google (só sha256), com o nonce e o
-  code_verifier do PKCE. Uso único, vale 10 minutos.
+  code_verifier do PKCE. Uso único, vale 10 minutos. Migração 0007: ``create_account`` e
+  ``terms_version`` quando a ida ao Google veio de "Criar conta" (aceite dos termos já dado).
+- ``signup_requests`` (0007): o cadastro por e-mail esperando a confirmação. O banco guarda o
+  sha256 do token do link, o nome, o e-mail, o hash Argon2id da senha e a versão dos termos
+  aceita. Vale 24 h, uso único. Apagado 1 dia depois de vencer (limpeza do worker).
 """
 
 from __future__ import annotations
@@ -39,14 +43,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
 from app.db.types import DataHoraUTC
 
-TIPOS_EMAIL = ("redefinir_senha", "senha_alterada", "google_vinculado")
+TIPOS_EMAIL = ("redefinir_senha", "senha_alterada", "google_vinculado", "confirmar_cadastro", "conta_existente",
+               "demo_aviso", "demo_apagada")
 ESTADOS_EMAIL = ("pendente", "enviando", "enviado", "falhou", "expirado")
 
 
 class EmailOutbox(Base):
     __tablename__ = "email_outbox"
     __table_args__ = (
-        CheckConstraint("kind IN ('redefinir_senha', 'senha_alterada', 'google_vinculado')", name="kind_valido"),
+        CheckConstraint("kind IN ('redefinir_senha', 'senha_alterada', 'google_vinculado', 'confirmar_cadastro', "
+                        "'conta_existente', 'demo_aviso', 'demo_apagada')", name="kind_valido"),
         CheckConstraint("status IN ('pendente', 'enviando', 'enviado', 'falhou', 'expirado')",
                         name="status_valido"),
         # Enquanto vai ser enviado, precisa do destinatário e do conteúdo.
@@ -112,6 +118,31 @@ class GoogleLoginRequest(Base):
     persistent: Mapped[bool] = mapped_column(Boolean, nullable=False)
     # Para onde voltar depois de entrar (só /app/...; conferido de novo na volta).
     return_to: Mapped[str | None] = mapped_column(Text)
+    # Veio de "Criar conta" (0007): sem conta com esse Google/e-mail, cria a conta e a demonstração.
+    create_account: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    terms_version: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+
+
+class SignupRequest(Base):
+    __tablename__ = "signup_requests"
+    __table_args__ = (
+        Index("ix_signup_requests_email_hash_created_at", "email_hash", "created_at"),
+        Index("ix_signup_requests_ip_created_at", "ip", "created_at"),
+        Index("ix_signup_requests_expires_at", "expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    # NULL quando o e-mail já tem conta (não há link; o pedido fica só para o limite).
+    token_hash: Mapped[str | None] = mapped_column(CHAR(64), unique=True)
+    email_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    email: Mapped[str | None] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    terms_version: Mapped[str] = mapped_column(Text, nullable=False)
+    ip: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)

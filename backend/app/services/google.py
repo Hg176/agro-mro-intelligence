@@ -1,9 +1,14 @@
 """Entrar com Google (OpenID Connect, fluxo "authorization code" com PKCE), 10/12/2026.
 
-Decisão provisória (aguardando o Hugo): SEM cadastro aberto. O Google só entra em conta que já
-existe (criada pelo comando ``criar-usuario``). No primeiro acesso, a conta Google com o MESMO
+"Entrar com Google" entra em conta que já existe. No primeiro acesso, a conta Google com o MESMO
 e-mail (verificado pelo Google) é ligada à conta (users.google_sub) e a pessoa recebe o aviso
 "conta Google ligada". Depois disso, vale o "sub" do Google (mesmo que o e-mail do Google mude).
+
+"Criar conta com Google" (cadastro aberto, 0007): a ida sai da tela Criar conta, depois do aceite
+dos termos (versão guardada no pedido). Na volta, sem conta com esse Google nem com esse e-mail, cria
+a conta (nome do Google, senha aleatória que ninguém conhece) e o espaço de demonstração
+(services/cadastro.py). Com conta, só entra (e liga, como acima). O e-mail já vem verificado pelo
+Google: não precisa do link de confirmação.
 
 Segurança do fluxo:
 - ``state`` aleatório (32 bytes) no cookie ``agro_google`` (HttpOnly, SameSite=Lax, 10 min) E, como
@@ -102,15 +107,17 @@ def volta_segura(volta: str | None) -> str:
 
 
 def iniciar(db: Session, settings: AppSettings, *, persistente: bool, volta: str | None,
-            agora: datetime) -> tuple[str, str]:
-    """Devolve (state para o cookie, URL do Google para redirecionar)."""
+            agora: datetime, criar_conta: bool = False, termos: str | None = None) -> tuple[str, str]:
+    """Devolve (state para o cookie, URL do Google para redirecionar). ``criar_conta`` só com o
+    cadastro ligado e a versão dos termos publicada (quem chama confere)."""
     assert settings.GOOGLE_CLIENT_ID is not None
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
     verificador = secrets.token_urlsafe(48)  # 64 caracteres (PKCE aceita de 43 a 128)
     db.add(GoogleLoginRequest(state_hash=auth.hash_token(state), nonce=nonce, code_verifier=verificador,
                               persistent=persistente, return_to=volta_segura(volta), created_at=agora,
-                              expires_at=agora + VALIDADE))
+                              expires_at=agora + VALIDADE, create_account=criar_conta,
+                              terms_version=termos if criar_conta else None))
     db.flush()
     desafio = _b64url(hashlib.sha256(verificador.encode("ascii")).digest())
     consulta = urllib.parse.urlencode({
@@ -162,6 +169,14 @@ class EntradaGoogle:
     volta: str
     persistente: bool
     vinculou: bool
+    criou: bool = False
+
+
+def _nome_do_google(dados: dict[str, Any], email: str) -> str:
+    nome = dados.get("name")
+    if isinstance(nome, str) and len(" ".join(nome.split())) >= 2:
+        return " ".join(nome.split())[:120]
+    return email.split("@", 1)[0][:120] or "Pessoa"
 
 
 def concluir(db: Session, settings: AppSettings, cliente: ClienteGoogle, *, state_cookie: str | None,
@@ -186,8 +201,8 @@ def concluir(db: Session, settings: AppSettings, cliente: ClienteGoogle, *, stat
     id_token = resposta.get("id_token") if isinstance(resposta, dict) else None
     if not isinstance(id_token, str):
         raise GoogleRecusado("resposta_invalida")
-    sub, email = conferir_reivindicacoes(ler_id_token(id_token), client_id=settings.GOOGLE_CLIENT_ID,
-                                         nonce=pedido.nonce, agora=agora)
+    dados = ler_id_token(id_token)
+    sub, email = conferir_reivindicacoes(dados, client_id=settings.GOOGLE_CLIENT_ID, nonce=pedido.nonce, agora=agora)
 
     usuario = db.scalar(select(User).where(User.google_sub == sub).with_for_update())
     vinculou = False
@@ -195,7 +210,7 @@ def concluir(db: Session, settings: AppSettings, cliente: ClienteGoogle, *, stat
         usuario = db.scalar(select(User).where(func.lower(User.email) == auth.normalizar_email(email))
                             .with_for_update())
         if usuario is None:
-            raise GoogleRecusado("sem_conta")
+            return _criar_conta(db, settings, pedido, dados, sub, email, agora=agora)
         if usuario.google_sub is not None:
             raise GoogleRecusado("outra_conta_google")
         usuario.google_sub = sub
@@ -214,3 +229,22 @@ def concluir(db: Session, settings: AppSettings, cliente: ClienteGoogle, *, stat
     login = auth.Login(token=token, user_id=usuario.id, espacos=espacos, espaco_atual_id=atual)
     return EntradaGoogle(login=login, volta=volta_segura(pedido.return_to), persistente=pedido.persistent,
                          vinculou=vinculou)
+
+
+def _criar_conta(db: Session, settings: AppSettings, pedido: GoogleLoginRequest, dados: dict[str, Any], sub: str,
+                 email: str, *, agora: datetime) -> EntradaGoogle:
+    from app.services import cadastro  # import local: cadastro não depende do Google
+
+    if not pedido.create_account or not settings.cadastro_ativo():
+        raise GoogleRecusado("sem_conta")
+    if pedido.terms_version is None or pedido.terms_version != settings.TERMOS_VERSAO:
+        raise GoogleRecusado("termos_desatualizados")
+    usuario, espaco = cadastro.criar_conta_demo(db, nome=_nome_do_google(dados, email), email=email,
+                                                password_hash=cadastro.senha_inutilizavel(),
+                                                termos=pedido.terms_version, agora=agora, google_sub=sub)
+    usuario.last_login_at = agora
+    token, _ = auth.criar_sessao(db, usuario.id, persistente=pedido.persistent, workspace_id=espaco.id, agora=agora)
+    login = auth.Login(token=token, user_id=usuario.id, espacos=auth.membros_do_usuario(db, usuario.id),
+                       espaco_atual_id=espaco.id)
+    return EntradaGoogle(login=login, volta=DESTINO_PADRAO, persistente=pedido.persistent, vinculou=False,
+                         criou=True)

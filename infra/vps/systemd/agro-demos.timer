@@ -1,0 +1,12 @@
+# 13:00 UTC = 09:00 em Cuiabá (os avisos chegam de manhã). Persistent: roda ao voltar se a VPS
+# estava desligada. Ativar (root): systemctl enable --now agro-demos.timer
+[Unit]
+Description=Agro MRO: agenda da limpeza das demonstracoes
+
+[Timer]
+OnCalendar=*-*-* 13:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

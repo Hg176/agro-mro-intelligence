@@ -21,6 +21,7 @@ ALLOWLIST: dict[str, str] = {
     "password_reset_tokens": "a senha é da pessoa (identidade global), não de um workspace",
     "password_reset_requests": "o pedido de nova senha acontece antes de saber o workspace",
     "google_login_requests": "a ida ao Google acontece antes de saber o workspace",
+    "signup_requests": "o cadastro acontece antes de existir a pessoa e o workspace",
 }
 
 

@@ -51,7 +51,7 @@ def test_alembic_check_sem_diferenca_entre_metadata_e_banco() -> None:
 
 
 def test_um_unico_head() -> None:
-    assert code_head() == "0006"
+    assert code_head() == "0007"
 
 
 def test_migracoes_nao_fazem_grant() -> None:

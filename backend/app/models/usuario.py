@@ -52,6 +52,10 @@ class User(Timestamps, Base):
     # "sub" da conta Google ligada (migração 0006). Único; NULL = sem Google. Ligado no primeiro
     # "Entrar com Google" de quem já tem conta com o mesmo e-mail (não há cadastro aberto).
     google_sub: Mapped[str | None] = mapped_column(Text, unique=True)
+    # Aceite dos termos de uso e da política de privacidade (0007). NULL = conta criada pelo
+    # comando criar-usuario (antes do cadastro aberto).
+    terms_version: Mapped[str | None] = mapped_column(Text)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
 
 
 # E-mail único sem diferenciar maiúsculas (índice funcional).

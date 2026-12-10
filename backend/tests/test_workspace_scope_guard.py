@@ -89,7 +89,8 @@ def test_allowlist_explicita_e_minima() -> None:
     # Login (0004): identidade, sessão e tentativa existem antes/fora de um workspace.
     # Conta (0006): fila de e-mail, redefinição de senha e ida ao Google são da pessoa.
     assert ALLOWLIST.keys() == {"workspaces", "users", "user_sessions", "login_attempts", "email_outbox",
-                                "password_reset_tokens", "password_reset_requests", "google_login_requests"}
+                                "password_reset_tokens", "password_reset_requests", "google_login_requests",
+                                "signup_requests"}
     assert all(motivo.strip() for motivo in ALLOWLIST.values())
     # O vínculo usuário × workspace é dado do workspace: passa pelo guarda.
     assert "workspace_members" not in ALLOWLIST

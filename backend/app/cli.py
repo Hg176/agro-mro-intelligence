@@ -9,6 +9,8 @@
                                                               põe o aviso "senha alterada" na fila)
     python -m app.cli desligar-google --email E            (desfaz a ligação com a conta Google)
     python -m app.cli fila-email                            (quantos e-mails em cada estado)
+    python -m app.cli limpar-demos                          (avisa e apaga demonstrações paradas há
+                                                              180 dias; roda 1 vez por dia na VPS)
 
 Não existe comando de remover membro: a assinatura é por CPF e cada espaço é da própria pessoa
 (decisão do Hugo, 02/12/2026).
@@ -153,6 +155,25 @@ def fila_email(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> str:
     return "Fila de e-mail: " + ", ".join(f"{estado} {totais.get(estado, 0)}" for estado in ordem)
 
 
+def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> str:
+    import os
+    from pathlib import Path
+
+    from app.services import demonstracao
+
+    pasta = os.environ.get("UPLOAD_DIR", "").strip()
+    if not pasta or not Path(pasta).is_dir():
+        raise ErroDoComando("UPLOAD_DIR não está definido ou não é uma pasta.")
+    motor = db.get_bind()
+    db.rollback()
+    r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora_utc())
+    texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
+             f"{r.contas_apagadas} conta(s) apagada(s).")
+    if r.falhas:
+        raise ErroDoComando(f"{texto} {r.falhas} falha(s): veja o log.")
+    return texto
+
+
 def desativar_usuario(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
     usuario = _usuario(db, args.email)
     usuario.is_active = False
@@ -201,6 +222,9 @@ def _parser() -> argparse.ArgumentParser:
 
     f = sub.add_parser("fila-email", help="mostra quantos e-mails há em cada estado da fila")
     f.set_defaults(funcao=fila_email)
+
+    lim = sub.add_parser("limpar-demos", help="avisa e apaga demonstrações sem acesso há 180 dias")
+    lim.set_defaults(funcao=limpar_demos)
     return p
 
 

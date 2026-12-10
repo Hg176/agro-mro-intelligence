@@ -18,10 +18,15 @@ from app.main import create_app
 
 URL_PUBLICA = "https://app.exemplo.test"
 CLIENT_ID = "123-teste.apps.googleusercontent.com"
+TERMOS = "teste-2026-12"
 
 
-def ligar_conta(monkeypatch: pytest.MonkeyPatch, *, email: bool = True, google: bool = True) -> None:
+def ligar_conta(monkeypatch: pytest.MonkeyPatch, *, email: bool = True, google: bool = True,
+                cadastro: bool = False) -> None:
     monkeypatch.setenv("APP_URL_PUBLICA", URL_PUBLICA)
+    if cadastro:
+        monkeypatch.setenv("CADASTRO_ABERTO", "true")
+        monkeypatch.setenv("TERMOS_VERSAO", TERMOS)
     if email:
         monkeypatch.setenv("EMAIL_ATIVO", "true")
     if google:

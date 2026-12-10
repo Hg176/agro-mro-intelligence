@@ -2,7 +2,7 @@
 
 Regras:
 - tudo que vem de dado (nome da pessoa) passa por ``html.escape`` no HTML;
-- o link de redefinição leva o token depois de ``#`` (fragmento): o navegador não manda o
+- o link de redefinição (e o de confirmar cadastro) leva o token depois de ``#`` (fragmento): o navegador não manda o
   fragmento ao servidor, então o token não aparece em log do Nginx nem no Referer;
 - sem imagem externa, sem rastreio de abertura, sem link encurtado;
 - datas em America/Cuiaba (APP_DISPLAY_TIMEZONE), como no resto do produto.
@@ -64,6 +64,8 @@ def _html(titulo: str, paragrafos: list[str], botao: tuple[str, str] | None, rod
 
 RODAPE = ("Você recebeu este e-mail porque tem uma conta no Agro MRO Intelligence. "
           "Não responda: esta caixa não é lida.")
+RODAPE_CADASTRO = ("Você recebeu este e-mail porque ele foi usado no Agro MRO Intelligence. "
+                   "Não responda: esta caixa não é lida.")
 
 
 def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> Conteudo:
@@ -126,5 +128,81 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
             "<strong>Não foi você?</strong> Peça uma senha nova e avise o suporte.",
         ], ("Pedir senha nova", link), RODAPE)
         return Conteudo("Sua conta do Agro MRO foi ligada ao Google", texto, corpo)
+
+    if tipo == "confirmar_cadastro":
+        link = f"{url_publica}/confirmar-cadastro#token={dados['token']}"
+        horas = int(dados["horas"])
+        titulo = "Confirme seu cadastro"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            "Falta um passo para começar sua demonstração do Agro MRO Intelligence.\n"
+            f"Abra o link abaixo para confirmar o e-mail. Ele vale {horas} horas e funciona uma vez só:\n\n"
+            f"{link}\n\n"
+            "Se não foi você que se cadastrou, ignore este e-mail: nenhuma conta será criada.\n\n"
+            f"{RODAPE_CADASTRO}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            "Falta um passo para começar sua demonstração do Agro MRO Intelligence.",
+            f"O link vale <strong>{horas} horas</strong> e funciona uma vez só.",
+        ], ("Confirmar e começar", link), "Se não foi você que se cadastrou, ignore este e-mail: nenhuma conta "
+           "será criada. " + RODAPE_CADASTRO)
+        return Conteudo("Confirme seu cadastro no Agro MRO", texto, corpo)
+
+    if tipo == "conta_existente":
+        entrar = f"{url_publica}/entrar"
+        titulo = "Você já tem uma conta"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            "Alguém tentou criar uma conta no Agro MRO Intelligence com este e-mail, mas você já tem uma.\n"
+            f"Para entrar, use {entrar}. Esqueceu a senha? Use \"Esqueci a senha\" na mesma página.\n\n"
+            "Se não foi você, ignore este e-mail: nada mudou na sua conta.\n\n"
+            f"{RODAPE}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            "Alguém tentou criar uma conta no Agro MRO Intelligence com este e-mail, mas você já tem uma.",
+            "Esqueceu a senha? Use “Esqueci a senha” na página de entrar.",
+        ], ("Entrar", entrar), "Se não foi você, ignore este e-mail: nada mudou na sua conta. " + RODAPE)
+        return Conteudo("Você já tem conta no Agro MRO", texto, corpo)
+
+    if tipo == "demo_aviso":
+        quando = _quando(str(dados["apagar_em"]), fuso).split(" às ")[0]
+        espaco = str(dados.get("espaco", "sua demonstração"))
+        entrar = f"{url_publica}/entrar"
+        titulo = "Sua demonstração vai ser apagada"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            f"Faz tempo que ninguém entra no espaço \"{espaco}\". Para não guardar dados sem uso, "
+            f"a demonstração e os dados dela serão apagados em {quando}.\n"
+            f"Quer manter? Basta entrar uma vez: {entrar}\n\n"
+            f"{RODAPE}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            f"Faz tempo que ninguém entra no espaço “{html.escape(espaco)}”. Para não guardar dados sem uso, "
+            f"a demonstração e os dados dela serão apagados em <strong>{html.escape(quando)}</strong>.",
+            "Quer manter? Basta entrar uma vez.",
+        ], ("Entrar e manter", entrar), RODAPE)
+        return Conteudo(f"Sua demonstração do Agro MRO será apagada em {quando}", texto, corpo)
+
+    if tipo == "demo_apagada":
+        espaco = str(dados.get("espaco", "sua demonstração"))
+        cadastro = f"{url_publica}/criar-conta"
+        titulo = "Sua demonstração foi apagada"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            f"O espaço \"{espaco}\" ficou 180 dias sem acesso e foi apagado com todos os dados dele, como "
+            "avisamos. Se a sua conta não tinha outro espaço, ela também foi apagada.\n"
+            f"Quando quiser, é só criar uma conta nova: {cadastro}\n\n"
+            f"{RODAPE_CADASTRO}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            f"O espaço “{html.escape(espaco)}” ficou 180 dias sem acesso e foi apagado com todos os dados dele, "
+            "como avisamos. Se a sua conta não tinha outro espaço, ela também foi apagada.",
+            "Quando quiser, é só criar uma conta nova.",
+        ], ("Criar conta", cadastro), RODAPE_CADASTRO)
+        return Conteudo("Sua demonstração do Agro MRO foi apagada", texto, corpo)
 
     raise ValueError(f"tipo de e-mail desconhecido: {tipo}")

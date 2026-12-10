@@ -89,6 +89,8 @@ services:
       EMAIL_ATIVO: ${EMAIL_ATIVO:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      CADASTRO_ABERTO: ${CADASTRO_ABERTO:-false}
+      TERMOS_VERSAO: ${TERMOS_VERSAO:-}
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"

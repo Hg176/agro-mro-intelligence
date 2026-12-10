@@ -57,13 +57,15 @@ def _entrar(c: TestClient, email: str, senha: str):
 
 
 def test_opcoes_desligadas_por_padrao(client: TestClient) -> None:
-    assert client.get("/api/v1/sessao/opcoes").json() == {"google": False, "recuperar_senha": False}
+    assert client.get("/api/v1/sessao/opcoes").json() == {"google": False, "recuperar_senha": False, "cadastro": False,
+                                                         "termos_versao": None}
     r = client.post("/api/v1/senha/esqueci", json={"email": "a@exemplo.test"}, headers=CABECALHO_CSRF)
     assert r.status_code == 404 and r.json()["detail"]["code"] == "recurso_desligado"
 
 
 def test_opcoes_ligadas(c: TestClient) -> None:
-    assert c.get("/api/v1/sessao/opcoes").json() == {"google": True, "recuperar_senha": True}
+    assert c.get("/api/v1/sessao/opcoes").json() == {"google": True, "recuperar_senha": True, "cadastro": False,
+                                                    "termos_versao": None}
 
 
 def test_sem_url_publica_a_recuperacao_fica_desligada(monkeypatch: pytest.MonkeyPatch) -> None:

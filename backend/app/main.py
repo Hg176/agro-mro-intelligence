@@ -16,7 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import (google, health, importacao, materiais, material_images, materials, me, regras, saude, senha,
+from app.api import (cadastro, google, health, importacao, materiais, material_images, materials, me, regras, saude, senha,
                      sessao, visao_geral)
 from app.api.middlewares import CachePrivado, ProtecaoCsrf, RequestId
 from app.core.config import AppSettings, load_settings
@@ -70,6 +70,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.include_router(sessao.router, prefix=API_PREFIX)
     app.include_router(google.router, prefix=API_PREFIX)
     app.include_router(senha.router, prefix=API_PREFIX)
+    app.include_router(cadastro.router, prefix=API_PREFIX)
     app.include_router(me.router, prefix=API_PREFIX)
     app.include_router(materials.router, prefix=API_PREFIX)
     app.include_router(material_images.router, prefix=API_PREFIX)
