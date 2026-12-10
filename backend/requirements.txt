@@ -21,6 +21,9 @@ python-multipart==0.0.34
 argon2-cffi==25.1.0
 # Importação de planilhas (.xlsx) e Excel da Visão geral.
 openpyxl==3.1.5
+# defusedxml: o openpyxl passa a usá-lo sozinho ao ler XML (bloqueia entidades externas e
+# expansão de entidades num .xlsx malicioso). Conferido em tests/importacao/test_leitor_arquivo_malicioso.py.
+defusedxml==0.7.1
 # Transitivas
 argon2-cffi-bindings==26.2.0
 cffi==2.1.1

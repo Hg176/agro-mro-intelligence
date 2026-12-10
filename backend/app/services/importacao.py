@@ -24,6 +24,7 @@ import unicodedata
 import uuid
 from collections import OrderedDict
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
@@ -43,6 +44,7 @@ from app.models import (
     MaterialMasterData,
     User,
 )
+from app.core.limites import JanelaDeslizante
 from app.models.importacao import ERPS
 from app.services.imagens_material import Armazenamento, ArquivoIndisponivel
 
@@ -51,6 +53,9 @@ LOG = logging.getLogger("agro_mro.importacao")
 PASTA = "importacoes"
 LIMITE_ERROS = 100
 LIMITE_HISTORICO = 20
+# Correções guardadas por arquivo (cada uma relê a planilha inteira). Acima disso o certo é
+# corrigir no ERP ou na planilha e enviar de novo.
+LIMITE_CORRECOES = 1000
 _EXTENSAO = re.compile(r"\.[a-z0-9]{1,8}")
 UUID_PUBLICO = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 EXIBICAO_DIRECAO = {"IN": "Entrada", "OUT": "Saída"}
@@ -65,7 +70,12 @@ class ErroImportacao(Exception):
         self.status, self.code, self.message, self.extra = status, code, message, extra
 
     def detalhe(self) -> dict[str, Any]:
-        return {"code": self.code, "message": self.message, **self.extra}
+        return {"code": self.code, "message": self.message,
+                **{k: v for k, v in self.extra.items() if k != "retry_after"}}
+
+    def cabecalhos(self) -> dict[str, str] | None:
+        espera = self.extra.get("retry_after")
+        return {"Retry-After": str(espera)} if espera is not None else None
 
 
 def _nao_encontrado() -> ErroImportacao:
@@ -139,6 +149,73 @@ class _CachePlanilhas:
 CACHE = _CachePlanilhas()
 
 
+# --- freios contra abuso (um processo só: ver app/core/limites.py) ------------------------------
+
+# Por usuário. O Nginx tem outro limite, por IP.
+ENVIOS_POR_MINUTO = JanelaDeslizante(10, 60)
+ENVIOS_POR_HORA = JanelaDeslizante(60, 3600)
+OPERACOES_POR_MINUTO = JanelaDeslizante(60, 60)  # prévia, correção e confirmação
+# Recusas em série do mesmo usuário (arquivo recusado, grande demais ou limite estourado): a
+# partir de RECUSAS_ALERTA em 10 minutos, cada nova vira um aviso no log (WARNING), sem conteúdo.
+RECUSAS = JanelaDeslizante(10_000, 600)
+RECUSAS_ALERTA = 5
+
+# Trabalho pesado (ler a planilha, normalizar todas as linhas, gravar a carga): UM de cada vez
+# no processo inteiro. Cada um pode ocupar ~300 MB e a API tem 1 GB; em fila, nunca somam.
+_PESADO = threading.BoundedSemaphore(1)
+ESPERA_PESADO_SEGUNDOS = 20.0
+
+
+def _muitas(segundos: int) -> ErroImportacao:
+    minutos = max(1, round(segundos / 60))
+    quando = "1 minuto" if minutos == 1 else f"{minutos} minutos"
+    return ErroImportacao(429, "muitas_tentativas",
+                          f"Muitos envios em pouco tempo. Espere {quando} e tente de novo.", retry_after=segundos)
+
+
+def registrar_recusa(workspace_id: int, user_id: int, motivo: str) -> None:
+    """``motivo`` é um código curto (nunca conteúdo do arquivo)."""
+    total = RECUSAS.contar(user_id)
+    extra = {"user_id": user_id, "workspace_id": workspace_id, "estado": motivo, "quantidade": total}
+    if total >= RECUSAS_ALERTA:
+        LOG.warning("recusas em série na importação", extra=extra)
+    else:
+        LOG.info("importação recusada", extra=extra)
+
+
+def conferir_envio(workspace_id: int, user_id: int) -> None:
+    for janela in (ENVIOS_POR_MINUTO, ENVIOS_POR_HORA):
+        espera = janela.tentar(user_id)
+        if espera is not None:
+            registrar_recusa(workspace_id, user_id, "limite_envios")
+            raise _muitas(espera)
+
+
+def conferir_operacao(workspace_id: int, user_id: int) -> None:
+    espera = OPERACOES_POR_MINUTO.tentar(user_id)
+    if espera is not None:
+        registrar_recusa(workspace_id, user_id, "limite_operacoes")
+        raise _muitas(espera)
+
+
+@contextmanager
+def trabalho_pesado() -> Iterator[None]:
+    if not _PESADO.acquire(timeout=ESPERA_PESADO_SEGUNDOS):
+        raise ErroImportacao(429, "importacao_ocupada",
+                             "Outra planilha está sendo processada agora. Tente de novo em um minuto.",
+                             retry_after=60)
+    try:
+        yield
+    finally:
+        _PESADO.release()
+
+
+def zerar_limites() -> None:
+    """Para os testes."""
+    for janela in (ENVIOS_POR_MINUTO, ENVIOS_POR_HORA, OPERACOES_POR_MINUTO, RECUSAS):
+        janela.limpar()
+
+
 # --- arquivo ------------------------------------------------------------------------------------
 
 def arquivo_do_espaco(db: Session, workspace_id: int, arquivo_id: str, *, travar: bool = False) -> ImportFile:
@@ -185,6 +262,7 @@ def receber(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, 
         planilha: leitor.Planilha | None = leitor.ler(original, dados)
         motivo = None
     except leitor.ArquivoGrande:
+        registrar_recusa(workspace_id, user_id, "arquivo_grande")
         raise ErroImportacao(413, "arquivo_grande", leitor.ArquivoGrande().motivo) from None
     except leitor.LeituraRecusada as exc:
         planilha, motivo = None, exc.motivo
@@ -212,6 +290,7 @@ def receber(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, 
     LOG.info("arquivo recebido", extra={"arquivo_id": public_id, "dataset": dataset,
                                         "linhas": arq.total_linhas, "estado": arq.estado})
     if planilha is None:
+        registrar_recusa(workspace_id, user_id, "arquivo_recusado")
         raise ErroImportacao(422, "arquivo_recusado", motivo or "Arquivo recusado.", arquivo_id=public_id)
     CACHE.guardar((workspace_id, public_id, sha), planilha)
     return {"arquivo_id": public_id, "nome": original, "tamanho_bytes": len(dados),
@@ -394,6 +473,11 @@ def corrigir(db: Session, disco: Armazenamento, workspace_id: int, user_id: int,
         raise ErroImportacao(422, "campo_inexistente", "Esse campo não existe nesta carga.", campo=campo_id)
     if linha not in set(planilha.numeros_linha):
         raise ErroImportacao(422, "linha_inexistente", "Essa linha não existe no arquivo.", linha=linha)
+    existentes = correcoes_do_arquivo(db, arq)
+    if (linha, campo_id) not in existentes and len(existentes) >= LIMITE_CORRECOES:
+        raise ErroImportacao(422, "correcoes_demais",
+                             f"Este arquivo já tem {LIMITE_CORRECOES:,} correções. Corrija na planilha ou no ERP e "
+                             "envie o arquivo de novo.".replace(",", "."))
     db.execute(insert(ImportFileCorrection).values(
         workspace_id=workspace_id, arquivo_id=arq.id, linha=linha, campo=campo_id, valor=valor,
         corrigido_por=user_id,

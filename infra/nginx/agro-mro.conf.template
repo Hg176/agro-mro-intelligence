@@ -10,6 +10,10 @@
 
 # Primeira barreira contra força bruta no login (o bloqueio de verdade é no backend, no banco).
 limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+# Importação, por IP (o backend tem outro limite, por usuário): envio de planilha e as
+# operações pesadas sobre ela (prévia, correção, confirmação).
+limit_req_zone $binary_remote_addr zone=importar_envio:10m rate=20r/m;
+limit_req_zone $binary_remote_addr zone=importar_operacao:10m rate=120r/m;
 
 # Quem chega pelo IP ou por outro nome não recebe nada (nem o site, nem o certificado).
 server {
@@ -96,6 +100,15 @@ server {
     # A API lê o corpo em blocos e recusa acima de 15 MiB com 413 antes de guardar.
     location = /api/v1/importacao/arquivos {
         client_max_body_size 16m;
+        limit_req zone=importar_envio burst=10 nodelay;
+        limit_req_status 429;
+        include snippets/agro-proxy.conf;
+    }
+
+    # Prévia, correção e confirmação: limite por IP (cada uma relê a planilha inteira).
+    location ~ ^/api/v1/importacao/arquivos/[^/]+/(previa|correcoes|confirmar)$ {
+        limit_req zone=importar_operacao burst=30 nodelay;
+        limit_req_status 429;
         include snippets/agro-proxy.conf;
     }
 

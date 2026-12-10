@@ -1,0 +1,31 @@
+# Atualizações de dependência: um PR por semana por ecossistema, com versões exatas (o projeto
+# fixa versões). Correção de segurança vem fora da agenda. Cada PR passa pelo CI inteiro antes
+# do merge; o Hugo decide o merge.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Cuiaba
+    open-pull-requests-limit: 5
+    groups:
+      backend-pequenas:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Cuiaba
+    open-pull-requests-limit: 5
+    groups:
+      frontend-pequenas:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

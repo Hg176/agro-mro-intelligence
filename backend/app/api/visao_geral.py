@@ -42,7 +42,10 @@ COLUNAS = (("Código", "code", "texto"), ("Local", "location", "texto"), ("Descr
            ("Motivo", "motivo_situacao", "texto"), ("ABC", "abc", "texto"), ("PQR", "pqr", "texto"),
            ("XYZ", "xyz", "texto"), ("Comprabilidade", "comprabilidade", "numero"),
            ("Valor (R$)", "stock_value", "numero"))
-_PERIGOSOS = ("=", "+", "-", "@")
+# Início de célula que o Excel/LibreOffice pode tratar como fórmula (OWASP "CSV injection"):
+# = + - @, tabulação e retorno de carro. Toda exportação com texto do usuário passa por
+# texto_seguro (tests/test_exportacao_segura.py confere).
+_PERIGOSOS = ("=", "+", "-", "@", "\t", "\r")
 
 
 async def conteudo_ou_agendar(request: Request, contexto: Contexto, tarefas: BackgroundTasks
@@ -65,7 +68,7 @@ async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> A
 
 
 def texto_seguro(valor: Any) -> Any:
-    """Texto que começa com = + - @ vira texto com apóstrofo (nunca fórmula no Excel)."""
+    """Texto que começa com = + - @, tab ou CR vira texto com apóstrofo (nunca fórmula no Excel)."""
     if isinstance(valor, str) and valor.startswith(_PERIGOSOS):
         return "'" + valor
     return valor

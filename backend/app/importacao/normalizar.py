@@ -11,6 +11,10 @@ com as regras do produto:
 - datas: serial do Excel, AAAA-MM-DD e DD/MM/AAAA (DD-MM-AAAA também, como o protótipo);
 - code e location: texto, strip nas pontas, zeros à esquerda preservados, vazio é erro (sem o
   "GERAL" do protótipo: local é obrigatório);
+- todo texto: forma Unicode NFC (o mesmo "ç" sempre com os mesmos bytes). Em code e location,
+  caractere invisível, de controle ou de formatação (categorias Cc e Cf, como o espaço de largura
+  zero e a inversão de direção) é ERRO: "0001" + espaço invisível viraria outro SKU, e a
+  inversão faz um código parecer outro na tela. Nos demais textos esses caracteres são tirados;
 - classes: vazio, "-", "ND", "N/D", "nan", "none", "null", "n/a" = não declarado. XYZ só X/Y/Z,
   comprabilidade só 1/2/3. Ausentes: X e 3 com origem agro_mro_default (D-09); presentes: origem
   customer;
@@ -26,6 +30,7 @@ Todo motivo é uma frase curta do que fazer, sem código técnico.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -134,8 +139,21 @@ def data(texto: str) -> date | None:
         raise _Erro("Data inválida. Use DD/MM/AAAA.") from None
 
 
+# Campos que identificam a posição: caractere invisível é erro (nos outros, é tirado).
+CAMPOS_IDENTIFICADORES = ("code", "location")
+
+
+def _invisivel(c: str) -> bool:
+    return unicodedata.category(c) in ("Cc", "Cf")
+
+
 def _texto(campo: str, texto: str, obrigatorio_msg: str | None = None) -> str | None:
-    valor = (texto or "").strip()
+    valor = unicodedata.normalize("NFC", texto or "")
+    if any(_invisivel(c) for c in valor):
+        if campo in CAMPOS_IDENTIFICADORES:
+            raise _Erro("Tem caractere invisível ou de controle. Apague a célula e digite o valor de novo.")
+        valor = "".join(c for c in valor if not _invisivel(c))
+    valor = valor.strip()
     if not valor:
         if obrigatorio_msg:
             raise _Erro(obrigatorio_msg)

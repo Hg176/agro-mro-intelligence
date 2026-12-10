@@ -39,6 +39,11 @@ Uma linha por registro, só com estes campos:
 | `metodo`, `rota`, `status`, `duracao_ms` | na linha de acesso; `rota` é o template (`/api/v1/materials/{material_id}/sheet`), nunca a URL com valores; rota inexistente = `(sem rota)` |
 | `user_id`, `workspace_id` | quando a requisição tem sessão (números, nunca nome ou e-mail) |
 | `erro_tipo`, `traceback` | só em erro (o traceback nunca vai para a resposta) |
+| `arquivo_id`, `carga_id`, `dataset`, `linhas`, `estado`, `quantidade` | importação (`agro_mro.importacao`): ids públicos, contagens e o motivo de recusa em código |
+
+**Alerta a vigiar:** WARNING "recusas em série na importação" = o mesmo usuário teve 5 ou mais
+envios recusados em 10 minutos (arquivo inválido, grande demais ou limite de frequência). Pode ser
+alguém testando arquivos maliciosos. Ver o `user_id` e o `workspace_id` no registro.
 
 Qualquer outro campo passado por engano num `extra=` é descartado pelo formatador.
 

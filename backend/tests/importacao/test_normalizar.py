@@ -243,3 +243,32 @@ def test_reconhecer_alta_media_nenhuma() -> None:
 def test_reconhecer_ambiguo_fica_sem_coluna() -> None:
     r = C.reconhecer("master_data", ["codigo", "codigo erp"])
     assert r["code"] == (None, "nenhuma")
+
+
+@pytest.mark.parametrize("campo", ["code", "location"])
+@pytest.mark.parametrize("invisivel", ["​", "‮", "⁦", "﻿", "\x07", "­"])
+def test_identificador_com_caractere_invisivel_e_erro(campo: str, invisivel: str) -> None:
+    """ "0001" + espaço de largura zero viraria outro SKU; a inversão (U+202E) faz um código
+    parecer outro na tela. Em código e local isso é erro, nunca limpeza silenciosa."""
+    linha = normalizar_linha("master_data", 2, _md(**{campo: f"0001{invisivel}"}))
+    assert [e.campo for e in linha.erros] == [campo]
+    assert "invisível" in linha.erros[0].motivo
+
+
+def test_identificador_com_caractere_invisivel_no_movimento_e_erro() -> None:
+    linha = normalizar_linha("movements", 2, {"code": "​0001", "location": "1001", "occurred_on": "2026-01-05",
+                                              "direction": "OUT", "quantity": "1"})
+    assert [e.campo for e in linha.erros] == ["code"]
+
+
+def test_descricao_perde_caractere_invisivel_e_fica_em_nfc() -> None:
+    decomposto = "Peça​ genérica‮"
+    linha = normalizar_linha("master_data", 2, _md(short_description=decomposto))
+    assert linha.ok
+    assert linha.valores["short_description"] == "Peça genérica"
+
+
+def test_codigo_em_nfc_e_o_mesmo_sku() -> None:
+    composto = normalizar_linha("master_data", 2, _md(location="Almoxarifado São José"))
+    decomposto = normalizar_linha("master_data", 3, _md(location="Almoxarifado São José"))
+    assert composto.valores["location"] == decomposto.valores["location"]

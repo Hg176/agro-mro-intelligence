@@ -164,7 +164,7 @@ def _conferir_zip(conteudo: bytes) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
             partes = z.infolist()
-    except (zipfile.BadZipFile, ValueError, OSError):
+    except Exception:  # BadZipFile, NotImplementedError (versão de zip desconhecida), OSError...
         raise LeituraRecusada(
             "Não foi possível abrir o arquivo como planilha Excel. Abra no Excel, salve como .xlsx e envie de novo."
         ) from None

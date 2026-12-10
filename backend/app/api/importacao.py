@@ -10,6 +10,11 @@ POST /api/v1/importacao/arquivos/{arquivo_id}/confirmar {modo} → 202 {carga_id
 GET  /api/v1/importacao/cargas/{carga_id}               progresso/resultado da carga
 GET  /api/v1/importacao/modelo?dataset=                 planilha modelo (.xlsx)
 
+Freios (services/importacao.py): por usuário, 10 envios por minuto e 60 por hora, 60 prévias,
+correções ou confirmações por minuto (429 muitas_tentativas com Retry-After, conferido ANTES de
+ler o corpo); o trabalho pesado (ler a planilha, normalizar, gravar) é um de cada vez no
+processo, com espera de até 20 s (429 importacao_ocupada); até 1.000 correções por arquivo.
+
 Acesso: sessão com espaço escolhido (401/409). Leitura (GET): qualquer membro. Enviar, prévia,
 correção e confirmar: permissão importar (403 sem_permissao: papel leitura ou plano somente
 leitura). Arquivo ou carga de outro espaço ou inexistente: 404 (mesma resposta). Corpo de erro:
@@ -47,7 +52,12 @@ def _disco(request: Request) -> Armazenamento:
 
 
 def _erro(exc: ErroImportacao) -> HTTPException:
-    return HTTPException(exc.status, exc.detalhe())
+    return HTTPException(exc.status, exc.detalhe(), headers=exc.cabecalhos())
+
+
+def _receber_pesado(*args: Any) -> dict[str, Any]:
+    with servico.trabalho_pesado():
+        return servico.receber(*args)
 
 
 class _ArquivoGrande(Exception):
@@ -87,9 +97,14 @@ def painel(contexto: Membro, db: Banco) -> dict[str, Any]:
 @router.post("/arquivos", status_code=201)
 async def enviar(request: Request, contexto: Importa, db: Banco) -> dict[str, Any]:
     try:
+        servico.conferir_envio(contexto.workspace_id, contexto.user_id)
+    except ErroImportacao as exc:
+        raise _erro(exc) from None
+    try:
         recebido = await ler_arquivo(request, "arquivo", LIMITE_BYTES, erro_grande=_ArquivoGrande,
                                      erro_ausente=_ArquivoAusente, campos_texto=("dataset", "erp"))
     except _ArquivoGrande:
+        servico.registrar_recusa(contexto.workspace_id, contexto.user_id, "arquivo_grande")
         raise HTTPException(413, {"code": "arquivo_grande",
                                   "message": "O arquivo passa de 15 MB. Divida a planilha em partes menores."}) from None
     except _ArquivoAusente:
@@ -97,7 +112,7 @@ async def enviar(request: Request, contexto: Importa, db: Banco) -> dict[str, An
                                   "message": "Envie a planilha no campo \"arquivo\" de um formulário multipart."}) from None
     try:
         return await run_in_threadpool(
-            servico.receber, db, _disco(request), contexto.workspace_id, contexto.user_id, recebido.nome,
+            _receber_pesado, db, _disco(request), contexto.workspace_id, contexto.user_id, recebido.nome,
             recebido.dados, recebido.campos.get("dataset", ""), recebido.campos.get("erp", ""),
         )
     except ErroImportacao as exc:
@@ -109,7 +124,8 @@ async def enviar(request: Request, contexto: Importa, db: Banco) -> dict[str, An
 @router.get("/arquivos/{arquivo_id}/colunas")
 def colunas(arquivo_id: str, request: Request, contexto: Membro, db: Banco) -> dict[str, Any]:
     try:
-        return servico.colunas(db, _disco(request), contexto.workspace_id, arquivo_id)
+        with servico.trabalho_pesado():
+            return servico.colunas(db, _disco(request), contexto.workspace_id, arquivo_id)
     except ErroImportacao as exc:
         raise _erro(exc) from None
     finally:
@@ -119,8 +135,10 @@ def colunas(arquivo_id: str, request: Request, contexto: Membro, db: Banco) -> d
 @router.post("/arquivos/{arquivo_id}/previa")
 def previa(arquivo_id: str, corpo: PreviaIn, request: Request, contexto: Importa, db: Banco) -> dict[str, Any]:
     try:
-        return servico.previa(db, _disco(request), contexto.workspace_id, contexto.user_id, arquivo_id,
-                              corpo.mapeamento, corpo.lembrar)
+        servico.conferir_operacao(contexto.workspace_id, contexto.user_id)
+        with servico.trabalho_pesado():
+            return servico.previa(db, _disco(request), contexto.workspace_id, contexto.user_id, arquivo_id,
+                                  corpo.mapeamento, corpo.lembrar)
     except ErroImportacao as exc:
         raise _erro(exc) from None
     finally:
@@ -130,8 +148,10 @@ def previa(arquivo_id: str, corpo: PreviaIn, request: Request, contexto: Importa
 @router.put("/arquivos/{arquivo_id}/correcoes")
 def corrigir(arquivo_id: str, corpo: CorrecaoIn, request: Request, contexto: Importa, db: Banco) -> dict[str, Any]:
     try:
-        return servico.corrigir(db, _disco(request), contexto.workspace_id, contexto.user_id, arquivo_id,
-                                corpo.linha, corpo.campo, corpo.valor)
+        servico.conferir_operacao(contexto.workspace_id, contexto.user_id)
+        with servico.trabalho_pesado():
+            return servico.corrigir(db, _disco(request), contexto.workspace_id, contexto.user_id, arquivo_id,
+                                    corpo.linha, corpo.campo, corpo.valor)
     except ErroImportacao as exc:
         raise _erro(exc) from None
     finally:
@@ -142,8 +162,10 @@ def corrigir(arquivo_id: str, corpo: CorrecaoIn, request: Request, contexto: Imp
 def confirmar(arquivo_id: str, corpo: ConfirmarIn, request: Request, contexto: Importa, db: Banco,
               tarefas: BackgroundTasks) -> dict[str, Any]:
     try:
-        carga_id = carga.confirmar(db, request.app.state.sessionmaker, _disco(request), contexto.workspace_id,
-                                   contexto.user_id, contexto.plan_state, arquivo_id, corpo.modo)
+        servico.conferir_operacao(contexto.workspace_id, contexto.user_id)
+        with servico.trabalho_pesado():
+            carga_id = carga.confirmar(db, request.app.state.sessionmaker, _disco(request), contexto.workspace_id,
+                                       contexto.user_id, contexto.plan_state, arquivo_id, corpo.modo)
     except ErroImportacao as exc:
         raise _erro(exc) from None
     finally:
