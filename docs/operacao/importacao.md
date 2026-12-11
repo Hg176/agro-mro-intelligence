@@ -40,6 +40,25 @@ pior caso para em ~35 s e ~300 MB (medido em 09/12/2026). A `dimension` declarad
 .xlsx é ignorada (não cria células vazias). Testes: `backend/tests/importacao/test_leitor_arquivo_malicioso.py`.
 O cache de planilhas lidas também tem teto de 5 milhões de células somadas (sai a mais antiga).
 
+### Freios contra abuso (10/12/2026)
+
+| Freio | Valor | Resposta |
+|---|---|---|
+| Envios de planilha, por usuário | 10 por minuto e 60 por hora | 429 `muitas_tentativas` + `Retry-After`, antes de ler o corpo |
+| Prévia, correção e confirmação, por usuário | 60 por minuto | 429 `muitas_tentativas` + `Retry-After` |
+| Envio, por IP (Nginx) | 20 por minuto, rajada de 10 | 429 do Nginx |
+| Prévia, correção e confirmação, por IP (Nginx) | 120 por minuto, rajada de 30 | 429 do Nginx |
+| Trabalho pesado (ler, colunas, prévia, correção, confirmar) | um de cada vez no processo; espera até 20 s | 429 `importacao_ocupada` + `Retry-After: 60` |
+| Correções por arquivo | 1.000 (refazer uma correção existente não conta) | 422 `correcoes_demais` |
+| Código e Local | caractere invisível, de controle ou de formatação é erro de linha; os demais textos perdem esses caracteres; todo texto em NFC | erro na prévia |
+
+Os limites por usuário ficam na memória do processo (`app/core/limites.py`): servem porque a API
+roda com um processo só. Recusas (arquivo recusado, grande demais, limite estourado) vão para o
+log `agro_mro.importacao` com `user_id`, `workspace_id`, `estado` (o motivo em código) e
+`quantidade`; a partir de 5 recusas do mesmo usuário em 10 minutos, cada nova vira WARNING
+"recusas em série na importação" (sem conteúdo do arquivo nem nome). Testes:
+`backend/tests/test_importacao_freios.py`, `backend/tests/importacao/test_leitor_fuzz.py`.
+
 Medido no dev (3.344 posições, 50.000 movimentos, 4 de dezembro de 2026):
 - confirmar o MD leva de 2,2 a 2,4 s;
 - confirmar os movimentos leva de 6,1 a 6,3 s;
@@ -98,7 +117,8 @@ sobe `workspaces.data_version` e agenda o cálculo (FastAPI BackgroundTasks, no 
 - **Nginx** (`infra/nginx/agro-mro.conf.template`): o site tem `client_max_body_size 6m` (fotos).
   Só o envio de planilha tem limite maior: `location = /api/v1/importacao/arquivos` com
   `client_max_body_size 16m` (15 MiB + envelope multipart). Prévia, correções e confirmação são
-  JSON pequeno e seguem com 6m. O Nginx guarda o corpo grande num arquivo temporário do próprio
+  JSON pequeno e seguem com 6m. Envio, prévia, correção e confirmação têm `limit_req` por IP
+  (zonas `importar_envio` e `importar_operacao`). O Nginx guarda o corpo grande num arquivo temporário do próprio
   Nginx enquanto repassa (apagado no fim da requisição). Aplicar na VPS: `vps.md`, seção 4 ("Atualizar o site do Nginx").
 - **Um worker** (`WEB_CONCURRENCY: "1"` no compose de produção): o pré-cálculo da Visão geral
   roda em BackgroundTasks no processo que respondeu à carga, e o cache de planilha lida é da

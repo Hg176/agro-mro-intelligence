@@ -136,3 +136,32 @@ def test_cache_guarda_a_mais_recente_mesmo_acima_do_teto() -> None:
     p = leitor.Planilha(colunas=["a"], linhas=[["1"]] * 20, abas=[], numeros_linha=list(range(2, 22)))
     cache.guardar((1, "x", "h"), p)
     assert cache.obter((1, "x", "h")) is p
+
+
+def test_openpyxl_usa_defusedxml() -> None:
+    from openpyxl.xml import DEFUSEDXML
+
+    assert DEFUSEDXML, "defusedxml precisa estar instalado (backend/requirements.txt)"
+
+
+@pytest.mark.parametrize("doctype", [
+    # XXE: entidade externa apontando para um arquivo do servidor.
+    '<!DOCTYPE w [<!ENTITY e SYSTEM "file:///etc/hostname">]>',
+    # "Billion laughs": entidades que se multiplicam.
+    '<!DOCTYPE w [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">'
+    '<!ENTITY e "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>',
+])
+def test_xlsx_com_entidades_xml_e_recusado(doctype: str) -> None:
+    import io
+    import zipfile
+
+    original = xlsx_bruto('<row r="1"><c t="inlineStr"><is><t>&e;</t></is></c></row>')
+    entrada, saida = zipfile.ZipFile(io.BytesIO(original)), io.BytesIO()
+    with zipfile.ZipFile(saida, "w") as z:
+        for nome in entrada.namelist():
+            dados = entrada.read(nome)
+            if nome == "xl/worksheets/sheet1.xml":
+                dados = dados.replace(b'<?xml version="1.0"?>', b'<?xml version="1.0"?>' + doctype.encode())
+            z.writestr(nome, dados)
+    with pytest.raises(LeituraRecusada):
+        ler("entidade.xlsx", saida.getvalue())
