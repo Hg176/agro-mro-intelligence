@@ -6,6 +6,15 @@
  *   DELETE /api/v1/sessao/todas        sair de todos os aparelhos (no mock: igual a sair)
  *   GET    /api/v1/sessao/espacos
  *   PUT    /api/v1/sessao/espaco
+ *   GET    /api/v1/sessao/opcoes      google, recuperar_senha e cadastro ligados (?opcoes=desligadas: não)
+ *   POST   /api/v1/cadastro           202 com a frase neutra (?cadastro=limite: 429)
+ *   POST   /api/v1/cadastro/conferir  204 (?link=vencido: 400 link_invalido)
+ *   POST   /api/v1/cadastro/confirmar 200 e entra no espaço 1 (?link=vencido: 400;
+ *                                     ?cadastro=existe: 409 conta_existente)
+ *   POST   /api/v1/senha/esqueci      202 com a frase neutra (?senha=limite: 429)
+ *   POST   /api/v1/senha/conferir     204 (?link=vencido: 400 link_invalido)
+ *   POST   /api/v1/senha/redefinir    204 (?link=vencido: 400; senha < 8: 422 senha_invalida)
+ *   (GET /api/v1/sessao/google/... é navegação de página, não passa pelo mock.)
  * Estados pela URL da página:
  *   ?login=erro       → POST /sessao 401 credenciais_invalidas
  *   ?login=bloqueado  → POST /sessao 429 muitas_tentativas (Retry-After)
@@ -23,6 +32,15 @@ import type { Papel, Sessao } from "@/api/tipos";
 
 import { estadoPlano, latencia, sessaoExpirada } from "../cenario";
 import { ESPACOS_VARIOS, respostaLogin, sessaoPorEstado } from "../dados/sessao";
+
+const FRASE_PEDIDO_CADASTRO =
+  "Enviamos um link para o seu e-mail. Abra para confirmar e começar a demonstração. " +
+  "Ele vale 24 horas. Confira também a caixa de spam.";
+const FRASE_LINK_CADASTRO = "Este link venceu ou já foi usado. Faça o cadastro de novo.";
+const FRASE_PEDIDO_SENHA =
+  "Se houver uma conta com este e-mail, enviamos um link para criar uma senha nova. " +
+  "Ele vale 30 minutos. Confira também a caixa de spam.";
+const FRASE_LINK_INVALIDO = "Este link venceu ou já foi usado. Peça um link novo.";
 
 let escolhido: number | null = null;
 let logado: boolean | null = null; // null = ainda não decidiu (lê ?sessao=deslogado)
@@ -112,6 +130,80 @@ export const handlersSessao = [
     }
     escolhido = null;
     logado = false;
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get("/api/v1/sessao/opcoes", async () => {
+    await latencia();
+    const ligado = pagina().get("opcoes") !== "desligadas";
+    return HttpResponse.json({
+      google: ligado,
+      recuperar_senha: ligado,
+      cadastro: ligado,
+      termos_versao: ligado ? "mock-1" : null,
+    });
+  }),
+
+  http.post("/api/v1/cadastro", async () => {
+    await latencia();
+    if (pagina().get("cadastro") === "limite") {
+      return erro(
+        429,
+        "muitos_pedidos",
+        "Muitos cadastros deste aparelho. Espere um pouco e tente de novo.",
+        { "Retry-After": "3600" },
+      );
+    }
+    return HttpResponse.json({ message: FRASE_PEDIDO_CADASTRO }, { status: 202 });
+  }),
+
+  http.post("/api/v1/cadastro/conferir", async () => {
+    await latencia();
+    if (pagina().get("link") === "vencido") return erro(400, "link_invalido", FRASE_LINK_CADASTRO);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("/api/v1/cadastro/confirmar", async () => {
+    await latencia();
+    if (pagina().get("link") === "vencido") return erro(400, "link_invalido", FRASE_LINK_CADASTRO);
+    if (pagina().get("cadastro") === "existe") {
+      return erro(
+        409,
+        "conta_existente",
+        "Já existe uma conta com este e-mail. Entre com ela ou use “Esqueci a senha”.",
+      );
+    }
+    logado = true;
+    escolhido = 1;
+    return HttpResponse.json(respostaLogin(false, 1));
+  }),
+
+  http.post("/api/v1/senha/esqueci", async () => {
+    await latencia();
+    if (pagina().get("senha") === "limite") {
+      return erro(
+        429,
+        "muitos_pedidos",
+        "Muitos pedidos deste aparelho. Espere um pouco e tente de novo.",
+        { "Retry-After": "3600" },
+      );
+    }
+    return HttpResponse.json({ message: FRASE_PEDIDO_SENHA }, { status: 202 });
+  }),
+
+  http.post("/api/v1/senha/conferir", async () => {
+    await latencia();
+    if (pagina().get("link") === "vencido") return erro(400, "link_invalido", FRASE_LINK_INVALIDO);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("/api/v1/senha/redefinir", async ({ request }) => {
+    await latencia();
+    if (pagina().get("link") === "vencido") return erro(400, "link_invalido", FRASE_LINK_INVALIDO);
+    const corpo = (await request.json().catch(() => null)) as { senha?: unknown } | null;
+    if (typeof corpo?.senha !== "string" || corpo.senha.length < 8) {
+      return erro(422, "senha_invalida", "A senha precisa ter de 8 a 128 caracteres.");
+    }
     return new HttpResponse(null, { status: 204 });
   }),
 

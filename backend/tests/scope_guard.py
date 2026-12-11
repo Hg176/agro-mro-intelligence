@@ -17,6 +17,11 @@ ALLOWLIST: dict[str, str] = {
     "users": "identidade global: um usuário pode pertencer a vários workspaces (vínculo em workspace_members)",
     "user_sessions": "a sessão existe antes de escolher o workspace; workspace_id anulável de propósito",
     "login_attempts": "a tentativa de login acontece antes de saber o workspace",
+    "email_outbox": "e-mail da pessoa (senha, Google), antes ou fora de qualquer workspace",
+    "password_reset_tokens": "a senha é da pessoa (identidade global), não de um workspace",
+    "password_reset_requests": "o pedido de nova senha acontece antes de saber o workspace",
+    "google_login_requests": "a ida ao Google acontece antes de saber o workspace",
+    "signup_requests": "o cadastro acontece antes de existir a pessoa e o workspace",
 }
 
 

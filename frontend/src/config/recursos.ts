@@ -4,15 +4,14 @@
  *   Ligada enquanto a decisão não sai.
  * - Tela Entrar (Login.dc.html): os links abaixo existem no desenho, mas o recurso ainda não
  *   existe no backend (fora do passo de login de 01/12/2026). Desligados até existirem; os
- *   textos finais dependem do Hugo e do Sander.
- *   recuperarSenha ("Esqueci a senha"), linkPorEmail ("Receber link de acesso por e-mail"),
- *   cadastro ("Criar conta grátis"), demonstracaoPublica ("explore a demonstração").
+ *   textos finais dependem do Hugo e do Sander. "Esqueci a senha", "Entrar com Google" e "Criar
+ *   conta grátis" saíram daqui (10/12/2026): quem liga é o backend (GET /api/v1/sessao/opcoes).
+ *   linkPorEmail ("Receber link de acesso por e-mail"), demonstracaoPublica ("explore a
+ *   demonstração" com dados de exemplo, sem conta).
  */
 export const recursos = {
   matrizTmer: true,
-  recuperarSenha: false,
   linkPorEmail: false,
-  cadastro: false,
   demonstracaoPublica: false,
 } as const;
 

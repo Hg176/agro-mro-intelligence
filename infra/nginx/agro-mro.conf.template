@@ -95,6 +95,36 @@ server {
         include snippets/agro-proxy.conf;
     }
 
+    # Esqueci a senha / redefinir / conferir link: mesmo limite por IP do login (o backend ainda
+    # limita 10 pedidos por IP e 3 por e-mail em 1 hora).
+    location ^~ /api/v1/senha/ {
+        limit_req zone=login burst=10 nodelay;
+        limit_req_status 429;
+        include snippets/agro-proxy.conf;
+    }
+
+    # Criar conta / conferir e confirmar o link: mesmo limite por IP do login (o backend ainda
+    # limita 5 cadastros por IP e 3 por e-mail em 1 hora). "= /api/v1/cadastro" pega o POST sem barra.
+    location = /api/v1/cadastro {
+        limit_req zone=login burst=10 nodelay;
+        limit_req_status 429;
+        include snippets/agro-proxy.conf;
+    }
+    location ^~ /api/v1/cadastro/ {
+        limit_req zone=login burst=10 nodelay;
+        limit_req_status 429;
+        include snippets/agro-proxy.conf;
+    }
+
+    # Entrar com Google (ida e volta). Sem log de acesso: o log padrão do Nginx grava a URL com a
+    # query string, e a volta traz o "code" e o "state" do Google.
+    location ^~ /api/v1/sessao/google/ {
+        limit_req zone=login burst=10 nodelay;
+        limit_req_status 429;
+        access_log off;
+        include snippets/agro-proxy.conf;
+    }
+
     # Envio de planilha (Importar dados): até 15 MiB no backend + o envelope multipart. Só esta
     # rota (POST multipart); as demais de /api/v1/importacao seguem com o limite do site.
     # A API lê o corpo em blocos e recusa acima de 15 MiB com 413 antes de guardar.

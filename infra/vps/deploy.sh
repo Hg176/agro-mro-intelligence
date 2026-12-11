@@ -67,6 +67,14 @@ main() {
   # 6) Banco + API
   log "6/8 subindo postgres + api"
   "$DC" up -d postgres api
+  # Worker de e-mail: só com EMAIL_ATIVO=true no .env (docs/operacao/email.md). Desligado, para
+  # o container se ele existir (não fica um worker velho rodando com a imagem antiga).
+  if [ "$(ler_env EMAIL_ATIVO)" = "true" ]; then
+    log "6/8 subindo o worker de e-mail"
+    "$DC" --profile email up -d email
+  else
+    "$DC" --profile email stop email >/dev/null 2>&1 || true
+  fi
 
   # 7) Front: troca de pasta (o Nginx lê /srv/agro-mro/www a cada requisição)
   log "7/8 publicando o front"

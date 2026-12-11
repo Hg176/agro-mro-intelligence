@@ -807,6 +807,11 @@ export type ResumoCarga = {
   valor_estoque: Decimal | null;
   /** Posições sem preço (ficam NC até o cliente informar). */
   sem_preco: number;
+  /**
+   * Só na demonstração, nos movimentos: linhas de itens que não estão no MD e não foram gravadas
+   * (regra do Sander, 10/12/2026). Ausente = nenhuma ignorada.
+   */
+  ignoradas_demonstracao?: number;
 };
 
 /**

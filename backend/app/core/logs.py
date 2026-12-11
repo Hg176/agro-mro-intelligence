@@ -26,7 +26,10 @@ request_id_atual: ContextVar[str] = ContextVar("request_id", default="-")
 CAMPOS_EXTRA = ("metodo", "rota", "status", "duracao_ms", "user_id", "workspace_id", "erro_tipo",
                 # Importação (agro_mro.importacao): ids públicos, dataset, contagem e estado; nunca
                 # conteúdo de célula, nome de material ou nome do arquivo.
-                "arquivo_id", "carga_id", "dataset", "linhas", "estado", "quantidade")
+                "arquivo_id", "carga_id", "dataset", "linhas", "estado", "quantidade",
+                # Fila de e-mail (agro_mro.email): id da linha, tipo e tentativa; nunca o
+                # destinatário, o assunto, o link ou o corpo.
+                "email_id", "tipo", "tentativa")
 _MARCA = "_agro_mro_handler"
 
 

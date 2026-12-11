@@ -7,22 +7,28 @@
  * - Depois de entrar: espaço já escolhido → ?volta (só /app/...) ou Visão geral; senão
  *   /escolher-espaco?volta=...
  * - Já logado abrindo /entrar → direto para a Visão geral (ou ?volta).
+ * - "Esqueci a senha" e "Entrar com Google" aparecem só quando o backend diz que estão ligados
+ *   (GET /sessao/opcoes). O Google é navegação de página inteira (link), não fetch; a volta do
+ *   Google com erro chega como ?erro=google_<codigo> e vira a frase de ERROS_GOOGLE.
+ * - ?aviso=senha_alterada (depois de redefinir a senha): aviso verde acima do formulário.
+ * - "Criar conta grátis" (/criar-conta) aparece quando o backend abre o cadastro (opcoes.cadastro).
  * - Links ainda sem recurso no backend ficam atrás de chaves em config/recursos.ts.
  * Abaixo de 1024 px o formulário vem antes do painel da marca (no celular, entrar sem rolar).
  * Leis de UX: Hick (um caminho principal), Fitts (alvos de 44–56 px), Proximidade (erro colado
  * ao campo), Jakob (formulário de login comum), Postel (e-mail com espaços e maiúsculas aceito).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, CircleAlert, Leaf, Lock } from "lucide-react";
+import { CircleCheck, ChevronLeft, CircleAlert, Leaf, Lock } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 
 import { ApiErro } from "@/api/cliente";
-import { useConsultaSessao } from "@/api/hooks";
-import { entrar } from "@/api/sessao";
-import { Botao } from "@/componentes/Botao";
+import { useConsultaSessao, useOpcoesEntrar } from "@/api/hooks";
+import { entrar, linkEntrarComGoogle } from "@/api/sessao";
+import { Botao, variantesBotao } from "@/componentes/Botao";
 import { Campo, CampoSenha } from "@/componentes/Campo";
 import { recursos } from "@/config/recursos";
+import { LogoGoogle } from "@/componentes/LogoGoogle";
 import { cn } from "@/lib/utils";
 
 import { voltaSegura } from "./volta";
@@ -30,6 +36,27 @@ import { voltaSegura } from "./volta";
 const FRASE_CREDENCIAIS = "E-mail ou senha não conferem. Confira os dois e tente de novo.";
 
 type Erro = { tipo: "credenciais" | "outro"; texto: string } | null;
+
+/** Frases da volta do Google com erro (backend app/api/google.py). */
+export const ERROS_GOOGLE: Record<string, string> = {
+  sem_conta:
+    "Não encontramos uma conta com o e-mail desta conta Google. Entre com e-mail e senha, ou crie uma conta se ainda não tem.",
+  termos_desatualizados:
+    "Os termos de uso foram atualizados. Abra Criar conta de novo, leia e aceite a versão nova.",
+  email_nao_verificado:
+    "O Google não confirmou este e-mail. Use outra conta Google ou entre com e-mail e senha.",
+  outra_conta_google:
+    "Sua conta já está ligada a outra conta Google. Entre com ela ou com e-mail e senha.",
+  sem_acesso: "Esta conta não tem acesso a nenhum espaço. Fale com quem te convidou.",
+  cancelado: "Você cancelou a entrada com o Google. Tente de novo quando quiser.",
+};
+const ERRO_GOOGLE_PADRAO =
+  "Não foi possível entrar com o Google agora. Tente de novo ou entre com e-mail e senha.";
+
+export function fraseErroGoogle(erro: string | null): string | null {
+  if (!erro?.startsWith("google_")) return null;
+  return ERROS_GOOGLE[erro.slice("google_".length)] ?? ERRO_GOOGLE_PADRAO;
+}
 
 const NUMEROS = [
   { valor: "14", rotulo: "indicadores essenciais" },
@@ -51,10 +78,25 @@ export default function TelaEntrar() {
       </p>
     );
   }
-  return <Formulario volta={volta} />;
+  return (
+    <Formulario
+      volta={volta}
+      erroGoogle={fraseErroGoogle(busca.get("erro"))}
+      senhaAlterada={busca.get("aviso") === "senha_alterada"}
+    />
+  );
 }
 
-function Formulario({ volta }: { volta: string }) {
+function Formulario({
+  volta,
+  erroGoogle,
+  senhaAlterada,
+}: {
+  volta: string;
+  erroGoogle: string | null;
+  senhaAlterada: boolean;
+}) {
+  const opcoes = useOpcoesEntrar().data;
   const navegar = useNavigate();
   const cliente = useQueryClient();
   const idErro = useId();
@@ -63,7 +105,7 @@ function Formulario({ volta }: { volta: string }) {
   const [senha, setSenha] = useState("");
   const [manter, setManter] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<Erro>(null);
+  const [erro, setErro] = useState<Erro>(erroGoogle ? { tipo: "outro", texto: erroGoogle } : null);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -177,6 +219,16 @@ function Formulario({ volta }: { volta: string }) {
             Entre para ver a leitura mais recente do seu estoque.
           </p>
 
+          {senhaAlterada && !erro && (
+            <p
+              role="status"
+              className="mt-6 mb-0 flex items-start gap-2 rounded-lg bg-verde-50 px-4 py-3 text-corpo-m text-verde-800"
+            >
+              <CircleCheck aria-hidden="true" className="mt-0.5 size-5 flex-none" />
+              Senha alterada. Entre com a senha nova.
+            </p>
+          )}
+
           <form
             onSubmit={(e) => void enviar(e)}
             noValidate
@@ -213,10 +265,13 @@ function Formulario({ volta }: { volta: string }) {
               )}
             </div>
             <div className="flex flex-col gap-2">
-              {recursos.recuperarSenha && (
-                <a href="#esqueci" className="self-end text-[13px] font-semibold text-verde-700">
+              {opcoes?.recuperar_senha && (
+                <Link
+                  to="/esqueci-senha"
+                  className="inline-flex min-h-11 items-center self-end text-[13px] font-semibold text-verde-700"
+                >
                   Esqueci a senha
-                </a>
+                </Link>
               )}
               <CampoSenha
                 rotulo="Senha"
@@ -246,6 +301,30 @@ function Formulario({ volta }: { volta: string }) {
             </Botao>
           </form>
 
+          {opcoes?.google && (
+            <>
+              <div
+                role="separator"
+                aria-label="ou"
+                className="my-6 flex items-center gap-4 text-[13px] text-tinta-500"
+              >
+                <span className="h-px flex-1 bg-borda" />
+                ou
+                <span className="h-px flex-1 bg-borda" />
+              </div>
+              <a
+                href={linkEntrarComGoogle(manter, volta)}
+                className={cn(
+                  variantesBotao({ variant: "secundario" }),
+                  "h-[52px] gap-3 no-underline",
+                )}
+              >
+                <LogoGoogle />
+                Entrar com Google
+              </a>
+            </>
+          )}
+
           {recursos.linkPorEmail && (
             <>
               <div
@@ -264,12 +343,12 @@ function Formulario({ volta }: { volta: string }) {
           )}
 
           <div className="mt-12 flex flex-col gap-3 border-t border-borda pt-8 text-center">
-            {recursos.cadastro && (
+            {opcoes?.cadastro && (
               <p className="m-0 text-corpo-m text-tinta-600">
                 Novo por aqui?{" "}
-                <a href="#criar-conta" className="font-semibold text-verde-700 no-underline">
+                <Link to="/criar-conta" className="font-semibold text-verde-700 no-underline">
                   Criar conta grátis
-                </a>
+                </Link>
               </p>
             )}
             {recursos.demonstracaoPublica && (

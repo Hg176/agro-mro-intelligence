@@ -145,6 +145,10 @@ class _CachePlanilhas:
         with self._trava:
             self._itens.clear()
 
+    def descartar(self, chave: tuple[int, str, str]) -> None:
+        with self._trava:
+            self._itens.pop(chave, None)
+
 
 CACHE = _CachePlanilhas()
 

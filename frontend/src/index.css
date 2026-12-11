@@ -49,6 +49,11 @@
 
   /* Status */
   --status-ruptura: #bd4646; /* Ruptura, saldo negativo, erro: barras, ícones, bordas. */
+  /* Cores da marca do Google, SÓ no logo do botão "Entrar com Google" (guia de marca do Google). */
+  --marca-google-amarelo: #ffc107;
+  --marca-google-vermelho: #ff3d00;
+  --marca-google-verde: #4caf50;
+  --marca-google-azul: #1976d2;
   --status-ruptura-bg: #f9e6e4; /* Fundo do selo Ruptura. */
   --status-ruptura-texto: #a83a3a; /* Texto do selo Ruptura e mensagens de erro. */
   --status-alerta: #c9771f; /* Abaixo do PP / acima do máximo: barras, ícones, KPI >=24px. */
