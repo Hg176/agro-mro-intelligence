@@ -2,7 +2,7 @@
  * Textos da página "Analisar material" (protótipo prototipo-analise-material.html, revisado pelo
  * Sander em 28/11/2026). Números, situação, diferenças e frase vêm prontos da API.
  */
-import type { FamiliaPolitica, PerfilDecisao, SituacaoSaldo } from "@/api/tipos";
+import type { CasoPlanejamento, FamiliaPolitica, PerfilDecisao, SituacaoSaldo } from "@/api/tipos";
 
 export const ORDEM_PERFIS: PerfilDecisao[] = ["engine", "conservative", "protection", "risk"];
 
@@ -120,5 +120,9 @@ export const NOTA_NC =
   "ND = não informado pelo cliente. NC = não calculável, sempre com motivo. Os quatro máximos comparativos não entram na escolha.";
 export const NOTA_PLANO =
   "Levar para o plano cria uma simulação no Planejamento. Nada é aplicado no ERP.";
-export const MOTIVO_PLANO_EM_BREVE =
-  "Disponível quando o Planejamento entrar no produto. Por enquanto, nada é criado.";
+export const avisoLevadoAoPlano = (c: CasoPlanejamento) =>
+  c.status === "ready"
+    ? `Proposta guardada no plano (${c.short_description}, ${c.location_name}). Ela espera a sua validação.`
+    : `Proposta guardada no plano (${c.short_description}, ${c.location_name}), mas ES, PP ou EM ficaram sem cálculo: revise antes de validar.`;
+export const PLANO_INCERTO =
+  "Não sabemos se a proposta foi guardada. Abra o Planejamento e confira o caso antes de tentar de novo.";

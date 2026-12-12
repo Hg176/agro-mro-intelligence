@@ -1,6 +1,7 @@
 /**
  * Um caso da fila (Planejamento.dc.html): código · local, descrição, motivo, aviso de dados
  * novos, rodapé, proposta ES / PP / EM antes → depois (valores da API) e selo do estado.
+ * A validar (ready, atual): justificativa (mínimo de 10 caracteres) + "Validar proposta".
  * Exportado: referência externa opcional + "Confirmar aplicação no ERP" (com confirmação).
  * "Examinar e planejar" abre a análise do material; o "Voltar" de lá usa state.de (a URL do
  * Planejamento com o filtro), o mesmo contrato da busca global.
@@ -23,7 +24,12 @@ type Props = {
   /** O estado acabou de mudar: brilho na linha e "pop" no selo. */
   destacado: boolean;
   aoConfirmarAplicacao: (caso: CasoPlanejamento, referencia: string | null) => void;
+  aoValidar: (caso: CasoPlanejamento, justificativa: string) => void;
+  /** Este caso está sendo validado agora (botão ocupado). */
+  validando: boolean;
 };
+
+const MIN_JUSTIFICATIVA = 10;
 
 function Parametro({ sigla, valor }: { sigla: string; valor: AntesDepois }) {
   // Comparação de texto (o que a API mandou), não conta: mudou → verde.
@@ -45,10 +51,20 @@ function Parametro({ sigla, valor }: { sigla: string; valor: AntesDepois }) {
   );
 }
 
-export function CartaoCaso({ caso: c, ordem, destacado, aoConfirmarAplicacao }: Props) {
+export function CartaoCaso({
+  caso: c,
+  ordem,
+  destacado,
+  aoConfirmarAplicacao,
+  aoValidar,
+  validando,
+}: Props) {
   const idRef = useId();
+  const idJust = useId();
   const local = useLocation();
   const [referencia, setReferencia] = useState("");
+  const [justificativa, setJustificativa] = useState("");
+  const curta = justificativa.trim().length < MIN_JUSTIFICATIVA;
   const rodape = rodapeDoCaso(c);
 
   return (
@@ -88,6 +104,34 @@ export function CartaoCaso({ caso: c, ordem, destacado, aoConfirmarAplicacao }: 
 
       <div className="flex flex-[0_1_260px] flex-col items-end gap-2.5">
         <SeloEstadoCaso estado={c.status} mudou={destacado} />
+        {c.status === "ready" && !c.stale && (
+          <div className="flex w-full flex-col gap-2">
+            <label htmlFor={idJust} className="text-xs leading-4 font-semibold text-tinta-600">
+              Por que esta proposta? (mínimo de {MIN_JUSTIFICATIVA} caracteres)
+            </label>
+            <textarea
+              id={idJust}
+              value={justificativa}
+              onChange={(e) => setJustificativa(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              className="rounded-md border border-borda bg-branco px-3 py-2 text-sm text-tinta-900 placeholder:text-tinta-300 focus-visible:border-verde-700 focus-visible:shadow-foco focus-visible:outline-none"
+            />
+            <AcaoProtegida permissao="validar" className="w-full items-stretch">
+              <Botao
+                variant="secundario"
+                className="border-verde-700 text-verde-700"
+                disabled={curta || validando}
+                aria-busy={validando || undefined}
+                onClick={() => {
+                  if (!curta && !validando) aoValidar(c, justificativa.trim());
+                }}
+              >
+                {validando ? "Validando…" : "Validar proposta"}
+              </Botao>
+            </AcaoProtegida>
+          </div>
+        )}
         {c.status === "exported" && (
           <div className="flex w-full flex-col gap-2">
             <label htmlFor={idRef} className="sr-only">

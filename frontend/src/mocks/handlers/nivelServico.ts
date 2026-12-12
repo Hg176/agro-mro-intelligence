@@ -184,8 +184,8 @@ export const handlersNivelServico = [
     const meta = metaPercentual(corpo.meta_percentual);
     if (meta === null) return HttpResponse.json({ detail: ERRO_META }, { status: 422 });
     if (origem === "v3") {
-      // 1º caso salvo: inicia a matriz própria e os outros 74 ficam NC.
-      casos = casos.map((c) => comMeta(c, null, null));
+      // 1º caso salvo: inicia a matriz própria com os 75 valores V3 adotados; só o caso muda.
+      casos = casos.map((c) => comMeta(c, c.referencia_v3, "v3_adotada"));
       origem = "propria";
     }
     casos = casos.map((c) => (c.case === alvo ? comMeta(c, comoFracao(meta), "cliente") : c));
@@ -198,6 +198,10 @@ export const handlersNivelServico = [
     const pedida = Number(new URL(request.url).searchParams.get("versao"));
     const bloqueio = bloqueios(pedida);
     if (bloqueio) return bloqueio;
+    if (origem === "v3") {
+      casos = casos.map((c) => comMeta(c, c.referencia_v3, "v3_adotada"));
+      origem = "propria";
+    }
     casos = casos.map((c) => (c.case === String(params.caso) ? comMeta(c, null, null) : c));
     versao += 1;
     return HttpResponse.json(resposta());

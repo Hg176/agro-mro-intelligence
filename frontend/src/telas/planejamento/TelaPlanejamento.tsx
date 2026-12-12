@@ -13,7 +13,12 @@ import { useSearchParams } from "react-router";
 import { chaves } from "@/api/chaves";
 import { ApiErro } from "@/api/cliente";
 import { usePlanejamento } from "@/api/hooks";
-import { baixarExcelDeMudancas, confirmarAplicacao, iniciarAnalise } from "@/api/planejamento";
+import {
+  baixarExcelDeMudancas,
+  confirmarAplicacao,
+  iniciarAnalise,
+  validarCaso,
+} from "@/api/planejamento";
 import type {
   CasoPlanejamento,
   FiltroPlanejamento,
@@ -37,10 +42,12 @@ import {
   AVISO_EXPORTADO,
   avisoAplicado,
   avisoIniciado,
+  avisoValidado,
   EXPORTACAO_INCERTA,
   FRASES_PLANEJAMENTO,
   ORDEM_FILTROS,
   ROTULO_FILTRO,
+  VALIDACAO_INCERTA,
 } from "./textos";
 
 const ROTULO = "Gestão do trabalho";
@@ -262,6 +269,15 @@ function Conteudo({
       void atualizar();
     },
   });
+  const validar = useMutation({
+    mutationFn: (p: { caso: CasoPlanejamento; justificativa: string }) =>
+      validarCaso(p.caso.id, p.justificativa),
+    onSuccess: (caso) => {
+      setDestaque([caso.id]);
+      setAviso(avisoValidado(caso));
+      void atualizar();
+    },
+  });
   const iniciar = useMutation({
     mutationFn: (s: ItemParaIniciar) => iniciarAnalise(s.material_id),
     onSuccess: (caso) => {
@@ -275,6 +291,7 @@ function Conteudo({
   const temCasos = dados.resumo.iniciados > 0;
   const erroExportar = mensagemDeEscrita(exportar.error, EXPORTACAO_INCERTA);
   const erroAplicar = mensagemDeEscrita(aplicar.error, APLICACAO_INCERTA);
+  const erroValidar = mensagemDeEscrita(validar.error, VALIDACAO_INCERTA);
   const erroIniciar =
     iniciar.error instanceof ApiErro
       ? iniciar.error.mensagem
@@ -328,7 +345,7 @@ function Conteudo({
           )}
         </div>
 
-        {(aviso || erroExportar || erroAplicar || erroIniciar) && (
+        {(aviso || erroExportar || erroAplicar || erroValidar || erroIniciar) && (
           <p
             role={aviso ? "status" : "alert"}
             className={cn(
@@ -341,7 +358,7 @@ function Conteudo({
             <span aria-hidden="true" className="font-semibold">
               {aviso ? "✓" : "●"}
             </span>
-            {aviso ?? erroExportar ?? erroAplicar ?? erroIniciar}
+            {aviso ?? erroExportar ?? erroAplicar ?? erroValidar ?? erroIniciar}
           </p>
         )}
 
@@ -403,6 +420,14 @@ function Conteudo({
                     aoConfirmarAplicacao={(caso, ref) => {
                       aplicar.reset();
                       setAConfirmar({ caso, ref });
+                    }}
+                    validando={validar.isPending && validar.variables?.caso.id === c.id}
+                    aoValidar={(caso, justificativa) => {
+                      if (!validar.isPending) {
+                        setAviso(null);
+                        validar.reset();
+                        validar.mutate({ caso, justificativa });
+                      }
                     }}
                   />
                 ))}

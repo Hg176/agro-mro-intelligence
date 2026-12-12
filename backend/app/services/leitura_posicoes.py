@@ -131,7 +131,7 @@ def ler_posicao(pop, material) -> LeituraPosicao:
         campos = _campos_indisponiveis("analysis_unavailable")
         return LeituraPosicao(material, master, parameter, classes, perfil, context, False, campos,
                               {"code": "not_evaluated", "reason": "analysis_unavailable"}, sinais(campos, parameter))
-    service = _servico(parameter, master, classes, None)
+    service = _servico(parameter, master, classes, None, pop.matriz)
     read, physical_only = _calcular(context, material, master, parameter, classes, service,
                                     _dependencias(pop, material), perfil["value"], None)
     sheet = project_sheet(read, {"short_description": material.short_description})

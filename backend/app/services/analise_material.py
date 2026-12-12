@@ -42,6 +42,7 @@ from app.motor.approved_material_sheet import project_sheet
 from app.motor.approved_service import resolve_approved_service, standard_matrix
 from app.motor.approved_temporal import build_temporal
 from app.motor.classifications import DEFAULT_CLASSIFICATION_SETTINGS
+from app.services.nivel_servico import matriz_para_o_motor
 
 VERSAO = "agro-mro-analise-material-1.0.0"
 CENARIOS = ("engine", "conservative", "protection", "risk")
@@ -117,13 +118,15 @@ class _Populacao:
     grouped: dict
     parameters: dict
     classes: dict
+    # Matriz de NS do espaço para o motor: (private_matrix, matrix_version); (None, None) = V3.
+    matriz: tuple = (None, None)
 
 
-def populacao_de(materials, masters, grouped, parameters) -> _Populacao:
+def populacao_de(materials, masters, grouped, parameters, matriz: tuple = (None, None)) -> _Populacao:
     # Sem tabela de cortes por workspace ainda: cortes padrão do motor (80/95, 3/12, N 180).
     # Sem histórico P2 (preserved_consumption), a evidência histórica de N é vazia.
     classes = classify_approved(materials, masters, grouped, DEFAULT_CLASSIFICATION_SETTINGS)
-    return _Populacao(list(materials), masters, grouped, parameters, classes)
+    return _Populacao(list(materials), masters, grouped, parameters, classes, matriz)
 
 
 def _populacao(db: Session, workspace_id: int) -> _Populacao:
@@ -135,7 +138,7 @@ def _populacao(db: Session, workspace_id: int) -> _Populacao:
         grouped[move.material_id].append(move)
     parameters = {r.material_id: r for r in db.scalars(
         select(PlanningParameter).where(PlanningParameter.workspace_id == workspace_id))}
-    return populacao_de(materials, masters, grouped, parameters)
+    return populacao_de(materials, masters, grouped, parameters, matriz_para_o_motor(db, workspace_id))
 
 
 def carregar_populacao(db: Session, workspace_id: int) -> _Populacao:
@@ -148,23 +151,31 @@ def _dependencias(pop: _Populacao, material) -> dict:
             "master_data": fields(pop.masters.get(material.id), MASTER_FIELDS),
             "movements": [fields(m, MOVEMENT_FIELDS) for m in pop.grouped[material.id]],
             "parameters": fields(pop.parameters.get(material.id), PARAMETER_FIELDS),
-            "rules": {"matrix": None, "standard_matrix": standard_matrix()["version"],
+            "rules": {"matrix": pop.matriz[1], "standard_matrix": standard_matrix()["version"],
                       "settings": DEFAULT_CLASSIFICATION_SETTINGS},
             "classification_population": {"version": pop.classes[material.id]["cohort_version"]}}
 
 
-def _servico(parameter, master, classes, service_level: Decimal | None) -> dict:
+def _servico(parameter, master, classes, service_level: Decimal | None, matriz: tuple = (None, None)) -> dict:
+    avisos = []
     if service_level is not None:
         stored_value, stored_source = service_level, "customer"
     else:
         stored_value = getattr(parameter, "service_level", None)
         stored_source = getattr(parameter, "service_level_source", None)
-        # Como no protótipo (decisão do Hugo, 30/11/2026): origem do NS nula, inclusive sem
-        # parâmetro gravado, NÃO cai na matriz. O motor devolve NS indisponível com o motivo
-        # service_origin_unconfirmed e a política fica NC. Se deve haver padrão, é do Sander.
+        if stored_source is None:
+            # NS sem origem (inclusive sem parâmetro gravado): usa a matriz em uso no espaço (V3
+            # por padrão, ou a própria). Decisão do Hugo, 12/12/2026 (antes: NC com motivo
+            # service_origin_unconfirmed). Um valor gravado sem origem não é usado.
+            stored_source = "default"
+            avisos.append("NS sem origem registrada: valor da matriz do espaço")
     xyz = None if getattr(master, "xyz_source", None) == "agro_mro_default" else getattr(master, "xyz_criticality", None)
-    return resolve_approved_service(stored_value=stored_value, stored_source=stored_source,
-                                    pqr=classes["output_grade"], abc=classes["abc_consumption"], xyz=xyz)
+    private_matrix, matrix_version = matriz
+    service = resolve_approved_service(stored_value=stored_value, stored_source=stored_source,
+                                       pqr=classes["output_grade"], abc=classes["abc_consumption"], xyz=xyz,
+                                       private_matrix=private_matrix, matrix_version=matrix_version)
+    service["warnings"] = [*service["warnings"], *avisos]
+    return service
 
 
 # --- perfis -------------------------------------------------------------------------------------
@@ -349,7 +360,7 @@ def montar_analise(pop: _Populacao, material, *, service_level: Decimal | None =
     context = prepare_analysis(material, master, pop.grouped[material_id], parameter)
     if not context.available:
         raise AnaliseIndisponivel("analysis_unavailable", list(context.issues))
-    service = _servico(parameter, master, classes, service_level)
+    service = _servico(parameter, master, classes, service_level, pop.matriz)
     deps = _dependencias(pop, material)
     simulated = None if service_level is None else format(service_level, "f")
 

@@ -253,16 +253,34 @@ describe("Analisar material", () => {
     );
   });
 
-  it("ação principal única, em breve, sem gravar nada; a ficha abre com volta para cá", async () => {
-    await abrir();
+  it("Levar o perfil para o plano manda perfil e NS e avisa; a ficha abre com volta para cá", async () => {
+    const corpos: unknown[] = [];
+    servidorMock.events.on("request:start", ({ request }) => {
+      if (request.method === "POST" && request.url.includes("/planejamento/simulacoes")) {
+        void request
+          .clone()
+          .json()
+          .then((j) => corpos.push(j));
+      }
+    });
+    await abrir(`${ROTA}?perfil=risk`);
     const acoes = screen.getByRole("region", { name: "Ações" });
-    const principal = within(acoes).getByRole("button", { name: /Levar o perfil Motor Agro MRO/ });
-    expect(principal).toHaveAttribute("aria-disabled", "true");
-    expect(principal).toHaveAccessibleDescription(/Em breve/);
     expect(within(acoes).getByRole("link", { name: "Abrir a ficha do material" })).toHaveAttribute(
       "href",
       "/app/materiais/1",
     );
+    await userEvent.click(
+      within(acoes).getByRole("button", { name: "Levar o perfil Com risco para o plano" }),
+    );
+    expect(await within(acoes).findByRole("status")).toHaveTextContent(
+      "Proposta guardada no plano",
+    );
+    expect(within(acoes).getByRole("link", { name: "Abrir o plano" })).toHaveAttribute(
+      "href",
+      "/app/planejamento?filtro=ready",
+    );
+    expect(corpos).toEqual([{ material_id: 1, perfil: "risk", service_level: null }]);
+    servidorMock.events.removeAllListeners();
   });
 
   it("em 390 px as tabelas largas rolam dentro do próprio quadro, não a página", async () => {

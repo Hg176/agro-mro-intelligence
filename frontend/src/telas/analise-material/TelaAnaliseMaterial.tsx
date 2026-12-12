@@ -7,14 +7,18 @@
  *   vieram); trocar NS, recorte ou local chama.
  * - Perfil, NS e recorte ficam na URL (?perfil=&ns=&de=&ate=): voltar e compartilhar preservam.
  * - "Voltar" leva para quem abriu a página (state.de, com os filtros), ou para Materiais.
- * - Ler a análise não grava nada. Simular só em "Levar este perfil para o plano" (em breve).
+ * - Ler a análise não grava nada. "Levar o perfil para o plano" (POST /planejamento/simulacoes)
+ *   guarda a proposta no Planejamento; não muda o parâmetro ativo nem o ERP.
  */
 import { ArrowLeft, CalendarX2, SearchX } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 
+import { chaves } from "@/api/chaves";
 import { ApiErro } from "@/api/cliente";
 import { useAnaliseMaterial } from "@/api/hooks";
+import { levarParaOPlano } from "@/api/planejamento";
 import type {
   AnaliseMaterial,
   DataIso,
@@ -43,7 +47,14 @@ import {
   SelosDaPosicao,
   TabelaPerfis,
 } from "./Secoes";
-import { MOTIVO_PLANO_EM_BREVE, NOTA_PLANO, ORDEM_PERFIS, PERFIS, textoDoMotivo } from "./textos";
+import {
+  avisoLevadoAoPlano,
+  NOTA_PLANO,
+  ORDEM_PERFIS,
+  PERFIS,
+  PLANO_INCERTO,
+  textoDoMotivo,
+} from "./textos";
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ERRO_NS = "Informe zero ou um nível de 50% a menos de 100%, com até duas casas.";
@@ -265,23 +276,55 @@ function Conteudo({ analise, perfil }: { analise: AnaliseMaterial; perfil: Perfi
       <TabelaPerfis analise={analise} ativo={perfil} />
       <ComoOMotorChegou perfil={p} unidade={analise.identity.unit ?? ""} />
       <NumerosDaAnalise analise={analise} />
-      <Acoes perfil={perfil} materialId={analise.identity.id} />
+      <Acoes
+        perfil={perfil}
+        materialId={analise.identity.id}
+        nsSimulado={
+          analise.parameters.service_level.simulated ? analise.parameters.service_level.value : null
+        }
+      />
     </>
   );
 }
 
-function Acoes({ perfil, materialId }: { perfil: PerfilDecisao; materialId: number }) {
+function Acoes({
+  perfil,
+  materialId,
+  nsSimulado,
+}: {
+  perfil: PerfilDecisao;
+  materialId: number;
+  nsSimulado: Decimal | null;
+}) {
   const local = useLocation();
+  const cliente = useQueryClient();
+  const levar = useMutation({
+    mutationFn: () => levarParaOPlano(materialId, perfil, nsSimulado),
+    onSuccess: () => void cliente.invalidateQueries({ queryKey: chaves.todoPlanejamento }),
+  });
+  const erro =
+    levar.error instanceof ApiErro && levar.error.status >= 400 && levar.error.status < 500
+      ? levar.error.mensagem
+      : levar.error
+        ? PLANO_INCERTO
+        : null;
   return (
     <section aria-label="Ações" className="flex flex-col gap-2 border-t border-borda pt-5">
       <div className="flex flex-wrap items-start gap-3">
         <AcaoProtegida permissao="simular">
           <Botao
-            aria-disabled="true"
-            aria-describedby="motivo-plano"
-            onClick={(e) => e.preventDefault()}
+            disabled={levar.isPending}
+            aria-busy={levar.isPending || undefined}
+            onClick={() => {
+              if (!levar.isPending) {
+                levar.reset();
+                levar.mutate();
+              }
+            }}
           >
-            Levar o perfil {PERFIS[perfil].nome} para o plano
+            {levar.isPending
+              ? "Levando para o plano…"
+              : `Levar o perfil ${PERFIS[perfil].nome} para o plano`}
           </Botao>
         </AcaoProtegida>
         <Botao variant="secundario" asChild>
@@ -294,9 +337,25 @@ function Acoes({ perfil, materialId }: { perfil: PerfilDecisao; materialId: numb
         </Botao>
       </div>
       <p className="text-corpo-s text-tinta-600">{NOTA_PLANO}</p>
-      <p id="motivo-plano" className="text-corpo-s text-tinta-500">
-        Em breve: {MOTIVO_PLANO_EM_BREVE}
-      </p>
+      {levar.data && (
+        <p role="status" className="rounded-xl bg-verde-50 px-4 py-3 text-sm leading-5">
+          {avisoLevadoAoPlano(levar.data)}{" "}
+          <Link
+            to={`/app/planejamento?filtro=${levar.data.status === "ready" ? "ready" : "testing"}`}
+            className="font-semibold text-verde-700"
+          >
+            Abrir o plano
+          </Link>
+        </p>
+      )}
+      {erro && (
+        <p
+          role="alert"
+          className="rounded-xl bg-status-ruptura-bg px-4 py-3 text-sm leading-5 text-status-ruptura-texto"
+        >
+          {erro}
+        </p>
+      )}
     </section>
   );
 }

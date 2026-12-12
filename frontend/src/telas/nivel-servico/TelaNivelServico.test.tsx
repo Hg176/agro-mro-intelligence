@@ -115,7 +115,7 @@ describe("Nível de serviço: V3 com o mock", () => {
     expect(within(editor()).getByRole("button", { name: "Salvar meta de PBY" })).toBeEnabled();
   });
 
-  it("1º caso salvo: confirmação, matriz própria e os outros 74 NC", async () => {
+  it("1º caso salvo: confirmação, matriz própria e os outros 74 com a V3 adotada", async () => {
     let corpo: unknown = null;
     servidorMock.events.on("request:start", ({ request }) => {
       if (request.method === "PUT")
@@ -132,20 +132,21 @@ describe("Nível de serviço: V3 com o mock", () => {
     const dialogo = await screen.findByRole("alertdialog", {
       name: "Este é o primeiro caso da sua matriz própria",
     });
-    expect(dialogo).toHaveTextContent("As outras 74 combinações ficam NC (sem meta)");
+    expect(dialogo).toHaveTextContent("As outras 74 combinações recebem o valor da V3");
     expect(corpo).toBeNull();
     await usuario.click(within(dialogo).getByRole("button", { name: "Iniciar matriz própria" }));
 
     expect(await screen.findByText("Caso PBY salvo com histórico e origem.")).toBeInTheDocument();
     expect(corpo).toEqual({ meta_percentual: "98.5", versao: 0 });
     expect(screen.getByRole("region", { name: "Conclusão" })).toHaveTextContent(
-      "Sua matriz própria tem 1 de 75 casos declarados. 74 combinações estão NC: os itens nelas ficam sem meta pela matriz até você declarar ou adotar a V3.",
+      "Sua matriz própria tem 75 de 75 casos declarados. Nenhuma combinação está sem meta.",
     );
-    expect(screen.getByText("Matriz própria · 1 de 75 declarados")).toBeInTheDocument();
+    expect(screen.getByText("Matriz própria · 75 de 75 declarados")).toBeInTheDocument();
     expect(celula("PBY")).toHaveTextContent("98,5%editado");
     expect(celula("PBY")).toHaveAccessibleName("Caso PBY: 98,5%, diferente da V3");
-    expect(celula("PAX")).toHaveTextContent("NCnão declarado");
-    expect(editor()).toHaveTextContent("Editado no espaço · v1");
+    expect(celula("PAX")).toHaveTextContent("70,7%V3");
+    expect(celula("PAX")).toHaveAccessibleName("Caso PAX: 70,7%");
+    expect(editor()).toHaveTextContent("Editado no espaço · v2");
     servidorMock.events.removeAllListeners();
   });
 
@@ -180,7 +181,8 @@ describe("Nível de serviço: V3 com o mock", () => {
 
     await usuario.click(celula("PAZ"));
     expect(within(editor()).getByRole("heading", { name: "PAZ" })).toBeInTheDocument();
-    expect(campoMeta()).toHaveValue("");
+    expect(editor()).toHaveTextContent("V3 adotada · v1");
+    await usuario.clear(campoMeta());
     await usuario.type(campoMeta(), "85");
     await usuario.click(within(editor()).getByRole("button", { name: "Salvar meta de PAZ" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();

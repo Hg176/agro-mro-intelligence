@@ -21,17 +21,17 @@ describe("telas sem backend", () => {
     expect(mockLigado(devSemMock)).toBe(false);
   });
 
-  it("em produção, Planejamento e Nível de serviço ficam em preparação", () => {
-    for (const c of ["/app/planejamento", "/app/nivel-servico"]) {
-      expect(telaDisponivel(c, producao)).toBe(false);
-      expect(telaDisponivel(c, devReal)).toBe(false);
-      expect(telaDisponivel(c, devMisto)).toBe(true);
-    }
-  });
-
   it("as telas com backend abrem em produção", () => {
-    for (const c of ["/app/visao-geral", "/app/importar", "/app/materiais", "/app/regras"]) {
+    for (const c of [
+      "/app/visao-geral",
+      "/app/importar",
+      "/app/materiais",
+      "/app/regras",
+      "/app/planejamento",
+      "/app/nivel-servico",
+    ]) {
       expect(telaDisponivel(c, producao)).toBe(true);
+      expect(telaDisponivel(c, devReal)).toBe(true);
     }
   });
 

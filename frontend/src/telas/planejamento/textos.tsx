@@ -93,3 +93,9 @@ export const EXPORTACAO_INCERTA =
 
 export const APLICACAO_INCERTA =
   "Não sabemos se a aplicação foi registrada. Atualize a página e confira o caso antes de confirmar de novo.";
+
+export const avisoValidado = (c: CasoPlanejamento) =>
+  `Proposta validada para ${c.short_description} (${c.location_name}). Ela entra no próximo Excel de mudanças; nada foi aplicado no ERP.`;
+
+export const VALIDACAO_INCERTA =
+  "Não sabemos se a validação foi registrada. Atualize a página e confira o caso antes de validar de novo.";

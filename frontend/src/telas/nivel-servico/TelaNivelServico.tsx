@@ -2,7 +2,8 @@
  * Nível de serviço (NivelServico.dc.html), F1-12. GET /api/v1/nivel-servico traz os 75
  * casos (meta, faixa de cor, fator z, origem, diferença da V3), a frase e as contagens.
  * Uma aba PQR por vez (lei de Hick) com a grade ABC × XYZ; o caso selecionado abre no editor.
- * O 1º caso salvo pede confirmação: inicia a matriz própria e deixa os outros 74 NC.
+ * O 1º caso salvo pede confirmação: inicia a matriz própria com os outros 74 valores da V3
+ * (adotados, decisão do Hugo de 12/12/2026); só o caso editado muda.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -457,9 +458,9 @@ function Conteudo({ dados }: { dados: MatrizNivelServico }) {
       )}
 
       <p className="m-0 text-corpo-s text-tinta-600">
-        Salvar o primeiro caso inicia uma matriz própria; os outros casos ficam NC até serem
-        declarados ou até a adoção explícita da V3. Remover um caso mantém essa ausência: o padrão
-        não preenche a sua matriz sozinho. Referência {dados.referencia}.
+        Salvar o primeiro caso inicia uma matriz própria: os outros casos recebem o valor da V3,
+        marcados como adotados, e só o caso editado muda. Remover um caso deixa esse caso NC: o
+        padrão não volta a preenchê-lo sozinho. Referência {dados.referencia}.
       </p>
 
       <Confirmacao
@@ -468,7 +469,7 @@ function Conteudo({ dados }: { dados: MatrizNivelServico }) {
           if (!aberta) setPrimeiro(null);
         }}
         titulo="Este é o primeiro caso da sua matriz própria"
-        descricao="As outras 74 combinações ficam NC (sem meta) até você declarar cada uma ou adotar a V3. Os itens nesses casos ficam sem nível de serviço pela matriz."
+        descricao="As outras 74 combinações recebem o valor da V3, marcadas como adotadas, e continuam valendo como hoje. Só este caso passa a ter a sua meta."
         textoCancelar="Voltar"
         textoConfirmar="Iniciar matriz própria"
         aoConfirmar={() => {

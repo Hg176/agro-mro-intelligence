@@ -234,6 +234,28 @@ describe("Planejamento: fila com o mock", () => {
     );
   });
 
+  it("Validar proposta: exige justificativa e o caso passa a Validado", async () => {
+    await abrirComFila();
+    const usuario = userEvent.setup();
+    const pronto = caso("Rolamento 6205 2RS");
+    const botao = within(pronto).getByRole("button", { name: "Validar proposta" });
+    expect(botao).toBeDisabled();
+    await usuario.type(
+      within(pronto).getByLabelText(/Por que esta proposta/),
+      "Seguirei com o perfil de risco.",
+    );
+    expect(botao).toBeEnabled();
+    await usuario.click(botao);
+    expect(
+      await screen.findByText(
+        "Proposta validada para Rolamento 6205 2RS (Almox. central). Ela entra no próximo Excel de mudanças; nada foi aplicado no ERP.",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(caso("Rolamento 6205 2RS")).toHaveTextContent(/entra no próximo Excel de mudanças/),
+    );
+  });
+
   it("Cancelar na confirmação não registra nada", async () => {
     const posts: string[] = [];
     servidorMock.events.on("request:start", ({ request }) => {
