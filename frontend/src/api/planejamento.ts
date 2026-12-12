@@ -5,7 +5,13 @@
  * aplicou no ERP, e isso é uma declaração dele (o sistema não mexe no ERP).
  */
 import { baixarArquivo, request, type ArquivoBaixado } from "@/api/cliente";
-import type { CasoPlanejamento, FiltroPlanejamento, Planejamento } from "@/api/tipos";
+import type {
+  CasoPlanejamento,
+  Decimal,
+  FiltroPlanejamento,
+  PerfilDecisao,
+  Planejamento,
+} from "@/api/tipos";
 
 /** GET /api/v1/planejamento?filtro= — resumo, fila filtrada pela API, contagens e sugestões. */
 export function obterPlanejamento(
@@ -20,6 +26,33 @@ export function iniciarAnalise(materialId: number): Promise<CasoPlanejamento> {
   return request<CasoPlanejamento>("/planejamento/casos", {
     metodo: "POST",
     corpo: { material_id: materialId },
+  });
+}
+
+/**
+ * POST /api/v1/planejamento/simulacoes — "Levar o perfil para o plano" (análise do material).
+ * Guarda a proposta do perfil (com o NS simulado, se houver) e cria o caso se faltar. Não muda o
+ * parâmetro ativo. Escrita: nunca repete sozinha.
+ */
+export function levarParaOPlano(
+  materialId: number,
+  perfil: PerfilDecisao,
+  serviceLevel: Decimal | null,
+): Promise<CasoPlanejamento> {
+  return request<CasoPlanejamento>("/planejamento/simulacoes", {
+    metodo: "POST",
+    corpo: { material_id: materialId, perfil, service_level: serviceLevel },
+  });
+}
+
+/**
+ * POST /api/v1/planejamento/casos/{id}/validacao — valida a proposta com justificativa (mínimo
+ * de 10 caracteres). Não aplica nada. Escrita: nunca repete sozinha.
+ */
+export function validarCaso(casoId: number, justificativa: string): Promise<CasoPlanejamento> {
+  return request<CasoPlanejamento>(`/planejamento/casos/${casoId}/validacao`, {
+    metodo: "POST",
+    corpo: { justificativa },
   });
 }
 

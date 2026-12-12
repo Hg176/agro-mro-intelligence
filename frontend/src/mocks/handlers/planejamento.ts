@@ -149,6 +149,86 @@ export const handlersPlanejamento = [
     return HttpResponse.json(novo, { status: 201 });
   }),
 
+  http.post("/api/v1/planejamento/simulacoes", async ({ request }) => {
+    await latencia();
+    const proibido = somenteLeitura();
+    if (proibido) return proibido;
+    const { material_id } = (await request.json()) as { material_id: number };
+    let alvo = casos.find((c) => c.material_id === material_id);
+    if (alvo && (alvo.status === "exported" || alvo.status === "applied")) {
+      return HttpResponse.json(
+        {
+          detail:
+            "Este caso já foi exportado. Confirme a aplicação no ERP antes de simular de novo.",
+        },
+        { status: 409 },
+      );
+    }
+    if (!alvo) {
+      alvo = {
+        id: 2000 + material_id,
+        material_id,
+        code: String(material_id).padStart(6, "0"),
+        location: "1001",
+        location_name: "1001",
+        short_description: `Material ${material_id}`,
+        status: "todo",
+        reason: "Levado ao plano pela análise do material.",
+        stale: false,
+        motivo_desatualizado: null,
+        proposta: null,
+        validated_at: null,
+        exported_at: null,
+        export_batch_id: null,
+        applied_at: null,
+        external_reference: null,
+        entra_no_proximo_excel: false,
+      };
+      casos = [alvo, ...casos];
+      sugestoes = sugestoes.filter((s) => s.material_id !== material_id);
+    }
+    alvo.status = "ready";
+    alvo.stale = false;
+    alvo.motivo_desatualizado = null;
+    alvo.validated_at = null;
+    alvo.proposta = {
+      safety_stock: { antes: d("2"), depois: d("1") },
+      reorder_point: { antes: d("9"), depois: d("6") },
+      maximum_stock: { antes: d("21"), depois: d("7") },
+    };
+    return HttpResponse.json(alvo);
+  }),
+
+  http.post("/api/v1/planejamento/casos/:id/validacao", async ({ params, request }) => {
+    await latencia();
+    const proibido = somenteLeitura();
+    if (proibido) return proibido;
+    const alvo = casos.find((c) => c.id === Number(params.id));
+    if (!alvo) return HttpResponse.json({ detail: "Caso não encontrado." }, { status: 404 });
+    const { justificativa } = (await request.json()) as { justificativa: string };
+    if (justificativa.trim().length < 10) {
+      return HttpResponse.json(
+        { detail: "Escreva uma justificativa com pelo menos 10 caracteres." },
+        { status: 422 },
+      );
+    }
+    if (alvo.stale) {
+      return HttpResponse.json(
+        { detail: "Os dados ou as regras do espaço mudaram depois da simulação." },
+        { status: 409 },
+      );
+    }
+    if (alvo.status !== "ready") {
+      return HttpResponse.json(
+        { detail: "Este caso não está esperando validação." },
+        { status: 409 },
+      );
+    }
+    alvo.status = "validated";
+    alvo.validated_at = iso(new Date().toISOString());
+    return HttpResponse.json({ ...alvo, entra_no_proximo_excel: true });
+  }),
+
   http.post("/api/v1/planejamento/casos/:id/aplicacao", async ({ params, request }) => {
     await latencia();
     const proibido = somenteLeitura();

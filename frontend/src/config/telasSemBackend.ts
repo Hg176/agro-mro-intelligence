@@ -6,7 +6,8 @@
  * Quando a rota da tela entrar no backend (e em ROTAS_NO_BACKEND, no guarda do dev), tire a
  * tela desta lista.
  */
-export const TELAS_SEM_BACKEND: readonly string[] = ["/app/planejamento", "/app/nivel-servico"];
+// Planejamento e Nível de serviço ganharam backend em 12/12/2026: a lista ficou vazia.
+export const TELAS_SEM_BACKEND: readonly string[] = [];
 
 type Ambiente = { DEV: boolean; VITE_API_MODO?: string; VITE_API_MOCK?: string };
 

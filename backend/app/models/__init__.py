@@ -22,6 +22,14 @@ from app.models.material import (
     Movement,
     PlanningParameter,
 )
+from app.models.planejamento import (
+    PlanningCase,
+    PlanningEvent,
+    PlanningExportBatch,
+    ServiceLevelChange,
+    ServiceLevelMatrix,
+    ServiceLevelRule,
+)
 from app.models.usuario import LoginAttempt, User, UserSession, WorkspaceMember
 from app.models.workspace import Workspace
 
@@ -46,4 +54,10 @@ __all__ = [
     "PasswordResetRequest",
     "SignupRequest",
     "GoogleLoginRequest",
+    "ServiceLevelMatrix",
+    "ServiceLevelRule",
+    "ServiceLevelChange",
+    "PlanningCase",
+    "PlanningEvent",
+    "PlanningExportBatch",
 ]

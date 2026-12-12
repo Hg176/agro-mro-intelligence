@@ -253,24 +253,20 @@ def test_sem_parametros_leitura_so_fisica(client: TestClient, app_engine: Engine
     assert "falta o prazo de reposição (LT)" in frase
 
 
-def test_ns_sem_origem_fica_indisponivel_e_nao_cai_na_matriz(client: TestClient, app_engine: Engine) -> None:
-    """Como no protótipo (decisão do Hugo, 30/11): sem origem gravada, NS indisponível com motivo."""
+def test_ns_sem_origem_usa_a_matriz_v3(client: TestClient, app_engine: Engine) -> None:
+    """Decisão do Hugo (12/12/2026): sem origem gravada, o NS vem da matriz em uso (V3 padrão).
+    Antes (30/11) ficava indisponível com service_origin_unconfirmed."""
     with app_engine.begin() as conn:
         ids = semear_lab(conn)
-        conn.execute(text("UPDATE planning_parameters SET service_level = NULL, service_level_source = NULL "
+        conn.execute(text("UPDATE planning_parameters SET service_level = 0.99, service_level_source = NULL "
                           "WHERE workspace_id = :ws AND material_id = :mid"), {"ws": ids["workspace"], "mid": ids[1]})
     d = _post(client, ids["workspace"], ids[1]).json()
     ns = d["parameters"]["service_level"]
-    assert (ns["value"], ns["status"], ns["case"], ns["reason"]) ==         (None, "unavailable", None, "service_origin_unconfirmed")
-    for cenario in d["scenarios"].values():
-        for familia in ("safety_stock", "reorder_point", "maximum_stock"):
-            assert cenario[familia]["value"] is None
-            assert cenario[familia]["reason"] == "service_level_unresolved"
-        assert cenario["situation"] == {"code": "not_evaluated", "reason": "service_level_unresolved"}
-    assert d["physical"]["stock_quantity"]["value"] == "10"
-    frase = "".join(t["text"] for t in d["scenarios"]["engine"]["summary_sentence"])
-    assert "o nível de serviço está indisponível" in frase
-    # Simular um NS continua possível (origem customer): a política volta a ser calculada.
+    # O 0.99 gravado sem origem não é usado: vale o caso PAY da V3.
+    assert (ns["value"], ns["status"], ns["case"], ns["source"]) == ("0.839", "matrix", "PAY", "agro_mro_v3")
+    assert "NS sem origem registrada: valor da matriz do espaço" in ns["warnings"]
+    assert d["scenarios"]["engine"]["reorder_point"]["value"] is not None
+    # Simular um NS continua possível (origem customer).
     simulado = _post(client, ids["workspace"], ids[1], {"service_level": "0.95"}).json()
     assert _politica(simulado, "engine") == ("2", "8", "20")
 

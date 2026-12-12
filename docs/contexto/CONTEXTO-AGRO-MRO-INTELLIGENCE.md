@@ -245,6 +245,8 @@ O cliente pode mudar no seu espaço: os dois cortes acumulados da ABC, os limite
 3. Registra valor, origem (`cliente` ou proposta Agro MRO), código do caso e versão.
 4. Registro legado sem origem é marcado como **não confirmado**. A matriz não sobrescreve.
 
+**No produto (12/12/2026, decisão do Hugo; falta o "ok" do Sander por escrito):** NS sem origem gravada usa a matriz em uso no espaço (V3 por padrão), com aviso; o valor gravado sem origem não é usado. Tela Nível de serviço ligada ao backend (`/api/v1/nivel-servico`): a 1ª meta salva cria a matriz própria com os 75 valores V3 copiados (origem `v3_adotada`) e só o caso editado muda (origem `cliente`); remover um caso deixa ele NC (D-P4-02 continua valendo para caso ausente); "Adotar a V3" volta os 75. Toda escrita sobe `workspaces.data_version` e fica em `service_level_changes`.
+
 ### 7.2 Domínio
 
 - NS válido: **NS = 0** (estado explícito) ou **0,50 ≤ NS < 1**.
@@ -580,6 +582,8 @@ Ficha e relatórios consomem o mesmo caminho aprovado. Planejamento usa comandos
 - **Emitir:** seleção explícita de casos (até 25 na UI, 1–100 na API), todos atuais e elegíveis ou **nada é emitido**. Gera o Excel de mudança com **4 abas** antes do commit, grava lote/eventos/`exported` num commit único. Header `X-Planning-Batch`. Se o download falhar depois do commit, o lote existe e a recepção fica **incerta**: bloqueia novo POST, o usuário confere o estado. Não há binário durável para baixar de novo.
 - **Declarar aplicação:** referência externa opcional → `applied`; depois `monitoring`; concluir exige `monitoring` e `applied_at`.
 - **Reabrir:** novo ciclo com motivo ≥ 3 caracteres; o anterior ganha `ended_at`; histórico preservado; o novo ciclo **não herda validação**.
+
+**No produto (12/12/2026):** Planejamento ligado ao backend (`/api/v1/planejamento`, migração 0008). Um caso por SKU + Local; "Levar o perfil para o plano" (análise do material) guarda a proposta antes → depois do perfil escolhido e deixa o caso "A validar" (ou "Em teste" se ES, PP ou EM ficarem NC); validar exige justificativa de 10 caracteres; o Excel de mudanças leva todos os validados e atuais (tudo ou nada, cabeçalho `X-Planning-Batch`); confirmar aplicação é declaração do cliente. Dados novos (carga ou matriz de NS) deixam o caso desatualizado até simular de novo. Ainda não: ciclos, responsável, reabrir, descartar, monitoring/completed.
 
 Máquina de estados do caso/ciclo:
 
