@@ -12,6 +12,10 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   Cadastro aberto (0007): CADASTRO_ABERTO (padrão false) + TERMOS_VERSAO (versão publicada dos
   termos e da privacidade, ex.: "2027-01"). Só abre com o e-mail no ar (confirmação do cadastro
   e avisos da demonstração dependem dele).
+  Armazenamento (14/12/2026): COTA_ESPACO_GB (padrão 10) e COTA_DEMONSTRACAO_MB (padrão 500),
+  cota de fotos + planilhas por espaço; FOTOS_ARMAZENAMENTO (disco | r2, padrão disco) e, no
+  modo r2, R2_FOTOS_CONTA (id da conta Cloudflare), R2_FOTOS_BUCKET (padrão agro-mro-fotos),
+  R2_FOTOS_CHAVE_ID e R2_FOTOS_CHAVE_SECRETA (token só deste bucket; não é o do backup).
 - ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
   DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
   EMAIL_REMETENTE e, no modo smtp, SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA, SMTP_USUARIO e
@@ -122,7 +126,8 @@ def _check_url_publica(value: str | None) -> str | None:
 class AppSettings(_Base):
     DATABASE_URL: SecretStr
     APP_DISPLAY_TIMEZONE: str = Field(default="America/Cuiaba")
-    # Fotos dos materiais ({workspace_id}/{material_id}/{uuid}.webp). Entra no backup.
+    # Planilhas da importação (importacoes/...) e, no modo disco, as fotos dos materiais
+    # ({workspace_id}/{material_id}/{uuid}.webp). Entra no backup.
     UPLOAD_DIR: Path
     # Origens do front aceitas nas escritas (POST/PUT/PATCH/DELETE com cabeçalho Origin).
     APP_ORIGENS: str
@@ -136,6 +141,15 @@ class AppSettings(_Base):
     GOOGLE_CLIENT_SECRET: SecretStr | None = None
     CADASTRO_ABERTO: bool = False
     TERMOS_VERSAO: str | None = None
+    # Cota por espaço: fotos + planilhas guardadas (app/services/cota.py).
+    COTA_ESPACO_GB: int = Field(default=10, ge=1, le=1000)
+    COTA_DEMONSTRACAO_MB: int = Field(default=500, ge=10, le=100_000)
+    # Onde ficam as fotos: disco (UPLOAD_DIR) ou r2 (bucket privado, link assinado).
+    FOTOS_ARMAZENAMENTO: Literal["disco", "r2"] = "disco"
+    R2_FOTOS_CONTA: str | None = None
+    R2_FOTOS_BUCKET: str = "agro-mro-fotos"
+    R2_FOTOS_CHAVE_ID: str | None = None
+    R2_FOTOS_CHAVE_SECRETA: SecretStr | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -163,6 +177,34 @@ class AppSettings(_Base):
         tem_segredo = segredo is not None and bool(segredo.get_secret_value().strip())
         if tem_id != tem_segredo:
             raise ValueError("GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntos (os dois ou nenhum)")
+        return self
+
+    @field_validator("R2_FOTOS_CONTA")
+    @classmethod
+    def valida_conta_r2(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not re.fullmatch(r"[0-9a-f]{32}", value.strip()):
+            raise ValueError("esperado o id da conta Cloudflare (32 caracteres 0-9 a-f)")
+        return value.strip()
+
+    @field_validator("R2_FOTOS_BUCKET")
+    @classmethod
+    def valida_bucket_r2(cls, value: str) -> str:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", value.strip()):
+            raise ValueError("nome de bucket inválido (3 a 63: a-z, 0-9 e hífen)")
+        return value.strip()
+
+    @model_validator(mode="after")
+    def r2_completo(self) -> AppSettings:
+        if self.FOTOS_ARMAZENAMENTO != "r2":
+            return self
+        segredo = self.R2_FOTOS_CHAVE_SECRETA.get_secret_value().strip() if self.R2_FOTOS_CHAVE_SECRETA else ""
+        valores = {"R2_FOTOS_CONTA": self.R2_FOTOS_CONTA, "R2_FOTOS_CHAVE_ID": self.R2_FOTOS_CHAVE_ID,
+                   "R2_FOTOS_CHAVE_SECRETA": segredo}
+        faltam = [n for n, v in valores.items() if not (v or "").strip()]
+        if faltam:
+            raise ValueError("FOTOS_ARMAZENAMENTO=r2 precisa de: " + ", ".join(faltam))
         return self
 
     @field_validator("TERMOS_VERSAO")

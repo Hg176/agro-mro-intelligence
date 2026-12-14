@@ -11,6 +11,12 @@
     python -m app.cli fila-email                            (quantos e-mails em cada estado)
     python -m app.cli limpar-demos                          (avisa e apaga demonstrações paradas há
                                                               180 dias; roda 1 vez por dia na VPS)
+    python -m app.cli limpar-fotos-orfas [--apagar] [--idade-minima MIN]
+                                                            (fotos sem registro no banco, no disco ou
+                                                              no R2; roda 1 vez por semana na VPS)
+    python -m app.cli migrar-fotos-r2 [--apagar-do-disco]   (copia as fotos do disco para o R2;
+                                                              docs/operacao/fotos-r2.md)
+    python -m app.cli uso-armazenamento                     (uso da cota: total e os 10 maiores)
 
 Não existe comando de remover membro: a assinatura é por CPF e cada espaço é da própria pessoa
 (decisão do Hugo, 02/12/2026).
@@ -164,14 +170,125 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     pasta = os.environ.get("UPLOAD_DIR", "").strip()
     if not pasta or not Path(pasta).is_dir():
         raise ErroDoComando("UPLOAD_DIR não está definido ou não é uma pasta.")
+    fotos_r2 = None
+    if os.environ.get("FOTOS_ARMAZENAMENTO", "").strip() == "r2":
+        from app.core.config import load_settings
+        from app.services import imagens_material
+
+        fotos_r2 = imagens_material.armazenamento_fotos(load_settings())
     motor = db.get_bind()
     db.rollback()
-    r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora_utc())
+    r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora_utc(), fotos_r2=fotos_r2)
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s).")
     if r.falhas:
         raise ErroDoComando(f"{texto} {r.falhas} falha(s): veja o log.")
     return texto
+
+
+def _settings():  # noqa: ANN202
+    from app.core.config import ConfigError, load_settings
+
+    try:
+        return load_settings()
+    except ConfigError as exc:
+        raise ErroDoComando(str(exc)) from None
+
+
+def limpar_fotos_orfas(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.models import MaterialImage
+    from app.services import imagens_material as fotos
+    from app.services.objetos_r2 import FalhaR2
+
+    settings = _settings()
+    chaves: set[str] = set()
+    for chave, mini in db.execute(select(MaterialImage.storage_key, MaterialImage.thumb_key)):
+        chaves.update((chave, mini))  # todas as chaves de todos os espaços: a pasta/bucket é um só
+    db.rollback()
+    idade = args.idade_minima * 60
+    linhas: list[str] = []
+    try:
+        if settings.FOTOS_ARMAZENAMENTO == "r2":
+            cliente = fotos.cliente_r2(settings)
+            orfaos = fotos.objetos_orfaos(cliente, chaves, idade_minima_s=idade)
+            for chave in orfaos:
+                if args.apagar:
+                    cliente.apagar(chave)
+                linhas.append(f"{'apagado' if args.apagar else 'órfão'} (R2): {chave}")
+        else:
+            orfaos = fotos.arquivos_orfaos(settings.UPLOAD_DIR, chaves, idade_minima_s=idade)
+            for caminho in orfaos:
+                relativo = caminho.relative_to(settings.UPLOAD_DIR).as_posix()
+                if args.apagar:
+                    caminho.unlink(missing_ok=True)
+                linhas.append(f"{'apagado' if args.apagar else 'órfão'}: {relativo}")
+    except FalhaR2 as exc:
+        raise ErroDoComando(str(exc)) from None
+    acao = "apagado(s)" if args.apagar else "encontrado(s) (use --apagar para remover)"
+    linhas.append(f"{len(orfaos)} arquivo(s) de foto órfão(s) {acao}.")
+    return "\n".join(linhas)
+
+
+def migrar_fotos_r2(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    """Copia cada foto (completa e miniatura) do disco para o R2, com a MESMA chave.
+
+    Idempotente: o que já está no R2 é pulado. Pode rodar antes de trocar FOTOS_ARMAZENAMENTO
+    (com as credenciais R2_FOTOS_* no .env) e de novo depois, para pegar o que entrou no meio.
+    --apagar-do-disco só com FOTOS_ARMAZENAMENTO=r2 já ligado, e só apaga o que está no R2.
+    """
+    from app.models import MaterialImage
+    from app.services import imagens_material as fotos
+    from app.services.objetos_r2 import FalhaR2
+
+    settings = _settings()
+    if not (settings.R2_FOTOS_CONTA and settings.R2_FOTOS_CHAVE_ID and settings.R2_FOTOS_CHAVE_SECRETA):
+        raise ErroDoComando("Preencha R2_FOTOS_CONTA, R2_FOTOS_CHAVE_ID e R2_FOTOS_CHAVE_SECRETA no .env.")
+    if args.apagar_do_disco and settings.FOTOS_ARMAZENAMENTO != "r2":
+        raise ErroDoComando("--apagar-do-disco só depois de ligar FOTOS_ARMAZENAMENTO=r2 (e reiniciar a API).")
+    cliente = fotos.cliente_r2(settings)
+    disco = fotos.Armazenamento(settings.UPLOAD_DIR)
+    chaves = [c for linha in db.execute(select(MaterialImage.storage_key, MaterialImage.thumb_key)
+                                        .order_by(MaterialImage.id)) for c in linha]
+    db.rollback()
+    copiadas = ja_estavam = sem_arquivo = apagadas = 0
+    try:
+        for chave in chaves:
+            local = disco.caminho(chave)
+            if cliente.existe(chave):
+                ja_estavam += 1
+            elif local.is_file():
+                cliente.gravar(chave, local.read_bytes(), tipo=fotos.MIME_GRAVADO, cache=fotos.CACHE_OBJETO)
+                copiadas += 1
+            else:
+                sem_arquivo += 1
+                continue
+            if args.apagar_do_disco and local.is_file():
+                local.unlink()
+                apagadas += 1
+    except FalhaR2 as exc:
+        raise ErroDoComando(f"{exc}. Copiadas até aqui: {copiadas}. Rode de novo: o que já foi é pulado.") from None
+    texto = (f"Fotos no R2: {copiadas} arquivo(s) copiado(s), {ja_estavam} já estavam lá, "
+             f"{sem_arquivo} sem arquivo no disco.")
+    if args.apagar_do_disco:
+        texto += f" {apagadas} apagado(s) do disco."
+    return texto
+
+
+def uso_armazenamento(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import cota
+
+    settings = _settings()
+    espacos = list(db.execute(select(Workspace.id, Workspace.name, Workspace.plan_state).order_by(Workspace.id)))
+    usos = sorted(((cota.uso_bytes(db, wid), wid, nome, plano) for wid, nome, plano in espacos), reverse=True)
+    db.rollback()
+    total = sum(u for u, *_ in usos)
+    linhas = [f"Total: {cota.texto_tamanho(total)} em {len(usos)} espaço(s). "
+              f"Fotos em: {settings.FOTOS_ARMAZENAMENTO}."]
+    for uso, wid, _nome, plano in usos[:10]:
+        limite = cota.limite_bytes(settings, plano)
+        linhas.append(f"  espaço {wid} ({plano}): {cota.texto_tamanho(uso)} de {cota.texto_tamanho(limite)} "
+                      f"({min(100, uso * 100 // limite)}%)")
+    return "\n".join(linhas)
 
 
 def desativar_usuario(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
@@ -225,6 +342,20 @@ def _parser() -> argparse.ArgumentParser:
 
     lim = sub.add_parser("limpar-demos", help="avisa e apaga demonstrações sem acesso há 180 dias")
     lim.set_defaults(funcao=limpar_demos)
+
+    o = sub.add_parser("limpar-fotos-orfas", help="lista (ou apaga) fotos sem registro no banco")
+    o.add_argument("--apagar", action="store_true", help="apaga os órfãos (sem isso, só lista)")
+    o.add_argument("--idade-minima", type=float, default=60,
+                   help="minutos (padrão 60: protege envios em andamento)")
+    o.set_defaults(funcao=limpar_fotos_orfas)
+
+    r2 = sub.add_parser("migrar-fotos-r2", help="copia as fotos do disco para o R2 (mesma chave)")
+    r2.add_argument("--apagar-do-disco", action="store_true",
+                    help="depois de conferir que está no R2, apaga do disco (só com FOTOS_ARMAZENAMENTO=r2)")
+    r2.set_defaults(funcao=migrar_fotos_r2)
+
+    u = sub.add_parser("uso-armazenamento", help="uso da cota de armazenamento por espaço")
+    u.set_defaults(funcao=uso_armazenamento)
     return p
 
 

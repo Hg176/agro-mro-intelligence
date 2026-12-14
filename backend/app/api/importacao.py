@@ -14,6 +14,8 @@ Freios (services/importacao.py): por usuário, 10 envios por minuto e 60 por hor
 correções ou confirmações por minuto (429 muitas_tentativas com Retry-After, conferido ANTES de
 ler o corpo); o trabalho pesado (ler a planilha, normalizar, gravar) é um de cada vez no
 processo, com espera de até 20 s (429 importacao_ocupada); até 1.000 correções por arquivo.
+Cota do espaço (fotos + planilhas guardadas, services/cota.py): envio que passaria do limite
+responde 409 cota_cheia, antes de ler a planilha.
 
 Acesso: sessão com espaço escolhido (401/409). Leitura (GET): qualquer membro. Enviar, prévia,
 correção e confirmar: permissão importar (403 sem_permissao: papel leitura ou plano somente
@@ -34,6 +36,7 @@ from app.api.deps import Contexto, exigir, workspace_atual
 from app.api.upload import ler_arquivo
 from app.db.base import get_db
 from app.importacao.leitor import LIMITE_BYTES
+from app.services import cota
 from app.services import importacao as servico
 from app.services import importacao_carga as carga
 from app.services import visao_geral
@@ -114,6 +117,7 @@ async def enviar(request: Request, contexto: Importa, db: Banco) -> dict[str, An
         return await run_in_threadpool(
             _receber_pesado, db, _disco(request), contexto.workspace_id, contexto.user_id, recebido.nome,
             recebido.dados, recebido.campos.get("dataset", ""), recebido.campos.get("erp", ""),
+            cota.limite_bytes(request.app.state.settings, contexto.plan_state),
         )
     except ErroImportacao as exc:
         raise _erro(exc) from None

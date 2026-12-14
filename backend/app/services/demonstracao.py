@@ -110,8 +110,9 @@ class Resultado:
     falhas: int = 0
 
 
-def limpar_demonstracoes(novo_db, upload_dir: Path, *, agora: datetime) -> Resultado:
-    """``novo_db``: fábrica de Session (cada espaço numa transação)."""
+def limpar_demonstracoes(novo_db, upload_dir: Path, *, agora: datetime, fotos_r2=None) -> Resultado:  # noqa: ANN001
+    """``novo_db``: fábrica de Session (cada espaço numa transação). ``fotos_r2``: o
+    ArmazenamentoR2 quando FOTOS_ARMAZENAMENTO=r2 (as fotos do espaço saem do bucket também)."""
     resultado = Resultado()
     with novo_db() as db:
         ids = list(db.scalars(select(Workspace.id).where(
@@ -140,6 +141,11 @@ def limpar_demonstracoes(novo_db, upload_dir: Path, *, agora: datetime) -> Resul
                 db.commit()
             if apagou:
                 apagar_arquivos(upload_dir, wid)
+                if fotos_r2 is not None:
+                    try:
+                        fotos_r2.apagar_espaco(wid)
+                    except Exception:  # o banco já foi; o que sobrar no bucket a limpeza de órfãos tira
+                        LOG.warning("demonstracao: fotos no R2 não apagadas", extra={"workspace_id": wid})
                 resultado.apagados.append(wid)
                 LOG.info("demonstracao apagada", extra={"workspace_id": wid})
         except Exception:

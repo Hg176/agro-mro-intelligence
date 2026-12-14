@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import { handlersAnaliseMaterial } from "./analiseMaterial";
+import { handlersArmazenamento } from "./armazenamento";
 import { handlersBusca } from "./busca";
 import { handlersCadastros } from "./cadastros";
 import { handlersFichaMaterial } from "./fichaMaterial";
@@ -32,5 +33,6 @@ export const handlers = [
   ...handlersNivelServico,
   ...handlersAnaliseMaterial,
   ...handlersFichaMaterial,
+  ...handlersArmazenamento,
   semMock,
 ];

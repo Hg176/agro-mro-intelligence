@@ -91,6 +91,16 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       CADASTRO_ABERTO: ${CADASTRO_ABERTO:-false}
       TERMOS_VERSAO: ${TERMOS_VERSAO:-}
+      # Armazenamento (docs/operacao/fotos-r2.md): cota de fotos + planilhas por espaço e onde
+      # ficam as fotos (disco = /data/uploads; r2 = bucket privado com link assinado). O token
+      # R2_FOTOS_* é só do bucket das fotos (leitura e escrita); não é o token do backup.
+      COTA_ESPACO_GB: ${COTA_ESPACO_GB:-10}
+      COTA_DEMONSTRACAO_MB: ${COTA_DEMONSTRACAO_MB:-500}
+      FOTOS_ARMAZENAMENTO: ${FOTOS_ARMAZENAMENTO:-disco}
+      R2_FOTOS_CONTA: ${R2_FOTOS_CONTA:-}
+      R2_FOTOS_BUCKET: ${R2_FOTOS_BUCKET:-agro-mro-fotos}
+      R2_FOTOS_CHAVE_ID: ${R2_FOTOS_CHAVE_ID:-}
+      R2_FOTOS_CHAVE_SECRETA: ${R2_FOTOS_CHAVE_SECRETA:-}
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"

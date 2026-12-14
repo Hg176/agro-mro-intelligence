@@ -46,6 +46,7 @@ from app.models import (
 )
 from app.core.limites import JanelaDeslizante
 from app.models.importacao import ERPS
+from app.services import cota
 from app.services.imagens_material import Armazenamento, ArquivoIndisponivel
 
 LOG = logging.getLogger("agro_mro.importacao")
@@ -256,11 +257,19 @@ def planilha_do_arquivo(disco: Armazenamento, arq: ImportFile) -> leitor.Planilh
 
 
 def receber(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, nome: str | None,
-            dados: bytes, dataset: str, erp: str) -> dict[str, Any]:
+            dados: bytes, dataset: str, erp: str, limite_bytes: int | None = None) -> dict[str, Any]:
+    """``limite_bytes``: cota do espaço (fotos + planilhas, app/services/cota.py); None = sem conferir."""
     if dataset not in C.DATASETS:
         raise ErroImportacao(422, "dataset_invalido", "Escolha Dados mestres ou Movimentos.")
     if erp not in ERPS:
         raise ErroImportacao(422, "erp_invalido", "Escolha o sistema de origem: SAP, TOTVS, Senior ou outro.")
+    if limite_bytes is not None:
+        try:
+            cota.conferir(db, workspace_id, limite_bytes, len(dados))
+        except cota.CotaCheia as exc:
+            db.rollback()
+            registrar_recusa(workspace_id, user_id, "cota_cheia")
+            raise ErroImportacao(409, "cota_cheia", exc.mensagem) from None
     original = nome_original(nome)
     try:
         planilha: leitor.Planilha | None = leitor.ler(original, dados)

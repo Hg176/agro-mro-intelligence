@@ -7,15 +7,18 @@
  * - Escrita sem retry automático: se o envio falhar, a mensagem diz o motivo e o usuário envia
  *   de novo. Enquanto envia, os botões ficam travados e a barra de progresso aparece.
  * - Depois de qualquer mudança, ficha e Materiais são recarregados (a capa vira a miniatura).
- * - Fotos só pela API (ImagemProtegida), nunca <img src> direto na rota.
+ * - De 80% do espaço do plano para cima, um aviso com ícone (Von Restorff: só ele destaca);
+ *   no limite o backend recusa o envio (409) e a mensagem dele aparece no erro.
+ * - Fotos sempre pela rota da API (ImagemProtegida), que confere o espaço da sessão.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Package } from "lucide-react";
+import { ImagePlus, Package, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 
 import { ApiErro } from "@/api/cliente";
 import { chaves } from "@/api/chaves";
 import { enviarImagem, removerImagem, reordenarImagens, trocarImagem } from "@/api/imagensMaterial";
+import { useArmazenamento } from "@/api/hooks";
 import type { ImagemMaterial } from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
 import { Confirmacao } from "@/componentes/Confirmacao";
@@ -25,6 +28,7 @@ import { AcaoProtegida } from "@/sessao/AcaoProtegida";
 
 import {
   AJUDA_FOTOS,
+  avisoArmazenamento,
   ERRO_TAMANHO,
   ERRO_TIPO,
   LIMITE_FOTOS,
@@ -80,6 +84,8 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
   const selecionada = imagens.find((f) => f.id === selecionadaId) ?? imagens[0] ?? null;
   const indice = selecionada ? imagens.indexOf(selecionada) : -1;
   const cheia = imagens.length >= LIMITE_FOTOS;
+  const armazenamento = useArmazenamento();
+  const avisoEspaco = armazenamento.data ? avisoArmazenamento(armazenamento.data) : null;
 
   const mutacao = useMutation({
     mutationFn: async (acao: Acao) => {
@@ -110,9 +116,12 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
       await Promise.all([
         cliente.invalidateQueries({ queryKey: chaves.fichaMaterial(materialId) }),
         cliente.invalidateQueries({ queryKey: chaves.todosMateriais }),
+        cliente.invalidateQueries({ queryKey: chaves.armazenamento }),
       ]);
     },
     onError: (e) => {
+      if (e instanceof ApiErro && e.status === 409)
+        void cliente.invalidateQueries({ queryKey: chaves.armazenamento });
       setErro(
         e instanceof ApiErro
           ? e.mensagem
@@ -179,7 +188,9 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
             url={selecionada.url}
             alt={`${descricao}, foto ${indice + 1} de ${imagens.length}${indice === 0 ? " (capa)" : ""}`}
             className="size-full object-contain"
-            reserva={<p className="text-corpo-s text-tinta-500">Carregando a foto…</p>}
+            reserva={
+              <p className="text-corpo-s text-tinta-600">Não foi possível mostrar a foto.</p>
+            }
           />
         ) : (
           <div className="flex flex-col items-center gap-2 text-center text-corpo-m text-tinta-600">
@@ -319,6 +330,19 @@ export function Galeria({ materialId, descricao, imagens }: Props) {
       <p id={idAjuda} className="text-corpo-s text-tinta-600">
         {AJUDA_FOTOS} Você também pode arrastar a imagem para cá.
       </p>
+      {avisoEspaco && (
+        <p
+          className={cn(
+            "flex items-start gap-2 rounded-lg px-3 py-2 text-corpo-s",
+            armazenamento.data?.estado === "cheio"
+              ? "bg-status-ruptura-bg text-status-ruptura-texto"
+              : "bg-status-alerta-bg text-status-alerta-texto",
+          )}
+        >
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {avisoEspaco}
+        </p>
+      )}
       <p role="status" aria-live="polite" className="text-corpo-s text-verde-700 empty:hidden">
         {aviso}
       </p>

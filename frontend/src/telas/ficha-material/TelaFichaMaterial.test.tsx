@@ -3,7 +3,7 @@
  * fotos em memória (material 1 começa com 2). Upload com File e FormData do Node
  * (tests/utils/upload.ts), como no Importar dados.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -33,14 +33,6 @@ describe("Ficha do material", () => {
     await import("./TelaFichaMaterial");
     await import("../materiais/TelaMateriais");
   }, 60_000);
-
-  beforeEach(() => {
-    let n = 0;
-    Object.assign(URL, {
-      createObjectURL: vi.fn(() => `blob:foto-${++n}`),
-      revokeObjectURL: vi.fn(),
-    });
-  });
 
   it("mostra o que a API manda: frase, termômetro, indicadores, dados mestres com origem e ND", async () => {
     await abrir();
@@ -143,6 +135,37 @@ describe("Ficha do material", () => {
       ),
     );
     expect(miniaturas()).toHaveLength(0);
+  });
+
+  it("espaço abaixo de 80%: nenhum aviso de armazenamento", async () => {
+    await abrir();
+    await within(galeria()).findByRole("img", { name: /foto 1 de 2/ });
+    expect(within(galeria()).queryByText(/Seu espaço/)).toBeNull();
+  });
+
+  it("espaço em 80% ou mais: aviso com o uso que o backend mandou", async () => {
+    await abrir("/app/materiais/1", "?armazenamento=aviso");
+    expect(await within(galeria()).findByText(/Seu espaço está em 84%/)).toHaveTextContent(
+      "Seu espaço está em 84% (8,4 GB de 10 GB). Remova fotos que não usa para não travar os próximos envios.",
+    );
+  });
+
+  it("espaço cheio: aviso e o envio recusado mostra a mensagem do backend", async () => {
+    await abrir("/app/materiais/2", "?armazenamento=cheio");
+    expect(await within(galeria()).findByText(/chegou ao limite \(10 GB de 10 GB\)/)).toBeVisible();
+    const usuario = userEvent.setup();
+    await usuario.upload(campoDeArquivo(), JPEG("mais.jpg"));
+    expect(await within(galeria()).findByRole("alert")).toHaveTextContent(
+      "Seu espaço chegou ao limite de 10 GB (fotos e planilhas guardadas).",
+    );
+    expect(miniaturas()).toHaveLength(0);
+  });
+
+  it("foto que não carrega: a reserva aparece no lugar", async () => {
+    await abrir();
+    const foto = await within(galeria()).findByRole("img", { name: /foto 1 de 2/ });
+    fireEvent.error(foto);
+    expect(await within(galeria()).findByText("Não foi possível mostrar a foto.")).toBeVisible();
   });
 
   it("Usar como capa reordena e o cartão em Materiais passa a mostrar a nova capa", async () => {

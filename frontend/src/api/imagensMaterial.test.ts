@@ -2,7 +2,6 @@
 import { ApiErro, request } from "@/api/cliente";
 import { obterFichaMaterial } from "@/api/fichaMaterial";
 import {
-  baixarImagem,
   enviarImagem,
   listarImagens,
   removerImagem,
@@ -76,10 +75,12 @@ describe("fotos do material", () => {
     expect((await capaAntes())?.image_id).toBe(a!.id);
   });
 
-  it("baixa o arquivo pela API (sem <img src> direto na rota)", async () => {
+  it("a URL da foto é a rota da API (o <img src> passa pela conferência do espaço)", async () => {
     const [capa] = await listarImagens(1);
-    const blob = await baixarImagem(capa!.thumb_url);
-    expect(blob.size).toBeGreaterThan(0);
+    expect(capa!.thumb_url).toMatch(/^\/api\/v1\/materials\/1\/images\//);
+    const resposta = await fetch(new URL(capa!.thumb_url, window.location.origin));
+    expect(resposta.ok).toBe(true);
+    expect((await resposta.arrayBuffer()).byteLength).toBeGreaterThan(0);
   });
 
   it("ficha: fotos dentro da resposta e 404 fora do catálogo", async () => {

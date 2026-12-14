@@ -1410,3 +1410,17 @@ export type FichaMaterial = {
   situation: SituacaoSaldo;
   summary_sentence: TrechoFrase[];
 };
+
+/**
+ * Espaço usado pelo espaço de trabalho (GET /api/v1/armazenamento). Conta fotos e planilhas
+ * guardadas. estado: "ok" abaixo de 80%, "aviso" de 80% a 99%, "cheio" no limite (novos
+ * envios recusados com 409 cota_cheia).
+ */
+export type UsoArmazenamento = {
+  usado_bytes: number;
+  limite_bytes: number;
+  percentual: number;
+  estado: "ok" | "aviso" | "cheio";
+  usado_texto: string;
+  limite_texto: string;
+};

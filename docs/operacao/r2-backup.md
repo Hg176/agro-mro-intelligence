@@ -3,7 +3,10 @@
 O backup diário da VPS (`infra/vps/backup_diario.sh`, 06:15 UTC) já guarda 7 dias **na própria
 VPS**. Se a VPS some (disco, conta, invasão), some junto. O R2 é a cópia **fora** da VPS:
 
-- vai o par do dia: dump do banco + `tar.gz` da pasta `uploads` (fotos e planilhas originais);
+- vai o dump do dia (pasta `AAAA-MM-DD/`) e os arquivos da pasta `uploads` (fotos e planilhas
+  originais) **de forma incremental**: cada arquivo sobe uma vez para `arquivos/<chave>.age`; o que
+  for apagado na VPS vai para `apagados/AAAA-MM-DD/` e some depois da retenção. Com as fotos no R2
+  (`fotos-r2.md`), elas são copiadas do bucket das fotos para `fotos/<chave>.age`;
 - tudo **criptografado com age antes de sair** da VPS. A Cloudflare só vê arquivos `.age`;
 - a chave que abre (privada) fica **só com o Hugo**, fora da VPS;
 - o token do R2 só enxerga o bucket dos backups.
@@ -22,11 +25,10 @@ O script se protege assim:
 | Depois de cada envio mede o bucket; passou do limite, o backup termina com **código 3** (aparece como falha no `journalctl -u agro-backup`) | `R2_ALERTA_GB` no `.env` | 8 |
 | Operações: ~10 escritas e ~10 leituras por backup → ~600/mês, longe de 1 milhão | — | — |
 
-Conta de tamanho: hoje o dump tem ~40 KB e a pasta de fotos está quase vazia. O que pesa é a
-pasta `uploads` (vai inteira todo dia): com 30 dias de retenção, ela pode chegar a ~250 MB antes
-de bater 8 GB. Se o alerta disparar, baixe `R2_RETENCAO_DIAS` (ex.: 14) e, quando as fotos
-crescerem, leve as fotos para o R2 direto (o código já guarda só a chave `storage_key`, nunca o
-caminho; a troca fica no `Armazenamento` de `backend/app/services/imagens_material.py`).
+Conta de tamanho: com o backup incremental, cada foto ocupa o R2 uma vez só (não mais 30 cópias,
+uma por dia). O que cresce por dia é só o dump. Se o alerta disparar, baixe `R2_RETENCAO_DIAS`
+(ex.: 14) e veja o uso por espaço com `python -m app.cli uso-armazenamento` (`fotos-r2.md`).
+Lote de envio: `BACKUP_LOTE` (padrão 200 arquivos por vez).
 
 ## Passo a passo do Hugo (uma vez)
 
