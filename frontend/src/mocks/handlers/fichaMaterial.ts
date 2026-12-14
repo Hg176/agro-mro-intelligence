@@ -16,12 +16,14 @@
  * Estados pela URL da página:
  *   ?mock=carregando | erro
  *   ?ficha=motor | sem_perfil | sem_lt | sem_md | nao_encontrado
+ *   ?armazenamento=cheio → enviar ou trocar foto responde 409 cota_cheia
  * As fotos vêm de mocks/dados/imagensMaterial.ts (memória).
  */
 import { http, HttpResponse } from "msw";
 
 import type { FichaMaterial } from "@/api/tipos";
 import { aplicarEstadoTela, latencia } from "@/mocks/cenario";
+import { cotaCheia, estadoArmazenamento } from "@/mocks/handlers/armazenamento";
 import gravado from "@/mocks/dados/fichaMaterial.json";
 import {
   adicionarFoto,
@@ -126,6 +128,7 @@ export const handlersFichaMaterial = [
     if (!noCatalogo(id)) return naoEncontrado();
     const arquivo = await arquivoDoFormulario(request);
     if (!arquivo) return semArquivo();
+    if (estadoArmazenamento() === "cheio") return cotaCheia();
     const resultado = adicionarFoto(id, arquivo);
     return "status" in resultado
       ? erroFoto(resultado)
@@ -159,6 +162,7 @@ export const handlersFichaMaterial = [
     if (!noCatalogo(id)) return naoEncontrado();
     const arquivo = await arquivoDoFormulario(request);
     if (!arquivo) return semArquivo();
+    if (estadoArmazenamento() === "cheio") return cotaCheia();
     const resultado = trocarFoto(id, idDaRota(params.imagem), arquivo);
     if (resultado === null) return fotoNaoEncontrada();
     return "status" in resultado ? erroFoto(resultado) : HttpResponse.json(resultado);

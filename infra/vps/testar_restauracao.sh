@@ -9,11 +9,15 @@
 #   ssh agro-deploy /srv/agro-mro/app/infra/vps/testar_restauracao.sh --do-r2 [AAAA-MM-DD] < agro-backup.key
 #
 # O que faz:
-#   1. confere o SHA256SUMS do dump e do tar.gz escolhidos (o par mais recente da pasta);
+#   1. confere o SHA256SUMS do dump escolhido (o mais recente da pasta) e do tar.gz dos arquivos,
+#      quando houver (backup sem R2, ou anterior ao incremental de 14/12/2026);
 #   2. restaura o dump em agro_mro_restore_check (scripts/db_restore.sh);
 #   3. compara a contagem de linhas de TODAS as tabelas com a produção. A produção pode ter
 #      crescido depois do backup: produção com MAIS linhas é aviso; com MENOS é erro;
-#   4. extrai as fotos numa pasta temporária e compara a quantidade de arquivos (mesma regra);
+#   4. arquivos: TODA chave que o banco restaurado cita (fotos, miniaturas e planilhas guardadas)
+#      tem de existir no backup (registro sem arquivo = erro). Com tar.gz: extrai e confere.
+#      Do R2 (incremental): lista "arquivos/" e "fotos/" do bucket, confere as chaves e baixa uma
+#      AMOSTRA (RESTAURACAO_AMOSTRA, padrão 20), descriptografa e compara o sha256 com o banco;
 #   5. apaga o banco de prova e as pastas temporárias no fim, TAMBÉM se algo falhar.
 set -euo pipefail
 VPS="$(cd "$(dirname "$0")" && pwd)"
@@ -69,7 +73,12 @@ if [ "$DO_R2" = "1" ]; then
   TMP_R2="$(mktemp -d "$BACKUPS/.teste-r2.XXXXXX")"
   log "R2: baixando $R2_BUCKET/$DIA_R2"
   rclone copy "$R2_REMOTE:$R2_BUCKET/$DIA_R2" "$TMP_R2"
+  # Só o backup mais recente do dia (dump e, nos antigos, o tar.gz): menos para descriptografar.
+  ULTIMO_R2="$(ls -1 "$TMP_R2"/agro_mro_*.dump.age 2>/dev/null | sort | tail -1 || true)"
+  [ -n "$ULTIMO_R2" ] || die "nenhum dump em $DIA_R2"
+  SUF_R2="$(basename "$ULTIMO_R2" .dump.age)"; SUF_R2="${SUF_R2#agro_mro_}"
   for f in "$TMP_R2"/*.age; do
+    case "$(basename "$f")" in *"$SUF_R2"*) ;; *) rm -f "$f"; continue ;; esac
     [ -e "$f" ] || die "nenhum arquivo .age em $DIA_R2"
     age -d -i "$CHAVE_DIR/chave" -o "${f%.age}" "$f"; rm -f "$f"
   done
@@ -87,14 +96,20 @@ DUMP="$(ls -1 "$PASTA"/agro_mro_*.dump 2>/dev/null | sort | tail -1 || true)"
 [ -n "$DUMP" ] || die "nenhum dump em $PASTA"
 SUFIXO="$(basename "$DUMP" .dump)"; SUFIXO="${SUFIXO#agro_mro_}"
 FOTOS="$PASTA/uploads_${SUFIXO}.tar.gz"
-[ -f "$FOTOS" ] || die "tar.gz das fotos do mesmo backup não encontrado: $(basename "$FOTOS")"
-log "backup escolhido: $(basename "$PASTA")/$(basename "$DUMP") + $(basename "$FOTOS")"
+NOMES=("$(basename "$DUMP")")
+if [ -f "$FOTOS" ]; then
+  NOMES+=("$(basename "$FOTOS")")
+  log "backup escolhido: $(basename "$PASTA")/$(basename "$DUMP") + $(basename "$FOTOS")"
+else
+  FOTOS=""
+  log "backup escolhido: $(basename "$PASTA")/$(basename "$DUMP") (arquivos no R2, incremental)"
+fi
 
 # --- 1) Somas ---------------------------------------------------------------------------------
-( cd "$PASTA" && grep -F -e " $(basename "$DUMP")" -e " $(basename "$FOTOS")" SHA256SUMS | sha256sum -c - ) \
-  || die "SHA256SUMS não confere"
-[ "$(cd "$PASTA" && grep -cF -e " $(basename "$DUMP")" -e " $(basename "$FOTOS")" SHA256SUMS)" = "2" ] \
-  || die "SHA256SUMS não tem as duas linhas (dump e fotos)"
+PADROES=(); for n in "${NOMES[@]}"; do PADROES+=(-e " $n"); done
+( cd "$PASTA" && grep -F "${PADROES[@]}" SHA256SUMS | sha256sum -c - ) || die "SHA256SUMS não confere"
+[ "$(cd "$PASTA" && grep -cF "${PADROES[@]}" SHA256SUMS)" = "${#NOMES[@]}" ] \
+  || die "SHA256SUMS não tem as ${#NOMES[@]} linha(s) esperadas"
 
 # --- 2) Restaura -------------------------------------------------------------------------------
 DB_CRIADO=1
@@ -137,16 +152,74 @@ while IFS='|' read -r t r; do
   grep -qF -- "$t|" <<<"$PROD" || compara "$t" "-" "$r"
 done <<<"$REST"
 
-# --- 4) Fotos ----------------------------------------------------------------------------------
+# --- 4) Arquivos ---------------------------------------------------------------------------------
+# Chaves que o banco RESTAURADO cita, com o sha256 quando o banco guarda o do arquivo gravado.
+# Planilha confirmada da demonstração não tem arquivo (apagado depois da carga, de propósito).
+read -r -d '' SQL_CHAVES <<'SQL' || true
+SELECT storage_key, sha256 FROM material_images
+UNION ALL SELECT thumb_key, '' FROM material_images
+UNION ALL SELECT f.storage_key, f.sha256 FROM import_files f JOIN workspaces w ON w.id = f.workspace_id
+ WHERE NOT (f.estado = 'confirmado' AND w.plan_state = 'demonstracao')
+ORDER BY 1;
+SQL
 TMP_FOTOS="$(mktemp -d "$BACKUPS/.teste-fotos.XXXXXX")"
-tar -xzf "$FOTOS" -C "$TMP_FOTOS"
-N_BACKUP="$(find "$TMP_FOTOS" -type f | wc -l | tr -d ' ')"
-N_PROD="$(contar_fotos_producao | tr -d ' ')"
-compara "(fotos: arquivos em uploads/)" "$N_PROD" "$N_BACKUP"
+psql_as "$PG_SUPERUSER" "$ALVO_DB" -At -F '|' -c "$SQL_CHAVES" | tr -d '\r' > "$TMP_FOTOS/.chaves"
+N_CHAVES="$(wc -l < "$TMP_FOTOS/.chaves" | tr -d ' ')"
+faltam_no_backup() { # lista de chaves presentes (arquivo) -> imprime as que o banco cita e não estão lá
+  cut -d'|' -f1 "$TMP_FOTOS/.chaves" | LC_ALL=C sort -u | LC_ALL=C comm -23 - <(LC_ALL=C sort -u "$1")
+}
+FALTAM=0
+if [ -n "$FOTOS" ]; then
+  mkdir -p "$TMP_FOTOS/x"; tar -xzf "$FOTOS" -C "$TMP_FOTOS/x"
+  ( cd "$TMP_FOTOS/x" && find . -type f -printf '%P\n' ) > "$TMP_FOTOS/.presentes"
+  N_BACKUP="$(wc -l < "$TMP_FOTOS/.presentes" | tr -d ' ')"
+  FALTAM="$(faltam_no_backup "$TMP_FOTOS/.presentes" | wc -l | tr -d ' ')"
+  N_PROD="$(contar_fotos_producao | tr -d ' ')"
+  compara "(arquivos em uploads/)" "$N_PROD" "$N_BACKUP"
+elif [ "$DO_R2" = "1" ]; then
+  # Incremental: arquivos/ (UPLOAD_DIR) e fotos/ (bucket das fotos). Os .age que o banco cita
+  # podem estar em qualquer um dos dois (fotos migradas do disco para o R2).
+  { rclone lsf -R --files-only "$R2_REMOTE:$R2_BUCKET/arquivos" 2>/dev/null || true
+    rclone lsf -R --files-only "$R2_REMOTE:$R2_BUCKET/fotos" 2>/dev/null || true; } \
+    | sed 's/\.age$//' > "$TMP_FOTOS/.presentes"
+  FALTAM="$(faltam_no_backup "$TMP_FOTOS/.presentes" | wc -l | tr -d ' ')"
+  # Amostra: baixa, descriptografa e confere o sha256 (fotos completas e planilhas).
+  AMOSTRA="${RESTAURACAO_AMOSTRA:-20}"
+  [[ "$AMOSTRA" =~ ^[0-9]{1,5}$ ]] || die "RESTAURACAO_AMOSTRA inválida"
+  CONFERIDOS=0
+  while IFS='|' read -r k sha; do
+    [ -n "$k" ] && [ -n "$sha" ] || continue
+    for pref in arquivos fotos; do
+      if rclone copyto "$R2_REMOTE:$R2_BUCKET/$pref/$k.age" "$TMP_FOTOS/amostra.age" 2>/dev/null; then
+        age -d -i "$CHAVE_DIR/chave" -o "$TMP_FOTOS/amostra" "$TMP_FOTOS/amostra.age" \
+          || die "não consegui descriptografar $pref/$k.age"
+        [ "$(sha256sum < "$TMP_FOTOS/amostra" | cut -d' ' -f1)" = "$sha" ] || die "sha256 não confere: $k"
+        CONFERIDOS=$((CONFERIDOS+1)); rm -f "$TMP_FOTOS/amostra" "$TMP_FOTOS/amostra.age"
+        break
+      fi
+    done
+  done < <(grep -v '|$' "$TMP_FOTOS/.chaves" | shuf -n "$AMOSTRA" || true)
+  log "arquivos: $CONFERIDOS arquivo(s) da amostra baixados, descriptografados e com sha256 conferido"
+else
+  echo "aviso: este backup não tem tar.gz dos arquivos (ficam no R2): rode com --do-r2 para conferir."
+  AVISOS=$((AVISOS+1)); FALTAM="-"
+fi
+if [ "$FALTAM" != "-" ]; then
+  if [ "$FALTAM" -gt 0 ]; then
+    printf '%-45s %12s %12s  %s\n' "(arquivos citados pelo banco)" "$N_CHAVES" "$((N_CHAVES-FALTAM))" "ERRO: $FALTAM sem arquivo no backup"
+    ERROS=$((ERROS+1))
+  else
+    printf '%-45s %12s %12s  %s\n' "(arquivos citados pelo banco)" "$N_CHAVES" "$N_CHAVES" "todos no backup"
+  fi
+fi
 
 echo
 if [ "$ERROS" -gt 0 ]; then
   echo "restauração: FALHOU — $ERROS erro(s), $AVISOS aviso(s)."
   exit 1
 fi
-echo "restauração: OK — $(wc -l <<<"$REST" | tr -d ' ') tabela(s) e as fotos conferidas; $AVISOS aviso(s)."
+if [ "$FALTAM" = "-" ]; then
+  echo "restauração: OK — $(wc -l <<<"$REST" | tr -d ' ') tabela(s) conferidas (arquivos: só com --do-r2); $AVISOS aviso(s)."
+else
+  echo "restauração: OK — $(wc -l <<<"$REST" | tr -d ' ') tabela(s) e os arquivos conferidos; $AVISOS aviso(s)."
+fi

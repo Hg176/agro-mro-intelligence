@@ -1,0 +1,12 @@
+# Domingo 05:30 UTC (01:30 em Cuiabá), antes do backup das 06:15: o backup já sai sem os órfãos.
+# Persistent: roda ao voltar se a VPS estava desligada. Ativar (root): systemctl enable --now agro-fotos-orfas.timer
+[Unit]
+Description=Agro MRO: agenda da limpeza das fotos orfas
+
+[Timer]
+OnCalendar=Sun *-*-* 05:30:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

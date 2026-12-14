@@ -1,8 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analisarMaterial } from "@/api/analiseMaterial";
+import { obterArmazenamento } from "@/api/armazenamento";
 import { obterFichaMaterial } from "@/api/fichaMaterial";
-import { baixarImagem } from "@/api/imagensMaterial";
 import { buscarPosicoes } from "@/api/busca";
 import { listarGruposPadrao, listarUnidades } from "@/api/cadastros";
 import { obterColunas, obterPainelImportacao, obterProgresso } from "@/api/importacao";
@@ -208,13 +208,11 @@ export function useFichaMaterial(materialId: number | null) {
   });
 }
 
-/** Arquivo de uma foto (blob). A versão está na URL: o cache pode durar a sessão. */
-export function useArquivoImagem(url: string | null) {
+/** Espaço usado (fotos + planilhas). Depois de enviar ou remover foto, invalide. */
+export function useArmazenamento() {
   return useQuery({
-    queryKey: chaves.imagem(url ?? ""),
-    queryFn: ({ signal }) => baixarImagem(url ?? "", signal),
-    enabled: url !== null,
-    staleTime: Infinity,
-    gcTime: 10 * 60_000,
+    queryKey: chaves.armazenamento,
+    queryFn: ({ signal }) => obterArmazenamento(signal),
+    staleTime: 60_000,
   });
 }

@@ -14,6 +14,14 @@ limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
 # operações pesadas sobre ela (prévia, correção, confirmação).
 limit_req_zone $binary_remote_addr zone=importar_envio:10m rate=20r/m;
 limit_req_zone $binary_remote_addr zone=importar_operacao:10m rate=120r/m;
+# Envio e troca de foto, por IP (o backend limita 30 por minuto e 300 por hora por usuário). Só
+# POST e PUT contam: chave vazia (GET da lista e do arquivo) não entra no limite.
+map $request_method $fotos_envio_chave {
+    POST    $binary_remote_addr;
+    PUT     $binary_remote_addr;
+    default "";
+}
+limit_req_zone $fotos_envio_chave zone=fotos_envio:10m rate=60r/m;
 
 # Quem chega pelo IP ou por outro nome não recebe nada (nem o site, nem o certificado).
 server {
@@ -138,6 +146,14 @@ server {
     # Prévia, correção e confirmação: limite por IP (cada uma relê a planilha inteira).
     location ~ ^/api/v1/importacao/arquivos/[^/]+/(previa|correcoes|confirmar)$ {
         limit_req zone=importar_operacao burst=30 nodelay;
+        limit_req_status 429;
+        include snippets/agro-proxy.conf;
+    }
+
+    # Fotos do material: envio (POST .../images) e troca (PUT .../images/{id}/file). Mesmo limite
+    # de corpo do site (6m). A reordenação (PUT .../images/order) também conta: é rara.
+    location ~ ^/api/v1/materials/[0-9]+/images(/[0-9]+/file|/order)?$ {
+        limit_req zone=fotos_envio burst=30 nodelay;
         limit_req_status 429;
         include snippets/agro-proxy.conf;
     }

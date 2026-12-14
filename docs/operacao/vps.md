@@ -49,7 +49,7 @@ Atalhos no `~/.ssh/config` do PC: `agro-hugo` (User hugo) e `agro-deploy` (User 
 | `/srv/agro-mro/app/.env` | segredos do servidor (gerado por `infra/vps/gerar_env.sh`) | deploy, 600 |
 | `/srv/agro-mro/uploads` | fotos dos materiais (montada em `/data/uploads` na API) | 10001:10001, 750 |
 | `/srv/agro-mro/www` | front publicado (`www.anterior` = versão anterior) | deploy, legível pelo www-data |
-| `/srv/agro-mro/backups/AAAA-MM-DD/` | dump + tar.gz das fotos + `SHA256SUMS`; `ULTIMO_OK` na raiz | deploy, 700 |
+| `/srv/agro-mro/backups/AAAA-MM-DD/` | dump + `SHA256SUMS` (tar.gz das fotos só sem R2; com R2 os arquivos vão incrementais, `fotos-r2.md`); `ULTIMO_OK` na raiz | deploy, 700 |
 | volume Docker `agro-mro_agro_pgdata` | dados do PostgreSQL | — |
 | `/etc/nginx/sites-available/agro-mro.conf` | site renderizado de `infra/nginx/agro-mro.conf.template` | root |
 | `/etc/nginx/snippets/agro-*.conf` | cabeçalhos de segurança e proxy (`infra/nginx/snippets/`) | root |
@@ -237,7 +237,11 @@ Para trocar de novo (todos os templates esperam `DOMINIO` e `www.DOMINIO`):
 SSH só por chave, sem root; backup diário local 06:15 UTC com restauração testada.
 **Pendente:** monitor externo, versões fixas no CI. (Domínio definitivo: V-12.)
 **Todo mês:** rodar `infra/vps/testar_restauracao.sh` (como `deploy`) e conferir que termina com
-"restauração: OK" e o banco de prova apagado.
+"restauração: OK" e o banco de prova apagado. O teste também confere que toda foto e planilha
+citada no banco existe no backup e abre uma amostra (`RESTAURACAO_AMOSTRA`, padrão 20).
+
+**Fotos e espaço por cliente** (cota de 10 GB, limpeza semanal de órfãos, fotos no R2):
+[`fotos-r2.md`](fotos-r2.md).
 
 **Certbot sem terminal** (`certbot renew` por SSH ou timer) espera um atraso aleatório de até 8 min
 antes de rodar. Para testar na hora: `sudo certbot renew --dry-run --no-random-sleep-on-renew`.

@@ -2,7 +2,7 @@
  * Textos da ficha do material (protótipo "Ficha do material", revisão de 30/11/2026).
  * Números, situação, termômetro, meses e frase vêm prontos da API; aqui só rótulos.
  */
-import type { FaixaTermometro, IndicadorFicha, NomePermissao } from "@/api/tipos";
+import type { FaixaTermometro, IndicadorFicha, NomePermissao, UsoArmazenamento } from "@/api/tipos";
 
 /**
  * Permissão que libera enviar, trocar, reordenar e remover fotos (o backend exige a mesma).
@@ -20,6 +20,19 @@ export const ERRO_TAMANHO = "A imagem tem mais de 5 MB. Reduza o tamanho e envie
 export const ERRO_TIPO = "Esse arquivo não é uma imagem JPG, PNG ou WebP. Escolha outra imagem.";
 export const AJUDA_FOTOS =
   "JPG, PNG ou WebP até 5 MB. A primeira foto é a capa do cartão em Materiais.";
+
+/**
+ * Aviso de espaço do plano (fotos + planilhas guardadas). Só aparece de 80% para cima; os
+ * números e os textos de tamanho vêm prontos do backend.
+ */
+export function avisoArmazenamento(uso: UsoArmazenamento): string | null {
+  const quanto = `${uso.usado_texto} de ${uso.limite_texto}`;
+  if (uso.estado === "cheio")
+    return `Seu espaço chegou ao limite (${quanto}). Novas fotos e planilhas só entram depois de remover fotos que não usa.`;
+  if (uso.estado === "aviso")
+    return `Seu espaço está em ${uso.percentual}% (${quanto}). Remova fotos que não usa para não travar os próximos envios.`;
+  return null;
+}
 
 /** Origem de cada valor dos dados mestres e parâmetros. */
 export const ORIGEM_VALOR: Record<string, string> = {

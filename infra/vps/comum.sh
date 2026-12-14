@@ -11,7 +11,8 @@ DC="$APP/infra/vps/dc"
 IMAGEM_API="agro-mro-api:local"
 # Imagem do build do front. Node 22 como o CI (.github/workflows/ci.yml), tag exata.
 IMAGEM_NODE="node:22.23.5-bookworm-slim"
-R2_REMOTE="r2"
+R2_REMOTE="r2"            # bucket do backup (leitura e escrita)
+R2_FOTOS_REMOTE="r2fotos" # bucket das fotos, SÓ LEITURA (backup das fotos no modo r2)
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" >&2; }
 die() { printf 'ERRO: %s\n' "$*" >&2; exit 1; }

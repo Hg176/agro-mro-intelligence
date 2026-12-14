@@ -77,7 +77,8 @@ tar -czf "backups/uploads_$(date -u +%Y%m%dT%H%M%SZ).tar.gz" -C uploads .
 - Na restauração, volte a pasta inteira para o `UPLOAD_DIR` do destino, com o mesmo dono
   e permissão (só o usuário da API).
 - Arquivo a mais na pasta (sem registro) é inofensivo e sai com
-  `scripts/limpar_imagens_orfas.py`. Registro sem arquivo **não** é aceitável: a ficha
+  `python -m app.cli limpar-fotos-orfas --apagar` (na VPS, toda semana pelo
+  `agro-fotos-orfas.timer`; `scripts/limpar_imagens_orfas.py` chama o mesmo comando). Registro sem arquivo **não** é aceitável: a ficha
   mostraria uma foto quebrada. Se o tar for mais antigo que o dump, refaça o tar.
 - As fotos podem mostrar o almoxarifado do cliente: mesmo cuidado do dump (não sai do
   ambiente autorizado).
@@ -87,5 +88,6 @@ tar -czf "backups/uploads_$(date -u +%Y%m%dT%H%M%SZ).tar.gz" -C uploads .
 - Política de retenção, criptografia e local dos backups de produção (P2-OP02/OP08).
 - Agendamento do backup e do ensaio periódico em produção.
 - Runbook de restauração sobre o banco real (incidente).
-- `UPLOAD_DIR` na VPS (disco, dono, permissão) e se as fotos vão para storage privado
-  com URL assinada (CONTEXTO §15.1), e o backup dessa pasta em produção.
+- Na VPS, o backup das fotos e planilhas é incremental e o teste de restauração confere que
+  toda chave citada no banco existe no backup: `vps.md` e `fotos-r2.md` (fotos no R2 com link
+  assinado, ligado por `FOTOS_ARMAZENAMENTO=r2`).

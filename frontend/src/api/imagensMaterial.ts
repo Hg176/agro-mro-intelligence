@@ -1,4 +1,4 @@
-import { BASE_API, baixarArquivo, request } from "@/api/cliente";
+import { request } from "@/api/cliente";
 import type { ImagemMaterial } from "@/api/tipos";
 
 /**
@@ -50,14 +50,4 @@ export function reordenarImagens(materialId: number, ids: number[]): Promise<Ima
 
 export function removerImagem(materialId: number, imagemId: number): Promise<void> {
   return request<void>(`/materials/${materialId}/images/${imagemId}`, { metodo: "DELETE" });
-}
-
-/**
- * O arquivo da foto, pelo cliente (a rota filtra o workspace). A URL vem pronta da API
- * ("/api/v1/materials/…?size=thumb&v=…"); aqui só sai o prefixo, que o cliente põe de novo.
- */
-export async function baixarImagem(url: string, sinal?: AbortSignal): Promise<Blob> {
-  const caminho = url.startsWith(BASE_API) ? url.slice(BASE_API.length) : url;
-  const { conteudo } = await baixarArquivo(caminho, { nomePadrao: "foto", sinal });
-  return conteudo;
 }

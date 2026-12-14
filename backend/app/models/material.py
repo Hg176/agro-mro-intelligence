@@ -156,11 +156,13 @@ class MaterialImage(WorkspaceScoped, Timestamps, Base):
     reordenação troca posições dentro de uma transação sem colidir no meio do caminho.
     storage_key/thumb_key são relativas a UPLOAD_DIR e nunca saem na API; original_name é só
     para exibir. mime_type, tamanho, dimensões e sha256 são do arquivo GRAVADO (WebP).
+    storage_key/thumb_key valem no disco (UPLOAD_DIR) e no R2 (FOTOS_ARMAZENAMENTO=r2).
     """
 
     __tablename__ = "material_images"
     __table_args__ = (
         CheckConstraint("position BETWEEN 1 AND 3", name="position_1_a_3"),
+        CheckConstraint("thumb_size_bytes >= 0", name="thumb_size_bytes_nao_negativo"),
         UniqueConstraint(
             "workspace_id", "material_id", "position", deferrable=True, initially="DEFERRED"
         ),
@@ -177,6 +179,8 @@ class MaterialImage(WorkspaceScoped, Timestamps, Base):
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Miniatura (0009). Foto + miniatura entram na cota do espaço (app/services/cota.py).
+    thumb_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)

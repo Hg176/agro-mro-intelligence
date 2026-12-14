@@ -1,35 +1,35 @@
 /**
- * Foto que só sai pela API (a rota filtra o workspace da sessão). Busca o arquivo pelo cliente,
- * mostra por URL de objeto e revoga ao desmontar ou trocar de arquivo. Com o cookie de sessão
- * (Path=/api) um <img src> direto também funcionaria; ficou o cliente porque mantém o mesmo
- * tratamento de erro (401 derruba a sessão) e o cache do TanStack Query.
+ * Foto que só sai pela API (a rota filtra o workspace da sessão). Vai num <img src> comum:
+ * - fotos no disco da VPS: a rota devolve o arquivo (o cookie de sessão, Path=/api, vai junto);
+ * - fotos no Cloudflare R2: a rota confere o acesso e redireciona (302) para um link assinado
+ *   que vale poucas horas. Um fetch com credenciais não segue esse redirecionamento para outro
+ *   domínio sem CORS, por isso a foto não passa mais pelo cliente da API.
+ * A URL já traz ?v= da versão: trocou a foto, muda a URL e o navegador busca de novo.
+ * Se a foto não vier (sessão vencida, arquivo sumiu), aparece a reserva no lugar.
  */
-import { useEffect, useRef, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { useArquivoImagem } from "@/api/hooks";
 import { cn } from "@/lib/utils";
 
 type Props = {
   url: string;
   alt: string;
   className?: string;
-  /** Mostrado enquanto carrega ou se a foto não vier. */
+  /** Mostrado se a foto não vier. */
   reserva?: ReactNode;
 };
 
 export function ImagemProtegida({ url, alt, className, reserva = null }: Props) {
-  const arquivo = useArquivoImagem(url);
-  const imagem = useRef<HTMLImageElement>(null);
-  const blob = arquivo.data;
+  const [falhou, setFalhou] = useState<string | null>(null);
 
-  useEffect(() => {
-    const elemento = imagem.current;
-    if (!blob || !elemento || typeof URL.createObjectURL !== "function") return;
-    const objeto = URL.createObjectURL(blob);
-    elemento.src = objeto;
-    return () => URL.revokeObjectURL(objeto);
-  }, [blob]);
-
-  if (!blob) return <>{reserva}</>;
-  return <img ref={imagem} alt={alt} className={cn("block", className)} />;
+  if (falhou === url) return <>{reserva}</>;
+  return (
+    <img
+      src={url}
+      alt={alt}
+      decoding="async"
+      onError={() => setFalhou(url)}
+      className={cn("block", className)}
+    />
+  );
 }
