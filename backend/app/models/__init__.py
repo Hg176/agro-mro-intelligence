@@ -20,6 +20,7 @@ from app.models.material import (
     MaterialImage,
     MaterialMasterData,
     Movement,
+    PipelineOrder,
     PlanningParameter,
 )
 from app.models.planejamento import (
@@ -38,6 +39,7 @@ __all__ = [
     "MaterialImage",
     "MaterialMasterData",
     "Movement",
+    "PipelineOrder",
     "PlanningParameter",
     "Workspace",
     "User",

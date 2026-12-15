@@ -2,7 +2,8 @@
 
 GET  /api/v1/materials/{material_id}/sheet      (leitura; ficha técnica, app.services.ficha_material)
   200  identidade, fotos, classes, NS, dados mestres com origem, perfil salvo, termômetro,
-       12 meses, indicadores, situação e frase. Sem datas MD: 200 com a parte calculada
+       12 meses, indicadores, situação, frase e pedidos em aberto (só aviso; "atrasado" pelo dia
+       de APP_DISPLAY_TIMEZONE). Sem datas MD: 200 com a parte calculada
        indisponível e o motivo (as fotos e a identidade continuam).
   404  material de outro workspace ou inexistente
 
@@ -20,11 +21,12 @@ Não grava nada: a transação é aberta como READ ONLY no PostgreSQL. Simular �
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -89,12 +91,14 @@ def analise(
 @router.get("/{material_id}/sheet")
 def ficha(
     material_id: int,
+    request: Request,
     contexto: Annotated[Contexto, Depends(workspace_atual)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     db.execute(text("SET TRANSACTION READ ONLY"))
     try:
-        return ler_ficha(db, contexto.workspace_id, material_id)
+        hoje = datetime.now(ZoneInfo(request.app.state.settings.APP_DISPLAY_TIMEZONE)).date()
+        return ler_ficha(db, contexto.workspace_id, material_id, hoje)
     except MaterialNaoEncontrado:
         raise HTTPException(404, {"code": "material_not_found", "message": "Material não encontrado."}) from None
     finally:

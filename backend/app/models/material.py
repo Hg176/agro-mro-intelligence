@@ -184,3 +184,36 @@ class MaterialImage(WorkspaceScoped, Timestamps, Base):
     width: Mapped[int] = mapped_column(Integer, nullable=False)
     height: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class PipelineOrder(WorkspaceScoped, Timestamps, Base):
+    """Pedido de compra em aberto (D03-A06, CONTEXTO §9.4; migração 0010).
+
+    NÃO entra no saldo físico, na Trilha nem no motor: aparece só como aviso na ficha. Identidade
+    (``fingerprint``): espaço + SKU + Local + data prevista + quantidade + número do pedido. O
+    mesmo pedido em outra carga não duplica; valor e fornecedor informados atualizam o que existe.
+    """
+
+    __tablename__ = "pipeline_orders"
+    __table_args__ = (
+        _fk_material(),
+        ForeignKeyConstraint(
+            ["workspace_id", "import_load_id"], ["import_loads.workspace_id", "import_loads.id"],
+            ondelete="RESTRICT",
+        ),
+        UniqueConstraint("workspace_id", "fingerprint"),
+        Index("ix_pipeline_orders_workspace_material_dia", "workspace_id", "material_id", "expected_on"),
+        CheckConstraint("quantity > 0", name="quantidade_positiva"),
+        CheckConstraint("supply_value IS NULL OR supply_value >= 0", name="valor_nao_negativo"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    material_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    expected_on: Mapped[date] = mapped_column(Date, nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Quantidade, nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(60))
+    supplier: Mapped[str | None] = mapped_column(String(160))
+    # Valor total do pedido em R$ (não é preço unitário).
+    supply_value: Mapped[Decimal | None] = mapped_column(Quantidade)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    import_load_id: Mapped[int | None] = mapped_column(Integer)

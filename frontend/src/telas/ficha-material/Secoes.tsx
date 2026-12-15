@@ -305,7 +305,21 @@ export function DadosMestres({ ficha }: { ficha: FichaMaterial }) {
 
 /* ------------------------------------------------------------------ pedidos e prévia */
 
-export function PedidosEmAberto() {
+const LINK_IMPORTAR_PEDIDOS = (
+  <Link to="/app/importar?aba=pipeline" className="font-semibold text-verde-700">
+    Importar pedidos
+  </Link>
+);
+
+/**
+ * Pedidos de compra ainda não entregues (só aviso; não entram no saldo nem no cálculo). Lista,
+ * totais e "atrasado" vêm prontos da API (pending_orders).
+ */
+export function PedidosEmAberto({ ficha }: { ficha: FichaMaterial }) {
+  const pedidos = ficha.pending_orders;
+  const unidade = ficha.identity.unit;
+  const qtd = (v: Decimal | null) =>
+    v === null ? TRACO : `${decimal(v)}${unidade ? ` ${unidade}` : ""}`;
   return (
     <section
       aria-labelledby="titulo-pedidos"
@@ -314,17 +328,96 @@ export function PedidosEmAberto() {
       <h2 id="titulo-pedidos" className="font-display text-titulo-s text-tinta-900">
         Pedidos em aberto
       </h2>
-      <EstadoVazio
-        icone={Truck}
-        titulo="Nenhum pedido importado"
-        texto={`Ainda não há pedidos importados para este material. ${NOTA_PEDIDOS}`}
-        className="py-esp-24"
-        acao={
-          <Link to="/app/importar" className="font-semibold text-verde-700">
-            Importar pedidos
-          </Link>
-        }
-      />
+      {pedidos === null ? (
+        <EstadoVazio
+          icone={Truck}
+          titulo="Nenhum pedido importado"
+          texto={`Ainda não há pedidos importados neste espaço. ${NOTA_PEDIDOS}`}
+          className="py-esp-24"
+          acao={LINK_IMPORTAR_PEDIDOS}
+        />
+      ) : pedidos.count === 0 ? (
+        <EstadoVazio
+          icone={Truck}
+          titulo="Nenhum pedido em aberto"
+          texto={`A última lista de pedidos não tem este material. ${NOTA_PEDIDOS}`}
+          className="py-esp-24"
+        />
+      ) : (
+        <>
+          <p className="text-corpo-m text-tinta-900">
+            <b className="font-semibold">
+              {inteiro(pedidos.count)} {pedidos.count === 1 ? "pedido" : "pedidos"}
+            </b>{" "}
+            somando <b className="font-semibold tabular-nums">{qtd(pedidos.total_quantity)}</b>
+            {pedidos.total_value !== null && (
+              <>
+                {" "}
+                e <b className="font-semibold tabular-nums">{moeda(pedidos.total_value)}</b>
+                {pedidos.without_value > 0 && ` (${inteiro(pedidos.without_value)} sem valor)`}
+              </>
+            )}
+            .
+            {pedidos.overdue > 0 && (
+              <span className="text-status-alerta-texto">
+                {" "}
+                {inteiro(pedidos.overdue)}{" "}
+                {pedidos.overdue === 1 ? "está atrasado" : "estão atrasados"}.
+              </span>
+            )}
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-corpo-s tabular-nums">
+              <caption className="sr-only">Pedidos em aberto deste material</caption>
+              <thead className="text-tinta-600">
+                <tr>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Entrega prevista
+                  </th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                    Quantidade
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Pedido
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Fornecedor
+                  </th>
+                  <th scope="col" className="py-2 text-right font-medium">
+                    Valor
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pedidos.orders.map((p, i) => (
+                  <tr key={i} className="border-t border-borda">
+                    <td className="py-2 pr-3">
+                      {data(p.expected_on)}
+                      {p.overdue && (
+                        <span className="ml-2 rounded-pill bg-status-alerta-bg px-2 py-0.5 text-[11px] font-semibold text-status-alerta-texto">
+                          Atrasado
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 text-right">{qtd(p.quantity)}</td>
+                    <td className="py-2 pr-3">{p.reference ?? TRACO}</td>
+                    <td className="py-2 pr-3">{p.supplier ?? TRACO}</td>
+                    <td className="py-2 text-right">
+                      {p.supply_value === null ? TRACO : moeda(p.supply_value)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {pedidos.count > pedidos.orders.length && (
+            <p className="text-corpo-s text-tinta-600">
+              Mostrando os {inteiro(pedidos.orders.length)} primeiros por data de entrega.
+            </p>
+          )}
+          <p className="text-corpo-s text-tinta-600">{NOTA_PEDIDOS}</p>
+        </>
+      )}
     </section>
   );
 }

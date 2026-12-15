@@ -32,7 +32,7 @@ import {
 const LIMITE_BYTES = 15 * 1024 * 1024;
 const EXTENSOES = [".xlsx", ".csv", ".txt"];
 
-type Dataset = "master_data" | "movements";
+type Dataset = DatasetImportacao;
 type EstadoArquivo = {
   dataset: Dataset;
   erros: ErroLinhaImportacao[];
@@ -84,7 +84,7 @@ function correcaoValida(erro: ErroLinhaImportacao, valor: string): boolean {
 }
 
 const comoDataset = (valor: FormDataEntryValue | null): Dataset | null =>
-  valor === "master_data" || valor === "movements" ? valor : null;
+  valor === "master_data" || valor === "movements" || valor === "pipeline" ? valor : null;
 
 export const handlersImportacao = [
   http.get("/api/v1/importacao", async () => {
@@ -107,7 +107,11 @@ export const handlersImportacao = [
       return erroApi(422, "arquivo_ausente", 'Envie a planilha no campo "arquivo".');
     }
     if (dataset === null)
-      return erroApi(422, "dataset_invalido", "Escolha Dados mestres ou Movimentos.");
+      return erroApi(
+        422,
+        "dataset_invalido",
+        "Escolha Dados mestres, Movimentos ou Pedidos em aberto.",
+      );
     if (arquivo.size > LIMITE_BYTES) {
       return erroApi(
         413,
@@ -198,11 +202,11 @@ export const handlersImportacao = [
         },
       );
     }
-    if (modo === "replace" && estado.dataset !== "movements") {
+    if (modo === "replace" && estado.dataset === "master_data") {
       return erroApi(
         422,
         "modo_invalido",
-        "Substituir tudo só existe para Movimentos. Use acrescentar.",
+        "Substituir tudo só existe para Movimentos e Pedidos em aberto. Use acrescentar.",
       );
     }
     if (cargaFalha()) {
@@ -238,7 +242,9 @@ export const handlersImportacao = [
       percentual: "100" as ProgressoCarga["percentual"],
       resumo: {
         ...RESUMO_CARGA[estado.dataset],
-        posicoes: estado.dataset === "master_data" ? p.prontas : 806,
+        posicoes:
+          estado.dataset === "master_data" ? p.prontas : estado.dataset === "pipeline" ? 24 : 806,
+        ...(estado.dataset === "pipeline" ? { pedidos: p.prontas } : {}),
       },
       motivo: null,
     });
@@ -254,7 +260,12 @@ export const handlersImportacao = [
   http.get("/api/v1/importacao/modelo", async ({ request }) => {
     await latencia();
     const dataset = new URL(request.url).searchParams.get("dataset") as DatasetImportacao | null;
-    const nome = dataset === "movements" ? "modelo-movimentos.xlsx" : "modelo-dados-mestres.xlsx";
+    const nome =
+      dataset === "movements"
+        ? "modelo-movimentos.xlsx"
+        : dataset === "pipeline"
+          ? "modelo-pedidos-em-aberto.xlsx"
+          : "modelo-dados-mestres.xlsx";
     return new HttpResponse(new Uint8Array([80, 75, 3, 4]), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

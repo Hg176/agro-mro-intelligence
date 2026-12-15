@@ -39,7 +39,9 @@ import hashlib
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import date
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 from typing import Any
 
 from sqlalchemy import delete, select, text, update
@@ -51,6 +53,7 @@ from app.models import (
     Material,
     MaterialMasterData,
     Movement,
+    PipelineOrder,
     PlanningParameter,
     Workspace,
 )
@@ -74,10 +77,18 @@ LOG = logging.getLogger("agro_mro.importacao")
 TRAVA_IMPORTACAO = 7101
 LIMITE_DEMONSTRACAO = 10
 VERSAO_FINGERPRINT = "importacao-v1"
+VERSAO_FINGERPRINT_PEDIDO = "pedido-v1"
+MODOS_COM_SUBSTITUIR = ("movements", "pipeline")
 CAMPOS_MD = ("registered_on", "initial_stock", "initial_stock_date", "opening_balance_timing", "final_stock",
              "final_stock_date", "maximum_stock", "average_price", "customer_abc", "xyz_criticality", "xyz_source",
              "purchasability", "purchasability_source", "lead_time_days")
 _LOTE = 1000
+
+
+def hoje_local(fuso: str) -> date:
+    """O dia de hoje no fuso de apresentação (APP_DISPLAY_TIMEZONE): "atrasado" é entrega
+    prevista antes deste dia."""
+    return agora().astimezone(ZoneInfo(fuso)).date()
 
 
 def travar_espaco(db: Session, classe: int, workspace_id: int) -> None:
@@ -88,6 +99,14 @@ def fingerprint(workspace_id: int, sha_arquivo: str, numero_linha: int, v: dict[
     """Como movement_row_fingerprint do protótipo: uma linha do mesmo arquivo é o mesmo evento."""
     identidade = (f"{VERSAO_FINGERPRINT}|{workspace_id}|{sha_arquivo}|{numero_linha}|{v['code']}|{v['location']}|"
                   f"{v['occurred_on'].isoformat()}|{v['external_type']}|{v['quantity']}")
+    return hashlib.sha256(identidade.encode()).hexdigest()
+
+
+def fingerprint_pedido(workspace_id: int, v: dict[str, Any]) -> str:
+    """Identidade do pedido (D03-A06): espaço, SKU, Local, data prevista, quantidade e número do
+    pedido. Não depende do arquivo: o mesmo pedido em outra planilha é o mesmo pedido."""
+    identidade = (f"{VERSAO_FINGERPRINT_PEDIDO}|{workspace_id}|{v['code']}|{v['location']}|"
+                  f"{v['expected_on'].isoformat()}|{_decimal_texto(v['quantity'])}|{v['reference'] or ''}")
     return hashlib.sha256(identidade.encode()).hexdigest()
 
 
@@ -127,7 +146,8 @@ def _regra_demonstracao(db: Session, carga: ImportLoad, workspace_id: int, datas
         return linhas, 0
     if not com_md:
         raise _bloquear(db, carga, "Na demonstração, importe primeiro o MD (até "
-                                   f"{LIMITE_DEMONSTRACAO} linhas). Os movimentos só valem para os itens dele.", [], 0)
+                                   f"{LIMITE_DEMONSTRACAO} linhas). Movimentos e pedidos só valem para os itens dele.",
+                        [], 0)
     validas = [ln for ln in linhas if (ln.valores["code"], ln.valores["location"]) in com_md]
     if not validas:
         raise _bloquear(db, carga, "Nenhuma linha deste arquivo é de um item do MD da demonstração. "
@@ -184,17 +204,7 @@ def _aplicar_movimentos(db: Session, arq: ImportFile, carga: ImportLoad, linhas:
     ws = arq.workspace_id
     if substituir:
         db.execute(delete(Movement).where(Movement.workspace_id == ws))
-    materiais = _materiais(db, ws)
-    novos = []
-    for linha in linhas:
-        chave = (linha.valores["code"], linha.valores["location"])
-        if chave not in materiais:
-            m = Material(workspace_id=ws, code=chave[0], location=chave[1],
-                         short_description=None, unit=None, unit_source=None)
-            materiais[chave] = m
-            novos.append(m)
-    db.add_all(novos)
-    db.flush()
+    materiais, _ = _posicoes_para(db, ws, linhas)
     digitais = [fingerprint(ws, arq.sha256, ln.numero, ln.valores) for ln in linhas]
     existentes: set[str] = set()
     if not substituir:
@@ -216,6 +226,86 @@ def _aplicar_movimentos(db: Session, arq: ImportFile, carga: ImportLoad, linhas:
     for i in range(0, len(registros), _LOTE):
         db.execute(Movement.__table__.insert(), registros[i:i + _LOTE])
     return len(registros), len(linhas) - len(registros), tocados
+
+
+def _posicoes_para(db: Session, ws: int, linhas: list) -> tuple[dict[tuple[str, str], Material], int]:
+    """(posições por SKU + Local, quantas nasceram agora). A que não existe nasce sem dados mestres."""
+    materiais = _materiais(db, ws)
+    novos = []
+    for linha in linhas:
+        chave = (linha.valores["code"], linha.valores["location"])
+        if chave not in materiais:
+            m = Material(workspace_id=ws, code=chave[0], location=chave[1],
+                         short_description=None, unit=None, unit_source=None)
+            materiais[chave] = m
+            novos.append(m)
+    db.add_all(novos)
+    db.flush()
+    return materiais, len(novos)
+
+
+def _aplicar_pedidos(db: Session, ws: int, carga: ImportLoad, linhas: list,
+                     substituir: bool) -> tuple[int, int, int, set[int], int]:
+    """(inseridos, atualizados, repetidos, posições tocadas, posições criadas). Repetido = mesmo
+    pedido já gravado (ou repetido no arquivo) sem valor nem fornecedor novo para atualizar."""
+    if substituir:
+        db.execute(delete(PipelineOrder).where(PipelineOrder.workspace_id == ws))
+    materiais, criadas = _posicoes_para(db, ws, linhas)
+    digitais = [fingerprint_pedido(ws, ln.valores) for ln in linhas]
+    existentes: dict[str, PipelineOrder] = {}
+    for i in range(0, len(digitais), _LOTE):
+        for p in db.scalars(select(PipelineOrder).where(
+                PipelineOrder.workspace_id == ws, PipelineOrder.fingerprint.in_(digitais[i:i + _LOTE]))):
+            existentes[p.fingerprint] = p
+    novos: dict[str, dict[str, Any]] = {}
+    inseridos = atualizados = repetidos = 0
+    tocados: set[int] = set()
+    for ln, digital in zip(linhas, digitais, strict=True):
+        v = ln.valores
+        material_id = materiais[(v["code"], v["location"])].id
+        tocados.add(material_id)
+        novo = novos.get(digital)
+        if novo is not None:
+            # Repetido no próprio arquivo: o valor e o fornecedor informados por último valem.
+            novo.update({c: v[c] for c in ("supply_value", "supplier") if v[c] is not None})
+            repetidos += 1
+            continue
+        gravado = existentes.get(digital)
+        if gravado is None:
+            novos[digital] = {"workspace_id": ws, "material_id": material_id, "expected_on": v["expected_on"],
+                              "quantity": v["quantity"], "reference": v["reference"], "supplier": v["supplier"],
+                              "supply_value": v["supply_value"], "fingerprint": digital, "import_load_id": carga.id}
+            inseridos += 1
+            continue
+        mudou = False
+        for campo in ("supply_value", "supplier"):
+            if v[campo] is not None and v[campo] != getattr(gravado, campo):
+                setattr(gravado, campo, v[campo])
+                mudou = True
+        if mudou:
+            gravado.import_load_id = carga.id
+            atualizados += 1
+        else:
+            repetidos += 1
+    registros = list(novos.values())
+    for i in range(0, len(registros), _LOTE):
+        db.execute(PipelineOrder.__table__.insert(), registros[i:i + _LOTE])
+    db.flush()
+    return inseridos, atualizados, repetidos, tocados, criadas
+
+
+def resumo_pedidos(db: Session, workspace_id: int, tocados: set[int], hoje: date) -> dict[str, Any]:
+    """ResumoCarga dos pedidos: as posições tocadas e os pedidos em aberto delas, depois da carga."""
+    base = resumo(db, workspace_id, tocados)
+    pedidos = db.execute(
+        select(PipelineOrder.expected_on, PipelineOrder.supply_value)
+        .where(PipelineOrder.workspace_id == workspace_id, PipelineOrder.material_id.in_(list(tocados)))
+    ).all() if tocados else []
+    com_valor = [p.supply_value for p in pedidos if p.supply_value is not None]
+    return {**base, "pedidos": len(pedidos),
+            "valor_pedidos": _decimal_texto(sum(com_valor, Decimal(0))) if com_valor else None,
+            "pedidos_sem_valor": len(pedidos) - len(com_valor),
+            "pedidos_atrasados": sum(1 for p in pedidos if p.expected_on < hoje)}
 
 
 def resumo(db: Session, workspace_id: int, tocados: set[int]) -> dict[str, Any]:
@@ -258,7 +348,7 @@ def _bloquear(db: Session, carga: ImportLoad, motivo: str, erros: list[dict], re
 
 
 def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento, workspace_id: int, user_id: int,
-              plan_state: str, arquivo_id: str, modo: str) -> str:
+              plan_state: str, arquivo_id: str, modo: str, fuso: str = "America/Cuiaba") -> str:
     """Devolve o carga_id (completed). Levanta ErroImportacao nos outros casos."""
     travar_espaco(db, TRAVA_IMPORTACAO, workspace_id)
     arq = arquivo_do_espaco(db, workspace_id, arquivo_id, travar=True)
@@ -267,15 +357,17 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
                              carga_id=carga_confirmada(db, arq))
     if arq.estado == "recusado":
         raise ErroImportacao(409, "arquivo_recusado", arq.motivo_recusa or "Este arquivo foi recusado na leitura.")
-    if modo == "replace" and arq.dataset != "movements":
-        raise ErroImportacao(422, "modo_invalido", "Substituir tudo só existe para Movimentos. Use acrescentar.")
+    if modo == "replace" and arq.dataset not in MODOS_COM_SUBSTITUIR:
+        raise ErroImportacao(422, "modo_invalido",
+                             "Substituir tudo só existe para Movimentos e Pedidos em aberto. Use acrescentar.")
     if arq.mapeamento is None:
         raise ErroImportacao(409, "previa_ausente", "Gere a prévia antes de confirmar.")
     planilha = planilha_do_arquivo(disco, arq)
     linhas, previa = avaliar(arq.dataset, planilha, dict(arq.mapeamento), correcoes_do_arquivo(db, arq))
     if modo == "replace" and not linhas:
+        oque = "os pedidos" if arq.dataset == "pipeline" else "os movimentos"
         raise ErroImportacao(422, "substituicao_vazia",
-                             "O arquivo não tem nenhuma linha para substituir os movimentos. Nada foi apagado.")
+                             f"O arquivo não tem nenhuma linha para substituir {oque}. Nada foi apagado.")
     versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id).with_for_update())
     carga = _recibo(arq, user_id, modo, versao, len(linhas))
     if previa["com_erro"]:
@@ -288,17 +380,28 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
     db.add(carga)
     db.flush()
     carga_id = carga.public_id
+    criadas = 0
     try:
         if arq.dataset == "master_data":
             inseridas, atualizadas, tocados = _aplicar_md(db, workspace_id, linhas)
             duplicadas = 0
+        elif arq.dataset == "pipeline":
+            inseridas, atualizadas, duplicadas, tocados, criadas = _aplicar_pedidos(
+                db, workspace_id, carga, linhas, modo == "replace")
         else:
             inseridas, duplicadas, tocados = _aplicar_movimentos(db, arq, carga, linhas, modo == "replace")
             atualizadas = 0
-        nova = db.execute(update(Workspace).where(Workspace.id == workspace_id)
-                          .values(data_version=Workspace.data_version + 1).returning(Workspace.data_version)).scalar_one()
+        if arq.dataset == "pipeline" and not criadas:
+            # Pedido não entra no saldo nem no cálculo: a versão dos dados só muda quando a carga
+            # criou posição nova (ela passa a aparecer na Visão geral).
+            nova = versao
+        else:
+            nova = db.execute(update(Workspace).where(Workspace.id == workspace_id)
+                              .values(data_version=Workspace.data_version + 1)
+                              .returning(Workspace.data_version)).scalar_one()
+        carga.resumo = (resumo_pedidos(db, workspace_id, tocados, hoje_local(fuso)) if arq.dataset == "pipeline"
+                        else resumo(db, workspace_id, tocados))
         carga.estado, carga.inseridas, carga.atualizadas, carga.duplicadas = "completed", inseridas, atualizadas, duplicadas
-        carga.resumo = resumo(db, workspace_id, tocados)
         if ignoradas:
             carga.resumo["ignoradas_demonstracao"] = ignoradas
         carga.terminado_em, carga.data_version_depois = agora(), nova

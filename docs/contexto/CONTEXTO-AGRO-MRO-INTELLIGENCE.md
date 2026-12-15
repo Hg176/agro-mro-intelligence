@@ -479,6 +479,7 @@ Regras: o MD é a autoridade do período. Valores originais e padrões efetivos 
 - Pedidos de compra ainda não entregues, com nome, fornecedor e valor.
 - **Não entram no saldo físico** nem na Trilha. Aparecem como aviso na ficha.
 - Análise de fornecedores e lead time observado é a P10.
+- **No produto (15/12/2026):** importação pela tela (aba "Pedidos em aberto", mesmo fluxo de 4 passos), tabela `pipeline_orders` (migração 0010), acrescentar ou substituir tudo, aviso na ficha com totais e atrasados. Detalhes: `docs/operacao/importacao.md` §4.1.
 
 ### 9.5 Rastreabilidade (P2)
 
@@ -563,7 +564,7 @@ Ficha e relatórios consomem o mesmo caminho aprovado. Planejamento usa comandos
 5. Falha no meio: rollback, cria `failed_attempt` numa transação nova e devolve `failed` com `receipt_id`; se nem isso gravar, `not_persisted`.
 6. **Colagem de movimentos** (rota paste, sempre append): texto + delimitador, cabeçalho ou posição fixa, prévia de até 20 linhas, fingerprint `paste-v2`.
 
-**No produto (04/12/2026, tarefa I):** Dados mestres e Movimentos importam pela tela, em 4 passos (arquivo → colunas → prévia com correção por linha → confirmar), tudo ou nada com recibo (`import_loads`: completed / blocked / failed), arquivo original guardado em `UPLOAD_DIR/importacoes`, mapeamento lembrado por ERP, reimportação sem duplicar (fingerprint por linha) e substituir só em Movimentos. Sem padrão de unidade (unidade ausente: ES/PP/EM NC); XYZ X e comprabilidade 3 com origem de padrão; NS sem valor entra pela matriz V3 (`service_level_source = default`, decisão do Hugo); LT do MD propagado salvo `customer_manual`. A Visão geral é calculada em segundo plano depois de cada carga e lida do cache. Pedidos pendentes e colagem ainda não. Operação: `docs/operacao/importacao.md`.
+**No produto (04/12/2026, tarefa I):** Dados mestres e Movimentos importam pela tela, em 4 passos (arquivo → colunas → prévia com correção por linha → confirmar), tudo ou nada com recibo (`import_loads`: completed / blocked / failed), arquivo original guardado em `UPLOAD_DIR/importacoes`, mapeamento lembrado por ERP, reimportação sem duplicar (fingerprint por linha) e substituir só em Movimentos. Sem padrão de unidade (unidade ausente: ES/PP/EM NC); XYZ X e comprabilidade 3 com origem de padrão; NS sem valor entra pela matriz V3 (`service_level_source = default`, decisão do Hugo); LT do MD propagado salvo `customer_manual`. A Visão geral é calculada em segundo plano depois de cada carga e lida do cache. Colagem ainda não (Pedidos em aberto entraram em 15/12/2026, §9.4). Operação: `docs/operacao/importacao.md`.
 
 ### 10.6 Leitura do dashboard e da ficha (D06 / D10.2)
 

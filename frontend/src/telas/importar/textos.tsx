@@ -76,10 +76,10 @@ export type ModoDaTela = {
 };
 
 /**
- * Modos por carga. Dados mestres só acrescentam e atualizam (substituir só existe para
- * Movimentos, D03-A02); Movimentos acrescentam ou substituem a tabela inteira.
+ * Modos por carga. Dados mestres só acrescentam e atualizam (D03-A02); Movimentos e Pedidos em
+ * aberto acrescentam ou substituem a tabela inteira.
  */
-export const MODOS: Record<"master_data" | "movements", ModoDaTela[]> = {
+export const MODOS: Record<DatasetImportacao, ModoDaTela[]> = {
   master_data: [
     {
       id: "append",
@@ -102,11 +102,25 @@ export const MODOS: Record<"master_data" | "movements", ModoDaTela[]> = {
         `Todos os movimentos atuais saem e ficam só os do arquivo${atuais === null ? "" : ` (as ${inteiro(atuais)} posições continuam)`}. Os arquivos e as cargas anteriores ficam guardados.`,
     },
   ],
+  pipeline: [
+    {
+      id: "append",
+      titulo: "Acrescentar e atualizar",
+      descricao: () =>
+        "Os pedidos do arquivo entram. Um pedido que já existe (mesmo item, local, entrega, quantidade e número) não se repete; valor e fornecedor informados são atualizados.",
+    },
+    {
+      id: "replace",
+      titulo: "Substituir tudo",
+      descricao: () =>
+        "A lista de pedidos em aberto passa a ser só a do arquivo: os que não vierem, como os já entregues, saem. Saldo e movimentos não mudam.",
+    },
+  ],
 };
 
 /** Textos que mudam com o tipo de carga. */
 export const TEXTOS_CARGA: Record<
-  "master_data" | "movements",
+  DatasetImportacao,
   {
     arraste: string;
     titulo: string;
@@ -129,6 +143,14 @@ export const TEXTOS_CARGA: Record<
     precisa: ["Código do material", "Local", "Data", "Entrada ou saída", "Quantidade"],
     opcional: "Opcional: o código do tipo de movimento no ERP",
     concluido: "Movimentos importados",
+  },
+  pipeline: {
+    arraste: "Arraste a planilha de pedidos em aberto aqui",
+    titulo: "Uma linha por pedido ainda não entregue",
+    precisa: ["Código do material", "Local", "Entrega prevista", "Quantidade em aberto"],
+    opcional:
+      "Opcional: número do pedido, fornecedor e valor. Pedidos não entram no saldo nem no cálculo: aparecem como aviso na ficha do material.",
+    concluido: "Pedidos em aberto importados",
   },
 };
 

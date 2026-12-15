@@ -68,6 +68,23 @@ describe("Ficha do material", () => {
     );
   });
 
+  it("pedidos em aberto: totais, lista por data e atrasado, sem mexer no saldo", async () => {
+    await abrir("/app/materiais/1", "?ficha=pedidos");
+    const pedidos = screen.getByRole("region", { name: "Pedidos em aberto" });
+    expect(pedidos).toHaveTextContent(
+      "2 pedidos somando 8 UN e R$ 1.250,00 (1 sem valor). 1 está atrasado.",
+    );
+    const linhas = within(pedidos).getAllByRole("row").slice(1);
+    expect(linhas.map((l) => l.textContent)).toEqual([
+      "02/11/2026Atrasado5 UN4500012345Fornecedor ExemploR$ 1.250,00",
+      "10/01/20273 UN———",
+    ]);
+    expect(pedidos).toHaveTextContent("Pedidos não entram no saldo nem no cálculo");
+    expect(screen.getByRole("region", { name: "Onde o saldo está hoje" })).toHaveTextContent(
+      "Saldo10 UN",
+    );
+  });
+
   it("galeria: capa anunciada, foto grande com alt e troca de foto aberta", async () => {
     await abrir();
     expect(miniaturas().map((b) => b.getAttribute("aria-label"))).toEqual([

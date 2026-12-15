@@ -22,7 +22,9 @@ com as regras do produto:
   UND/UNID/UNIDADE(S) → UN, LITRO(S) → l (normalize_unit_symbol), origem customer;
 - saldo inicial informado sem a referência antes/depois é erro (D-05); data final anterior à
   inicial é erro; LT inteiro de 1 a 365 ou vazio (zero é erro);
-- movimento: quantidade > 0; direção pelos códigos padrão; outro código é erro.
+- movimento: quantidade > 0; direção pelos códigos padrão; outro código é erro;
+- pedido em aberto: data de entrega e quantidade > 0 obrigatórias; número do pedido (até 60),
+  fornecedor (até 160) e valor total (>= 0) opcionais.
 
 Todo motivo é uma frase curta do que fazer, sem código técnico.
 """
@@ -56,7 +58,7 @@ _INTEIRO = re.compile(r"[0-9]+")
 _DECIMAL_LIMPO = re.compile(r"[0-9]*\.?[0-9]+|[0-9]+\.")
 
 LIMITES_TEXTO = {"code": 80, "location": 80, "short_description": 180, "unit": 20, "customer_abc": 10,
-                 "external_type": 60}
+                 "external_type": 60, "reference": 60, "supplier": 160}
 
 
 @dataclass(frozen=True)
@@ -313,12 +315,37 @@ def _movimento(linha: LinhaNormalizada, b: dict[str, str]) -> None:
     v["external_type"] = _tentar(linha, b, "external_type", _texto, "external_type", tipo)
 
 
+def _pedido(linha: LinhaNormalizada, b: dict[str, str]) -> None:
+    v = linha.valores
+    v["code"] = _tentar(linha, b, "code", _texto, "code", b.get("code", ""),
+                        "Código vazio. Todo pedido precisa de um código.")
+    v["location"] = _tentar(linha, b, "location", _texto, "location", b.get("location", ""),
+                            "Local vazio. Informe o local de entrega do pedido.")
+    v["expected_on"] = _tentar(linha, b, "expected_on", data, b.get("expected_on", ""))
+    if v["expected_on"] is None and not any(e.campo == "expected_on" for e in linha.erros):
+        linha.erros.append(ErroDeLinha("expected_on", None, "Data de entrega vazia. Informe quando o pedido deve chegar."))
+    v["quantity"] = _tentar(linha, b, "quantity", numero, b.get("quantity", ""))
+    if v["quantity"] is None and not any(e.campo == "quantity" for e in linha.erros):
+        linha.erros.append(ErroDeLinha("quantity", None, "Quantidade vazia. Informe quanto falta entregar."))
+    elif v["quantity"] is not None and v["quantity"] <= 0:
+        linha.erros.append(ErroDeLinha("quantity", (b.get("quantity") or "").strip(),
+                                       "Quantidade deve ser maior que zero. Pedido já entregue não entra."))
+    v["reference"] = _tentar(linha, b, "reference", _texto, "reference", b.get("reference", ""))
+    v["supplier"] = _tentar(linha, b, "supplier", _texto, "supplier", b.get("supplier", ""))
+    v["supply_value"] = _tentar(linha, b, "supply_value", numero, b.get("supply_value", ""))
+    if v["supply_value"] is not None and v["supply_value"] < 0:
+        linha.erros.append(ErroDeLinha("supply_value", (b.get("supply_value") or "").strip(),
+                                       "Valor negativo. Confira o valor do pedido no ERP."))
+
+
 def normalizar_linha(dataset: str, numero_linha: int, bruto: dict[str, str]) -> LinhaNormalizada:
     linha = LinhaNormalizada(numero_linha)
     if dataset == "master_data":
         _md(linha, bruto)
     elif dataset == "movements":
         _movimento(linha, bruto)
+    elif dataset == "pipeline":
+        _pedido(linha, bruto)
     else:  # pragma: no cover - o dataset é validado na entrada
         raise ValueError(f"dataset desconhecido: {dataset}")
     return linha

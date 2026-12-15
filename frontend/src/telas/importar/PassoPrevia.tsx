@@ -7,7 +7,12 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-import type { ModoImportacao, PreviaImportacao, ProgressoCarga } from "@/api/tipos";
+import type {
+  DatasetImportacao,
+  ModoImportacao,
+  PreviaImportacao,
+  ProgressoCarga,
+} from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
 import { inteiro } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -17,7 +22,7 @@ import { EtapasConfirmacao, type FaseConfirmacao } from "./Feedback";
 import type { ModoDaTela } from "./textos";
 
 type Props = {
-  dataset: "master_data" | "movements";
+  dataset: DatasetImportacao;
   /** Fase da confirmação (null = ainda não confirmou). */
   fase: FaseConfirmacao | null;
   modos: ModoDaTela[];

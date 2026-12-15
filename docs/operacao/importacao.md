@@ -1,9 +1,9 @@
 # Importação de planilhas e Visão geral (operação)
 
-Como funciona a importação de Dados mestres e Movimentos, onde ficam os arquivos, como ler um
+Como funciona a importação de Dados mestres, Movimentos e Pedidos em aberto, onde ficam os arquivos, como ler um
 recibo e o que muda no deploy. Código: `backend/app/importacao/` (leitor, campos, normalização),
 `backend/app/services/importacao.py`, `importacao_carga.py`, `visao_geral.py` e as rotas em
-`backend/app/api/importacao.py` e `visao_geral.py` (migração `0005`).
+`backend/app/api/importacao.py` e `visao_geral.py` (migração `0005`; pedidos em aberto: `0010`).
 
 ## 1. Fluxo
 
@@ -100,8 +100,23 @@ movimento que já tinham entrado antes: o fingerprint é por arquivo + número d
   o `carga_id`. Nada foi aplicado.
 - **Nunca há nova tentativa automática** (D12). Confirmar o mesmo arquivo duas vezes responde 409
   `arquivo_ja_confirmado` com o `carga_id` existente.
-- **Substituir** (só Movimentos) apaga os movimentos ativos do espaço. Os arquivos e os recibos
-  antigos continuam guardados (AM-05).
+- **Substituir** (Movimentos e Pedidos em aberto) apaga os movimentos, ou os pedidos, do espaço.
+  Os arquivos e os recibos antigos continuam guardados (AM-05).
+
+## 4.1 Pedidos em aberto (dataset `pipeline`, migração 0010)
+
+- Campos: Código, Local, Entrega prevista e Quantidade em aberto (obrigatórios); Número do pedido
+  (até 60), Fornecedor (até 160) e Valor do pedido (total em R$, >= 0) opcionais.
+- Tabela `pipeline_orders`. Identidade do pedido: espaço + SKU + Local + entrega + quantidade +
+  número. Reimportar não duplica; valor e fornecedor informados atualizam o pedido que já existe.
+  **Substituir tudo** troca a lista inteira (o que foi entregue some): é o modo natural quando o
+  ERP exporta a lista atual de pedidos em aberto.
+- **Não entra no saldo, na Trilha nem no motor.** Aparece só como aviso na ficha do material
+  (`pending_orders`, com "atrasado" pelo dia de `APP_DISPLAY_TIMEZONE`). A carga só sobe
+  `data_version` quando cria posição nova (pedido de SKU + Local que não existia, como nos
+  movimentos); senão a Visão geral e os casos do plano continuam valendo. A etapa "Pedidos em
+  aberto" da implantação na Visão geral é conferida no banco a cada leitura.
+- Demonstração: só valem pedidos de itens do MD (os outros são ignorados e contados no recibo).
 
 ## 5. Visão geral (cache)
 

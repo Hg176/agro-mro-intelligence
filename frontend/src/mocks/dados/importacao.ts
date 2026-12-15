@@ -1,6 +1,7 @@
 /**
  * Importar dados: valores ilustrativos no MESMO formato do backend (app/api/importacao.py).
  * Dados mestres: arquivo de 818 linhas, 813 prontas, 5 erros. Movimentos: 4.312 linhas, 2 erros.
+ * Pedidos em aberto: 32 linhas, 1 erro.
  * Os campos e os textos de erro são os do backend (app/importacao/campos.py e normalizar.py).
  * Horários em UTC, como a API manda.
  */
@@ -55,7 +56,7 @@ export const PAINEL_IMPORTACAO: PainelImportacao = {
   abas: [
     { dataset: "master_data", disponivel: true },
     { dataset: "movements", disponivel: true },
-    { dataset: "pipeline", disponivel: false },
+    { dataset: "pipeline", disponivel: true },
   ],
   posicoes_atuais: 806,
   historico: HISTORICO_IMPORTACAO,
@@ -72,7 +73,7 @@ export const PAINEL_IMPORTACAO_VAZIO: PainelImportacao = {
 export const LINHAS_DO_ARQUIVO: Record<DatasetImportacao, number> = {
   master_data: 818,
   movements: 4312,
-  pipeline: 0,
+  pipeline: 32,
 };
 export const ABAS_DO_ARQUIVO = ["MARA_MARD"];
 
@@ -126,12 +127,22 @@ const CAMPOS_MOV: CampoMapeado[] = [
   campo("external_type", "Código do tipo no ERP", "BWART", "261", "alta"),
 ];
 
+const CAMPOS_PED: CampoMapeado[] = [
+  campo("code", "Código", "MATNR", "000000123456", "alta", true),
+  campo("location", "Local", "WERKS", "1001", "alta", true),
+  campo("expected_on", "Entrega prevista", "EINDT", "20/12/2026", "media", true),
+  campo("quantity", "Quantidade em aberto", "MENGE", "4", "alta", true),
+  campo("reference", "Número do pedido", "EBELN", "4500012345", "media"),
+  campo("supplier", "Fornecedor", "NAME1", "Fornecedor Exemplo", "media"),
+  campo("supply_value", "Valor do pedido", "NETWR", "1250", "media"),
+];
+
 const colunasDoArquivo = (campos: CampoMapeado[], extras: string[]) => [
   ...campos.flatMap((c) => (c.coluna ? [c.coluna] : [])),
   ...extras,
 ];
 
-export const COLUNAS_DO_ARQUIVO: Record<"master_data" | "movements", ColunasDoArquivo> = {
+export const COLUNAS_DO_ARQUIVO: Record<DatasetImportacao, ColunasDoArquivo> = {
   master_data: {
     lembrado: { erp: "sap", carga_em: iso("2026-11-04T17:58:00Z") },
     campos_ligados: CAMPOS_MD.filter((c) => c.coluna).length,
@@ -146,6 +157,13 @@ export const COLUNAS_DO_ARQUIVO: Record<"master_data" | "movements", ColunasDoAr
     campos: CAMPOS_MOV,
     colunas_do_arquivo: colunasDoArquivo(CAMPOS_MOV, ["MBLNR"]),
   },
+  pipeline: {
+    lembrado: null,
+    campos_ligados: CAMPOS_PED.filter((c) => c.coluna).length,
+    total_campos: CAMPOS_PED.length,
+    campos: CAMPOS_PED,
+    colunas_do_arquivo: colunasDoArquivo(CAMPOS_PED, ["EBELP"]),
+  },
 };
 
 const erro = (
@@ -157,7 +175,7 @@ const erro = (
 ): ErroLinhaImportacao => ({ linha, campo, coluna, valor, motivo, corrigido: false });
 
 /** Erros com os textos do backend (app/importacao/normalizar.py). */
-export const ERROS_DA_PREVIA: Record<"master_data" | "movements", ErroLinhaImportacao[]> = {
+export const ERROS_DA_PREVIA: Record<DatasetImportacao, ErroLinhaImportacao[]> = {
   master_data: [
     erro(
       37,
@@ -193,10 +211,19 @@ export const ERROS_DA_PREVIA: Record<"master_data" | "movements", ErroLinhaImpor
       "Quantidade deve ser maior que zero. A direção diz se entrou ou saiu.",
     ),
   ],
+  pipeline: [
+    erro(
+      17,
+      "quantity",
+      "Quantidade em aberto",
+      "0",
+      "Quantidade deve ser maior que zero. Pedido já entregue não entra.",
+    ),
+  ],
 };
 
 /** Resumo da carga (ResumoCarga): os locais vêm pelo código, como o backend manda. */
-export const RESUMO_CARGA: Record<"master_data" | "movements", Omit<ResumoCarga, "posicoes">> = {
+export const RESUMO_CARGA: Record<DatasetImportacao, Omit<ResumoCarga, "posicoes">> = {
   master_data: {
     locais: LOCAIS.length,
     nomes_locais: LOCAIS.map((l) => l.codigo),
@@ -208,5 +235,14 @@ export const RESUMO_CARGA: Record<"master_data" | "movements", Omit<ResumoCarga,
     nomes_locais: LOCAIS.map((l) => l.codigo),
     valor_estoque: null,
     sem_preco: 12,
+  },
+  pipeline: {
+    locais: 1,
+    nomes_locais: ["1001"],
+    valor_estoque: null,
+    sem_preco: 0,
+    valor_pedidos: d("48210.50"),
+    pedidos_sem_valor: 3,
+    pedidos_atrasados: 4,
   },
 };

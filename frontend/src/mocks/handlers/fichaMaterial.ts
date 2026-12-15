@@ -16,12 +16,13 @@
  * Estados pela URL da página:
  *   ?mock=carregando | erro
  *   ?ficha=motor | sem_perfil | sem_lt | sem_md | nao_encontrado
+ *   ?ficha=pedidos → a ficha padrão com 2 pedidos em aberto (1 atrasado)
  *   ?armazenamento=cheio → enviar ou trocar foto responde 409 cota_cheia
  * As fotos vêm de mocks/dados/imagensMaterial.ts (memória).
  */
 import { http, HttpResponse } from "msw";
 
-import type { FichaMaterial } from "@/api/tipos";
+import type { DataIso, FichaMaterial } from "@/api/tipos";
 import { aplicarEstadoTela, latencia } from "@/mocks/cenario";
 import { cotaCheia, estadoArmazenamento } from "@/mocks/handlers/armazenamento";
 import gravado from "@/mocks/dados/fichaMaterial.json";
@@ -35,6 +36,7 @@ import {
   type ErroFotoMock,
 } from "@/mocks/dados/imagensMaterial";
 import { POSICOES } from "@/mocks/dados/posicoes";
+import { d } from "@/mocks/dados/util";
 
 type Variante =
   | "almox01_protecao"
@@ -94,6 +96,33 @@ const semArquivo = () =>
     { status: 422 },
   );
 
+/** Formato de pending_orders do backend (ficha_material.pedidos_em_aberto). */
+const PEDIDOS_DE_EXEMPLO: NonNullable<FichaMaterial["pending_orders"]> = {
+  count: 2,
+  total_quantity: d("8"),
+  total_value: d("1250"),
+  without_value: 1,
+  overdue: 1,
+  orders: [
+    {
+      expected_on: "2026-11-02" as DataIso,
+      quantity: d("5"),
+      reference: "4500012345",
+      supplier: "Fornecedor Exemplo",
+      supply_value: d("1250"),
+      overdue: true,
+    },
+    {
+      expected_on: "2027-01-10" as DataIso,
+      quantity: d("3"),
+      reference: null,
+      supplier: null,
+      supply_value: null,
+      overdue: false,
+    },
+  ],
+};
+
 export const handlersFichaMaterial = [
   http.get("/api/v1/materials/:id/sheet", async ({ params }) => {
     const pronto = await aplicarEstadoTela();
@@ -112,6 +141,10 @@ export const handlersFichaMaterial = [
       );
     }
     ficha.images = imagensDe(id);
+    if (cenario === "pedidos") {
+      ficha.pending_orders = PEDIDOS_DE_EXEMPLO;
+      ficha.pending_orders_reason = null;
+    }
     return HttpResponse.json(ficha);
   }),
 

@@ -85,7 +85,7 @@ def test_painel_vazio(client: TestClient, ws: int) -> None:
     assert r.json() == {
         "conclusao": {"tipo": "comecar_pelos_dados_mestres", "valores": {"minutos_estimados": None}},
         "abas": [{"dataset": "master_data", "disponivel": True}, {"dataset": "movements", "disponivel": True},
-                 {"dataset": "pipeline", "disponivel": False}],
+                 {"dataset": "pipeline", "disponivel": True}],
         "posicoes_atuais": None,
         "historico": [],
     }
@@ -137,7 +137,7 @@ def test_acima_de_15_mib_responde_413_sem_guardar(client: TestClient, ws: int, a
         assert conn.execute(text("SELECT count(*) FROM import_files")).scalar_one() == 0
 
 
-@pytest.mark.parametrize(("dataset", "erp", "code"), [("pipeline", "sap", "dataset_invalido"),
+@pytest.mark.parametrize(("dataset", "erp", "code"), [("estoque", "sap", "dataset_invalido"),
                                                       ("master_data", "oracle", "erp_invalido")])
 def test_dataset_e_erp_validados(client: TestClient, ws: int, dataset: str, erp: str, code: str) -> None:
     r = enviar(client, ws, csv_bytes(md_linhas(1)), dataset=dataset, erp=erp)
@@ -257,7 +257,11 @@ def test_modelo(client: TestClient, ws: int) -> None:
     assert aid["linhas"] == 0
     r = client.get(f"{URL}/modelo", params={"dataset": "movements"}, headers=cabecalhos(ws))
     assert list(load_workbook(io.BytesIO(r.content))["Movimentos"].values)[0][:3] == ("Código", "Local", "Data")
-    assert client.get(f"{URL}/modelo", params={"dataset": "pipeline"}, headers=cabecalhos(ws)).status_code == 422
+    r = client.get(f"{URL}/modelo", params={"dataset": "pipeline"}, headers=cabecalhos(ws))
+    assert 'filename="modelo-pedidos-em-aberto.xlsx"' in r.headers["content-disposition"]
+    assert list(load_workbook(io.BytesIO(r.content))["Pedidos em aberto"].values)[0][:4] == (
+        "Código", "Local", "Entrega prevista", "Quantidade em aberto")
+    assert client.get(f"{URL}/modelo", params={"dataset": "estoque"}, headers=cabecalhos(ws)).status_code == 422
 
 
 # --- permissões e acesso cruzado ----------------------------------------------------------------

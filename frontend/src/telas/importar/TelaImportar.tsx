@@ -1,8 +1,9 @@
 /**
  * Importar dados (ImportarDados.dc.html), F1-9. GET /api/v1/importacao traz a conclusão, as
  * abas disponíveis e o histórico. Dados mestres e Movimentos têm o mesmo fluxo (a API diz em
- * abas[].disponivel); Pedidos em aberto mostra "Em breve". ?aba=movements abre direto na aba
- * Movimentos (link "Ver movimentos" da Visão geral). Um botão principal por passo.
+ * abas[].disponivel), e Pedidos em aberto também; aba que a API marcar como indisponível
+ * mostra "Em breve". ?aba=movements abre direto na aba Movimentos (link "Ver movimentos" da
+ * Visão geral). Um botão principal por passo.
  */
 import { useSearchParams } from "react-router";
 
@@ -27,7 +28,6 @@ const CONTEXTO =
   "Envie a planilha do jeito que o ERP exporta. Nada é gravado antes da sua confirmação.";
 
 function Cabecalho({ dataset = "master_data" }: { dataset?: DatasetImportacao }) {
-  const modelo = dataset === "movements" ? "movements" : "master_data";
   return (
     <CabecalhoPagina
       rotulo={ROTULO}
@@ -35,7 +35,7 @@ function Cabecalho({ dataset = "master_data" }: { dataset?: DatasetImportacao })
       contexto={CONTEXTO}
       acoes={
         <BotaoBaixarExcel
-          baixar={() => baixarPlanilhaModelo(modelo)}
+          baixar={() => baixarPlanilhaModelo(dataset)}
           texto="Baixar planilha modelo"
           permissao={null}
         />
@@ -125,7 +125,7 @@ function Conteudo({ painel }: { painel: PainelImportacao }) {
           </ListaAbas>
           {ORDEM_DATASET.map((d) => (
             <ConteudoAba key={d} value={d}>
-              {d !== "pipeline" && disponivel(d) ? (
+              {disponivel(d) ? (
                 <FluxoImportacao
                   key={d}
                   dataset={d}

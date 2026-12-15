@@ -100,9 +100,15 @@ export function obterProgresso(cargaId: string, sinal?: AbortSignal): Promise<Pr
 }
 
 /** GET /api/v1/importacao/modelo?dataset= — planilha modelo pronta do backend. */
+const NOME_MODELO: Record<DatasetImportacao, string> = {
+  master_data: "modelo-dados-mestres.xlsx",
+  movements: "modelo-movimentos.xlsx",
+  pipeline: "modelo-pedidos-em-aberto.xlsx",
+};
+
 export function baixarPlanilhaModelo(dataset: DatasetImportacao): Promise<ArquivoBaixado> {
   return baixarArquivo("/importacao/modelo", {
     parametros: { dataset },
-    nomePadrao: dataset === "movements" ? "modelo-movimentos.xlsx" : "modelo-dados-mestres.xlsx",
+    nomePadrao: NOME_MODELO[dataset],
   });
 }

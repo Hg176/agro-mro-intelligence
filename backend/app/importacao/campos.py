@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from app.importacao.leitor import chave_cabecalho
 
-DATASETS = ("master_data", "movements")
+DATASETS = ("master_data", "movements", "pipeline")
 
 
 @dataclass(frozen=True)
@@ -88,6 +88,27 @@ CAMPOS: dict[str, tuple[Campo, ...]] = {
            formato=_NUMERO + "; maior que zero"),
         _c("external_type", "Código do tipo no ERP", ("tipo externo", "codigo do tipo", "código do tipo"),
            formato="Texto, como veio do ERP (opcional)"),
+    ),
+    # Pedidos em aberto (D03-A06): compra ainda não entregue. Não entra no saldo.
+    "pipeline": (
+        _c("code", "Código", ("codigo", "código", "sku", "material"), obrigatorio=True,
+           formato="Texto; zeros à esquerda contam"),
+        _c("location", "Local", ("local", "centro"), obrigatorio=True, formato="Texto (ex.: 1001)"),
+        _c("expected_on", "Entrega prevista",
+           ("data prevista", "previsão de entrega", "previsao de entrega", "data de entrega", "entrega",
+            "data remessa", "chegada", "expected_on"),
+           obrigatorio=True, formato=_DATA),
+        _c("quantity", "Quantidade em aberto",
+           ("quantidade", "qtd", "quantidade pendente", "qtd pendente", "saldo do pedido"), obrigatorio=True,
+           formato=_NUMERO + "; maior que zero"),
+        _c("reference", "Número do pedido",
+           ("pedido", "nº pedido", "n° pedido", "numero pedido", "número pedido", "numero do pedido",
+            "referência", "referencia", "documento", "reference"),
+           formato="Texto, até 60 caracteres (opcional)"),
+        _c("supplier", "Fornecedor", ("fornecedor", "supplier"), formato="Texto, até 160 caracteres (opcional)"),
+        _c("supply_value", "Valor do pedido",
+           ("valor", "valor total", "valor do item", "supply_value"),
+           formato=_NUMERO + "; valor total em R$ (não o preço unitário); não pode ser negativo (opcional)"),
     ),
 }
 

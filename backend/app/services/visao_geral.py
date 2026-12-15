@@ -38,7 +38,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Material, MaterialImage, VisaoGeralLeitura, Workspace
+from app.models import Material, MaterialImage, PipelineOrder, VisaoGeralLeitura, Workspace
 from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
 from app.services.imagens_material import para_api
@@ -228,7 +228,8 @@ def _implantacao(leituras: list[LeituraPosicao]) -> dict:
         ("precos", bool(com_md) and all(lp.master.average_price is not None for lp in com_md)),
         ("nivel_servico", bool(classificadas) and all(
             lp.service is not None and lp.service.get("effective_value") is not None for lp in classificadas)),
-        ("pedidos_em_aberto", False),  # dataset ainda não existe
+        # Conferido na hora da leitura (com_pedidos): a carga de pedidos não muda a versão dos dados.
+        ("pedidos_em_aberto", False),
     ]
     return {"concluidas": sum(ok for _, ok in etapas), "total": len(etapas),
             "etapas": [{"id": i, "concluida": ok} for i, ok in etapas]}
@@ -371,6 +372,19 @@ def obter(novo_db: Callable[[], Session], workspace_id: int) -> dict[str, Any]:
                                                         VisaoGeralLeitura.data_version < versao_lida))
         escrita.commit()
     return conteudo
+
+
+def com_pedidos(novo_db: Callable[[], Session], workspace_id: int, visao: dict[str, Any]) -> dict[str, Any]:
+    """A leitura com a etapa "Pedidos em aberto" da implantação conferida agora no banco."""
+    with novo_db() as db:
+        tem = db.scalar(select(PipelineOrder.id).where(PipelineOrder.workspace_id == workspace_id).limit(1)) is not None
+        db.rollback()
+    implantacao = visao.get("implantacao")
+    if not tem or not implantacao:
+        return visao
+    etapas = [{**e, "concluida": True} if e["id"] == "pedidos_em_aberto" else e for e in implantacao["etapas"]]
+    return {**visao, "implantacao": {**implantacao, "etapas": etapas,
+                                     "concluidas": sum(1 for e in etapas if e["concluida"])}}
 
 
 def _guardada(db: Session, workspace_id: int, versao: int | None) -> dict[str, Any] | None:
