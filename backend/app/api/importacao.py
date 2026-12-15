@@ -1,4 +1,4 @@
-"""Importar dados (Dados mestres e Movimentos). Formato das respostas: frontend/src/api/tipos.ts.
+"""Importar dados (Dados mestres, Movimentos e Pedidos em aberto). Formato das respostas: frontend/src/api/tipos.ts.
 
 GET  /api/v1/importacao                                painel (conclusão, abas, posições, histórico)
 POST /api/v1/importacao/arquivos                        multipart: arquivo, dataset, erp → 201
@@ -169,12 +169,14 @@ def confirmar(arquivo_id: str, corpo: ConfirmarIn, request: Request, contexto: I
         servico.conferir_operacao(contexto.workspace_id, contexto.user_id)
         with servico.trabalho_pesado():
             carga_id = carga.confirmar(db, request.app.state.sessionmaker, _disco(request), contexto.workspace_id,
-                                       contexto.user_id, contexto.plan_state, arquivo_id, corpo.modo)
+                                       contexto.user_id, contexto.plan_state, arquivo_id, corpo.modo,
+                                       request.app.state.settings.APP_DISPLAY_TIMEZONE)
     except ErroImportacao as exc:
         raise _erro(exc) from None
     finally:
         db.rollback()
     # A Visão geral da versão nova é calculada depois da resposta (o recibo não espera por ela).
+    # Pedidos não mudam a versão: se já há leitura dela, o pré-cálculo não faz nada.
     agendar_visao_geral(tarefas, request.app.state.sessionmaker, contexto.workspace_id)
     return {"carga_id": carga_id}
 
@@ -199,7 +201,7 @@ def modelo(contexto: Membro, dataset: Annotated[str, Query()]) -> Response:
         dados = servico.modelo(dataset)
     except ErroImportacao as exc:
         raise _erro(exc) from None
-    nome = "modelo-dados-mestres.xlsx" if dataset == "master_data" else "modelo-movimentos.xlsx"
+    nome = servico.ARQUIVO_MODELO[dataset]
     return Response(
         content=dados,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

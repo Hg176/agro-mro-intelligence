@@ -6,6 +6,7 @@
 import { Check, Upload, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import type { DatasetImportacao } from "@/api/tipos";
 import { inteiro, tamanhoDeArquivo } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
@@ -236,17 +237,14 @@ export function EtapasConfirmacao({
 }: {
   fase: FaseConfirmacao;
   linhas: number;
-  dataset: "master_data" | "movements";
+  dataset: DatasetImportacao;
 }) {
   const [validar, gravar, pronto] = estados(fase);
-  const oQue =
-    dataset === "master_data"
-      ? linhas === 1
-        ? "posição"
-        : "posições"
-      : linhas === 1
-        ? "movimento"
-        : "movimentos";
+  const oQue = {
+    master_data: linhas === 1 ? "posição" : "posições",
+    movements: linhas === 1 ? "movimento" : "movimentos",
+    pipeline: linhas === 1 ? "pedido" : "pedidos",
+  }[dataset];
   const etapas: [string, EstadoEtapa][] = [
     [`Validando ${inteiro(linhas)} ${linhas === 1 ? "linha" : "linhas"}`, validar],
     [`Gravando ${inteiro(linhas)} ${oQue}`, gravar],

@@ -16,7 +16,13 @@ import { chaves } from "@/api/chaves";
 import { ApiErro } from "@/api/cliente";
 import { useColunasDoArquivo, useProgressoCarga } from "@/api/hooks";
 import { confirmarImportacao, corrigirLinha, gerarPrevia, type Mapeamento } from "@/api/importacao";
-import type { ArquivoRecebido, ErpOrigem, ModoImportacao, PreviaImportacao } from "@/api/tipos";
+import type {
+  ArquivoRecebido,
+  DatasetImportacao,
+  ErpOrigem,
+  ModoImportacao,
+  PreviaImportacao,
+} from "@/api/tipos";
 import { Stepper } from "@/componentes/Stepper";
 
 import { EtapasConfirmacao, type FaseConfirmacao } from "./Feedback";
@@ -33,7 +39,7 @@ type Passo = 0 | 1 | 2;
  * trabalho no servidor; o estado final vem da resposta).
  */
 export const TEMPO_VALIDANDO_MS = 1200;
-export type DatasetDoFluxo = "master_data" | "movements";
+export type DatasetDoFluxo = DatasetImportacao;
 
 const mensagem = (erro: unknown, padrao: string) =>
   erro instanceof ApiErro ? erro.mensagem : erro ? padrao : null;

@@ -60,6 +60,9 @@ LIMITE_CORRECOES = 1000
 _EXTENSAO = re.compile(r"\.[a-z0-9]{1,8}")
 UUID_PUBLICO = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 EXIBICAO_DIRECAO = {"IN": "Entrada", "OUT": "Saída"}
+ABA_MODELO = {"master_data": "Dados mestres", "movements": "Movimentos", "pipeline": "Pedidos em aberto"}
+ARQUIVO_MODELO = {"master_data": "modelo-dados-mestres.xlsx", "movements": "modelo-movimentos.xlsx",
+                  "pipeline": "modelo-pedidos-em-aberto.xlsx"}
 EXIBICAO_REFERENCIA = {"before_first_day": "antes", "after_first_day": "depois"}
 
 
@@ -260,7 +263,7 @@ def receber(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, 
             dados: bytes, dataset: str, erp: str, limite_bytes: int | None = None) -> dict[str, Any]:
     """``limite_bytes``: cota do espaço (fotos + planilhas, app/services/cota.py); None = sem conferir."""
     if dataset not in C.DATASETS:
-        raise ErroImportacao(422, "dataset_invalido", "Escolha Dados mestres ou Movimentos.")
+        raise ErroImportacao(422, "dataset_invalido", "Escolha Dados mestres, Movimentos ou Pedidos em aberto.")
     if erp not in ERPS:
         raise ErroImportacao(422, "erp_invalido", "Escolha o sistema de origem: SAP, TOTVS, Senior ou outro.")
     if limite_bytes is not None:
@@ -523,7 +526,7 @@ def painel(db: Session, workspace_id: int) -> dict[str, Any]:
     return {
         "conclusao": None if tem_md else {"tipo": "comecar_pelos_dados_mestres", "valores": {"minutos_estimados": None}},
         "abas": [{"dataset": "master_data", "disponivel": True}, {"dataset": "movements", "disponivel": True},
-                 {"dataset": "pipeline", "disponivel": False}],
+                 {"dataset": "pipeline", "disponivel": True}],
         "posicoes_atuais": posicoes or None,
         "historico": [{"id": c.public_id, "dataset": c.dataset, "arquivo": nome, "modo": c.modo, "status": c.estado,
                        "linhas": c.linhas_recebidas, "recebida_em": iso_utc(c.iniciado_em), "por": nome_curto(autor)}
@@ -537,11 +540,11 @@ def modelo(dataset: str) -> bytes:
     from openpyxl.styles import Font
 
     if dataset not in C.DATASETS:
-        raise ErroImportacao(422, "dataset_invalido", "Escolha Dados mestres ou Movimentos.")
+        raise ErroImportacao(422, "dataset_invalido", "Escolha Dados mestres, Movimentos ou Pedidos em aberto.")
     lista = [c for c in C.campos(dataset) if c.id not in C.PARTES_DATA]
     livro = Workbook()
     dados = livro.active
-    dados.title = "Dados mestres" if dataset == "master_data" else "Movimentos"
+    dados.title = ABA_MODELO[dataset]
     dados.append([c.nome for c in lista])
     for celula in dados[1]:
         celula.font = Font(bold=True)

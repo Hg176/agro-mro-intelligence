@@ -15,19 +15,22 @@ O que é desta camada (apresentação, não cálculo de estoque): a escala do te
 
 Material sem datas nos Dados Mestres: a ficha abre do mesmo jeito (identidade, fotos, dados
 mestres com origem) e a parte calculada fica indisponível com os motivos do motor.
+Pedidos em aberto (``pending_orders``): só aviso, listados por data prevista; não entram no saldo,
+no termômetro nem nos indicadores. null com ``not_imported`` enquanto o espaço não importou pedidos.
 Campos do cadastro técnico (descrição longa, aplicação, grupos, criticidade...) ainda não existem
 no modelo: ``catalog`` é null com o motivo ``catalog_fields_not_imported``.
 """
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Material
+from app.models import ImportLoad, Material, PipelineOrder
 from app.motor.approved_temporal import build_temporal
 from app.services import imagens_material
 from app.services.analise_material import (
@@ -48,6 +51,7 @@ INDICADORES = ("average_daily_consumption", "daily_demand_std_dev", "tmea_days",
                "coverage_days", "turnover")
 LIMITES = ("safety_stock", "reorder_point", "maximum_stock")
 FOLGA_DA_REGUA = Decimal("1.15")
+LIMITE_PEDIDOS = 50  # pedidos listados na ficha (os totais contam todos)
 MOTIVO_TEXTO = {
     "fundamental_parameters_missing": "falta o prazo de reposição (LT)",
     "movements_insufficient": "o histórico não tem movimentos suficientes",
@@ -170,16 +174,44 @@ def _indisponivel(reason: str) -> dict:
     return {"value": None, "state": "unavailable", "reason": reason, "rule": None, "source": None}
 
 
-def ficha(db: Session, workspace_id: int, material_id: int) -> dict:
+def pedidos_em_aberto(db: Session, workspace_id: int, material_id: int, hoje: date) -> tuple[dict | None, str | None]:
+    """(pedidos, motivo). Espaço que nunca importou pedidos: (None, "not_imported"). Senão a lista
+    da posição (pode ser vazia), por data prevista. Só aviso: nada disto entra no saldo nem no
+    cálculo (CONTEXTO §9.4). ``overdue`` = entrega prevista antes de hoje."""
+    importou = db.scalar(select(ImportLoad.id).where(
+        ImportLoad.workspace_id == workspace_id, ImportLoad.dataset == "pipeline",
+        ImportLoad.estado == "completed").limit(1)) is not None
+    if not importou:
+        return None, "not_imported"
+    todos = list(db.scalars(select(PipelineOrder).where(
+        PipelineOrder.workspace_id == workspace_id, PipelineOrder.material_id == material_id)
+        .order_by(PipelineOrder.expected_on, PipelineOrder.id)))
+    com_valor = [p.supply_value for p in todos if p.supply_value is not None]
+    return {
+        "count": len(todos),
+        "total_quantity": numero(sum((p.quantity for p in todos), Decimal(0))) if todos else None,
+        "total_value": numero(sum(com_valor, Decimal(0))) if com_valor else None,
+        "without_value": len(todos) - len(com_valor),
+        "overdue": sum(1 for p in todos if p.expected_on < hoje),
+        "orders": [{"expected_on": p.expected_on.isoformat(), "quantity": numero(p.quantity),
+                    "reference": p.reference, "supplier": p.supplier,
+                    "supply_value": numero(p.supply_value) if p.supply_value is not None else None,
+                    "overdue": p.expected_on < hoje} for p in todos[:LIMITE_PEDIDOS]],
+    }, None
+
+
+def ficha(db: Session, workspace_id: int, material_id: int, hoje: date | None = None) -> dict:
     material = db.scalar(select(Material).where(Material.id == material_id, Material.workspace_id == workspace_id))
     if material is None:
         raise MaterialNaoEncontrado(material_id)
     pop = carregar_populacao(db, workspace_id)
     imagens = imagens_material.listar(db, workspace_id, material_id)
-    return montar_ficha(pop, material, imagens)
+    pedidos = pedidos_em_aberto(db, workspace_id, material_id, hoje or date.today())
+    return montar_ficha(pop, material, imagens, pedidos)
 
 
-def montar_ficha(pop, material, imagens: list[dict]) -> dict:
+def montar_ficha(pop, material, imagens: list[dict], pedidos: tuple[dict | None, str | None] = (None, "not_imported")
+                 ) -> dict:
     # Mesma leitura da Visão geral (RB-LEI-03): app.services.leitura_posicoes.
     leitura = ler_posicao(pop, material)
     master, parameter, classes = leitura.master, leitura.parameter, leitura.classes
@@ -214,8 +246,8 @@ def montar_ficha(pop, material, imagens: list[dict]) -> dict:
         "catalog_reason": "catalog_fields_not_imported",
         "saved_profile": perfil,
         "images": imagens,
-        "pending_orders": None,
-        "pending_orders_reason": "not_imported",
+        "pending_orders": pedidos[0],
+        "pending_orders_reason": pedidos[1],
     }
 
     if not context.available:

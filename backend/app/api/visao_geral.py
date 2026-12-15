@@ -64,7 +64,8 @@ async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> A
     if conteudo is None:
         return JSONResponse(status_code=202, content={"estado": "calculando", "message": mensagem},
                             background=tarefas)
-    return conteudo["visao"]
+    return await run_in_threadpool(servico.com_pedidos, request.app.state.sessionmaker, contexto.workspace_id,
+                                   conteudo["visao"])
 
 
 def texto_seguro(valor: Any) -> Any:

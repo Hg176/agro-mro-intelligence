@@ -9,7 +9,7 @@ import { useId, useRef, useState, type DragEvent } from "react";
 
 import { ApiErro } from "@/api/cliente";
 import { enviarPlanilha } from "@/api/importacao";
-import type { ArquivoRecebido, ErpOrigem } from "@/api/tipos";
+import type { ArquivoRecebido, DatasetImportacao, ErpOrigem } from "@/api/tipos";
 import { Botao } from "@/componentes/Botao";
 import { inteiro, tamanhoDeArquivo } from "@/lib/formato";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ import {
 } from "./textos";
 
 type Props = {
-  dataset: "master_data" | "movements";
+  dataset: DatasetImportacao;
   erp: ErpOrigem;
   aoMudarErp: (erp: ErpOrigem) => void;
   arquivo: ArquivoRecebido | null;

@@ -102,7 +102,7 @@ describe("Importar dados: painel", () => {
     expect(abas.map((a) => a.textContent)).toEqual([
       "1Dados mestresComece por aqui",
       "2Movimentos",
-      "3Pedidos em aberto (em breve)",
+      "3Pedidos em aberto",
     ]);
     expect(screen.getByRole("list", { name: "Etapas da importação" })).toBeInTheDocument();
 
@@ -116,7 +116,7 @@ describe("Importar dados: painel", () => {
     expect(await violacoesSerias(document.body)).toEqual([]);
   });
 
-  it("Movimentos tem o fluxo; Pedidos em aberto mostra Em breve; ?aba=movements abre direto", async () => {
+  it("Movimentos e Pedidos em aberto têm o fluxo", async () => {
     await abrirComPainel();
     const usuario = userEvent.setup();
     await usuario.click(screen.getByRole("tab", { name: /Movimentos/ }));
@@ -124,6 +124,28 @@ describe("Importar dados: painel", () => {
       await screen.findByRole("button", { name: /Arraste a planilha de movimentos aqui/ }),
     ).toBeInTheDocument();
     await usuario.click(screen.getByRole("tab", { name: /Pedidos em aberto/ }));
+    expect(
+      await screen.findByRole("button", { name: /Arraste a planilha de pedidos em aberto aqui/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Pedidos não entram no saldo nem no cálculo/)).toBeInTheDocument();
+  });
+
+  it("aba que a API marca como indisponível mostra Em breve", async () => {
+    servidorMock.use(
+      http.get("/api/v1/importacao", () =>
+        HttpResponse.json({
+          conclusao: null,
+          abas: [
+            { dataset: "master_data", disponivel: true },
+            { dataset: "movements", disponivel: true },
+            { dataset: "pipeline", disponivel: false },
+          ],
+          posicoes_atuais: null,
+          historico: [],
+        }),
+      ),
+    );
+    await abrir("", "/app/importar?aba=pipeline");
     expect(
       await screen.findByText(/A carga de pedidos em aberto ainda não está disponível/),
     ).toBeInTheDocument();
@@ -475,6 +497,59 @@ describe("Importar dados: Movimentos", () => {
       expect(screen.queryByRole("button", { name: "Importar movimentos" })).not.toBeInTheDocument();
       expect(corpos.dataset).toBe("movements");
       expect(corpos.previa).toMatchObject({ mapeamento: { code: "MATNR", external_type: null } });
+      expect(corpos.confirmar).toEqual({ modo: "replace" });
+      servidorMock.events.removeAllListeners();
+      expect(await violacoesSerias(document.body)).toEqual([]);
+    },
+    FLUXO_LONGO,
+  );
+});
+
+describe("Importar dados: Pedidos em aberto", () => {
+  it(
+    "fluxo de pedidos: substituir a lista, resumo com pedidos, valor e atrasados",
+    async () => {
+      const corpos: Record<string, unknown> = {};
+      servidorMock.events.on("request:start", ({ request }) => {
+        const caminho = new URL(request.url).pathname;
+        if (request.method === "POST" && caminho.endsWith("/confirmar")) {
+          void request
+            .clone()
+            .json()
+            .then((j) => (corpos.confirmar = j));
+        }
+        if (request.method === "POST" && caminho.endsWith("/arquivos")) {
+          void request
+            .clone()
+            .formData()
+            .then((f) => (corpos.dataset = f.get("dataset")));
+        }
+      });
+      const { container } = await abrirComPainel("", "/app/importar?aba=pipeline");
+      const usuario = userEvent.setup();
+      await enviar(container, usuario, "pedidos.xlsx");
+      await usuario.click(screen.getByRole("button", { name: "Continuar para as colunas" }));
+      await screen.findByRole("combobox", { name: "Coluna para Entrega prevista" });
+      await usuario.click(screen.getByRole("button", { name: "Ver prévia" }));
+      await screen.findByRole("heading", { name: "1 linha pede correção" });
+      expect(
+        screen.getByText("Quantidade deve ser maior que zero. Pedido já entregue não entra."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/os já entregues, saem\. Saldo e movimentos não mudam/),
+      ).toBeInTheDocument();
+      await corrigir(usuario, "Linha 17, Quantidade em aberto", "2");
+      await usuario.click(screen.getByRole("radio", { name: /Substituir tudo/ }));
+      await usuario.click(
+        screen.getByRole("button", { name: "Confirmar importação de 32 linhas" }),
+      );
+      expect(await screen.findByText("Pedidos em aberto importados")).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "32 pedidos em 24 posições" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("4 atrasados")).toBeInTheDocument();
+      expect(screen.getByText(/em pedidos \(3 sem valor\)/)).toBeInTheDocument();
+      expect(corpos.dataset).toBe("pipeline");
       expect(corpos.confirmar).toEqual({ modo: "replace" });
       servidorMock.events.removeAllListeners();
       expect(await violacoesSerias(document.body)).toEqual([]);

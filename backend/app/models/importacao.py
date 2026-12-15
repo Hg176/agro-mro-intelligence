@@ -41,7 +41,7 @@ from app.db.base import Base
 from app.db.mixins import Timestamps, WorkspaceScoped
 from app.db.types import DataHoraUTC
 
-DATASETS_IMPORTACAO = ("master_data", "movements")
+DATASETS_IMPORTACAO = ("master_data", "movements", "pipeline")
 ERPS = ("sap", "totvs", "senior", "outro")
 ESTADOS_ARQUIVO = ("lido", "recusado", "confirmado")
 MODOS = ("append", "replace")

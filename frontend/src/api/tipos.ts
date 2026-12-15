@@ -812,6 +812,18 @@ export type ResumoCarga = {
    * (regra do Sander, 10/12/2026). Ausente = nenhuma ignorada.
    */
   ignoradas_demonstracao?: number;
+  /**
+   * Só na carga de Pedidos em aberto: linhas de itens que não estão nos dados mestres e não
+   * foram gravadas (decisão do Hugo, 15/12/2026). Ausente = nenhuma ignorada.
+   */
+  ignoradas_sem_md?: number;
+  /** Só na carga de Pedidos em aberto: pedidos em aberto das posições tocadas, depois da carga. */
+  pedidos?: number;
+  /** Soma do valor dos pedidos que têm valor. null = nenhum pedido com valor. */
+  valor_pedidos?: Decimal | null;
+  pedidos_sem_valor?: number;
+  /** Entrega prevista antes de hoje. */
+  pedidos_atrasados?: number;
 };
 
 /**
@@ -1331,6 +1343,28 @@ export type IndicadorFicha =
   | "coverage_days"
   | "turnover";
 
+/** Um pedido de compra ainda não entregue (GET /materials/{id}/sheet, pending_orders.orders). */
+export type PedidoEmAberto = {
+  expected_on: DataIso;
+  quantity: Decimal;
+  reference: string | null;
+  supplier: string | null;
+  /** Valor total do pedido em R$. null = não informado. */
+  supply_value: Decimal | null;
+  /** Entrega prevista antes de hoje (no fuso de apresentação). */
+  overdue: boolean;
+};
+
+/** Pedidos em aberto de uma posição. Os totais contam todos; orders traz até 50. */
+export type PedidosEmAbertoFicha = {
+  count: number;
+  total_quantity: Decimal | null;
+  total_value: Decimal | null;
+  without_value: number;
+  overdue: number;
+  orders: PedidoEmAberto[];
+};
+
 export type FichaMaterial = {
   version: string;
   mode: "read_only";
@@ -1349,8 +1383,10 @@ export type FichaMaterial = {
   catalog_reason: string;
   saved_profile: PerfilSalvo;
   images: ImagemMaterial[];
-  pending_orders: null;
-  pending_orders_reason: string;
+  /** Pedidos em aberto da posição (só aviso: não entram no saldo nem no cálculo). null = o
+   * espaço ainda não importou pedidos (pending_orders_reason = "not_imported"). */
+  pending_orders: PedidosEmAbertoFicha | null;
+  pending_orders_reason: string | null;
   availability: {
     state: "available" | "partial" | "unavailable";
     reason: string | null;
