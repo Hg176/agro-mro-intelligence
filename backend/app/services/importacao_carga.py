@@ -31,6 +31,14 @@ Regras da carga (decisões registradas no prompt da tarefa I, 04/12/2026):
   bloqueada (nada é apagado, nem no "substituir tudo"). Depois da carga gravada, o arquivo
   original da demonstração é apagado do disco (custo de disco e backup perto de zero; o recibo e
   os dados gravados ficam). Arquivo de plano pago continua guardado.
+- Pedidos em aberto (D03-A06, CONTEXTO §9.4): acrescentar (o mesmo pedido não duplica; valor e
+  fornecedor informados atualizam o existente) ou substituir tudo (a lista do arquivo vira a
+  lista de pedidos em aberto do espaço: o que foi entregue some). Em qualquer plano, só valem
+  pedidos de itens que estão no MD (decisão do Hugo, 15/12/2026: posição só com pedido não tem
+  cálculo nenhum); os outros são ignorados e contados no recibo (``resumo.ignoradas_sem_md``).
+  Sem MD no espaço, ou nenhuma linha de item do MD → bloqueada (nada é apagado). Pedido NÃO
+  entra no saldo nem no cálculo: a carga não cria posição e não sobe ``data_version`` (a Visão
+  geral e os casos do plano continuam valendo).
 """
 
 from __future__ import annotations
@@ -146,12 +154,23 @@ def _regra_demonstracao(db: Session, carga: ImportLoad, workspace_id: int, datas
         return linhas, 0
     if not com_md:
         raise _bloquear(db, carga, "Na demonstração, importe primeiro o MD (até "
-                                   f"{LIMITE_DEMONSTRACAO} linhas). Movimentos e pedidos só valem para os itens dele.",
+                                   f"{LIMITE_DEMONSTRACAO} linhas). Os movimentos só valem para os itens dele.",
                         [], 0)
     validas = [ln for ln in linhas if (ln.valores["code"], ln.valores["location"]) in com_md]
     if not validas:
         raise _bloquear(db, carga, "Nenhuma linha deste arquivo é de um item do MD da demonstração. "
                                    "Nada foi aplicado.", [], 0)
+    return validas, len(linhas) - len(validas)
+
+
+def _regra_pedidos(db: Session, carga: ImportLoad, workspace_id: int, linhas: list) -> tuple[list, int]:
+    """Pedidos só valem para itens do MD. Devolve as linhas que valem e quantas foram ignoradas."""
+    com_md = _posicoes_com_md(db, workspace_id)
+    if not com_md:
+        raise _bloquear(db, carga, "Importe primeiro os dados mestres. Pedidos só valem para os itens do MD.", [], 0)
+    validas = [ln for ln in linhas if (ln.valores["code"], ln.valores["location"]) in com_md]
+    if not validas:
+        raise _bloquear(db, carga, "Nenhuma linha deste arquivo é de um item do MD. Nada foi aplicado.", [], 0)
     return validas, len(linhas) - len(validas)
 
 
@@ -204,7 +223,7 @@ def _aplicar_movimentos(db: Session, arq: ImportFile, carga: ImportLoad, linhas:
     ws = arq.workspace_id
     if substituir:
         db.execute(delete(Movement).where(Movement.workspace_id == ws))
-    materiais, _ = _posicoes_para(db, ws, linhas)
+    materiais = _posicoes_para(db, ws, linhas)
     digitais = [fingerprint(ws, arq.sha256, ln.numero, ln.valores) for ln in linhas]
     existentes: set[str] = set()
     if not substituir:
@@ -228,8 +247,8 @@ def _aplicar_movimentos(db: Session, arq: ImportFile, carga: ImportLoad, linhas:
     return len(registros), len(linhas) - len(registros), tocados
 
 
-def _posicoes_para(db: Session, ws: int, linhas: list) -> tuple[dict[tuple[str, str], Material], int]:
-    """(posições por SKU + Local, quantas nasceram agora). A que não existe nasce sem dados mestres."""
+def _posicoes_para(db: Session, ws: int, linhas: list) -> dict[tuple[str, str], Material]:
+    """Posições por SKU + Local. A que não existe nasce sem dados mestres (movimentos)."""
     materiais = _materiais(db, ws)
     novos = []
     for linha in linhas:
@@ -241,16 +260,17 @@ def _posicoes_para(db: Session, ws: int, linhas: list) -> tuple[dict[tuple[str, 
             novos.append(m)
     db.add_all(novos)
     db.flush()
-    return materiais, len(novos)
+    return materiais
 
 
 def _aplicar_pedidos(db: Session, ws: int, carga: ImportLoad, linhas: list,
-                     substituir: bool) -> tuple[int, int, int, set[int], int]:
-    """(inseridos, atualizados, repetidos, posições tocadas, posições criadas). Repetido = mesmo
-    pedido já gravado (ou repetido no arquivo) sem valor nem fornecedor novo para atualizar."""
+                     substituir: bool) -> tuple[int, int, int, set[int]]:
+    """(inseridos, atualizados, repetidos, posições tocadas). Repetido = mesmo pedido já gravado
+    (ou repetido no arquivo) sem valor nem fornecedor novo para atualizar. As linhas já são só de
+    itens do MD (``_regra_pedidos``): nenhuma posição nasce aqui."""
     if substituir:
         db.execute(delete(PipelineOrder).where(PipelineOrder.workspace_id == ws))
-    materiais, criadas = _posicoes_para(db, ws, linhas)
+    materiais = _materiais(db, ws)
     digitais = [fingerprint_pedido(ws, ln.valores) for ln in linhas]
     existentes: dict[str, PipelineOrder] = {}
     for i in range(0, len(digitais), _LOTE):
@@ -291,7 +311,7 @@ def _aplicar_pedidos(db: Session, ws: int, carga: ImportLoad, linhas: list,
     for i in range(0, len(registros), _LOTE):
         db.execute(PipelineOrder.__table__.insert(), registros[i:i + _LOTE])
     db.flush()
-    return inseridos, atualizados, repetidos, tocados, criadas
+    return inseridos, atualizados, repetidos, tocados
 
 
 def resumo_pedidos(db: Session, workspace_id: int, tocados: set[int], hoje: date) -> dict[str, Any]:
@@ -374,26 +394,26 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
         erros = [e for e in previa["erros"] if not e["corrigido"]]
         raise _bloquear(db, carga, "Há linhas com erro; nenhuma foi aplicada. Corrija na prévia e confirme de novo.",
                         erros, previa["com_erro"])
-    ignoradas = 0
-    if plan_state == "demonstracao":
+    ignoradas = ignoradas_sem_md = 0
+    if arq.dataset == "pipeline":
+        linhas, ignoradas_sem_md = _regra_pedidos(db, carga, workspace_id, linhas)
+    elif plan_state == "demonstracao":
         linhas, ignoradas = _regra_demonstracao(db, carga, workspace_id, arq.dataset, linhas)
     db.add(carga)
     db.flush()
     carga_id = carga.public_id
-    criadas = 0
     try:
         if arq.dataset == "master_data":
             inseridas, atualizadas, tocados = _aplicar_md(db, workspace_id, linhas)
             duplicadas = 0
         elif arq.dataset == "pipeline":
-            inseridas, atualizadas, duplicadas, tocados, criadas = _aplicar_pedidos(
+            inseridas, atualizadas, duplicadas, tocados = _aplicar_pedidos(
                 db, workspace_id, carga, linhas, modo == "replace")
         else:
             inseridas, duplicadas, tocados = _aplicar_movimentos(db, arq, carga, linhas, modo == "replace")
             atualizadas = 0
-        if arq.dataset == "pipeline" and not criadas:
-            # Pedido não entra no saldo nem no cálculo: a versão dos dados só muda quando a carga
-            # criou posição nova (ela passa a aparecer na Visão geral).
+        if arq.dataset == "pipeline":
+            # Pedido não entra no saldo nem no cálculo e não cria posição: a versão não muda.
             nova = versao
         else:
             nova = db.execute(update(Workspace).where(Workspace.id == workspace_id)
@@ -404,6 +424,8 @@ def confirmar(db: Session, novo_db: Callable[[], Session], disco: Armazenamento,
         carga.estado, carga.inseridas, carga.atualizadas, carga.duplicadas = "completed", inseridas, atualizadas, duplicadas
         if ignoradas:
             carga.resumo["ignoradas_demonstracao"] = ignoradas
+        if ignoradas_sem_md:
+            carga.resumo["ignoradas_sem_md"] = ignoradas_sem_md
         carga.terminado_em, carga.data_version_depois = agora(), nova
         arq.estado = "confirmado"
         db.commit()

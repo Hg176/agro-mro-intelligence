@@ -149,7 +149,7 @@ export const TEXTOS_CARGA: Record<
     titulo: "Uma linha por pedido ainda não entregue",
     precisa: ["Código do material", "Local", "Entrega prevista", "Quantidade em aberto"],
     opcional:
-      "Opcional: número do pedido, fornecedor e valor. Pedidos não entram no saldo nem no cálculo: aparecem como aviso na ficha do material.",
+      "Opcional: número do pedido, fornecedor e valor. Só entram pedidos de itens que já estão nos dados mestres. Pedidos não entram no saldo nem no cálculo: aparecem como aviso na ficha do material.",
     concluido: "Pedidos em aberto importados",
   },
 };

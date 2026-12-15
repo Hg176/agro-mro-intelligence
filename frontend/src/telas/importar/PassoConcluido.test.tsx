@@ -35,6 +35,7 @@ describe("PassoConcluido", () => {
             valor_pedidos: "1250" as ResumoCarga["valor_estoque"],
             pedidos_sem_valor: 1,
             pedidos_atrasados: 0,
+            ignoradas_sem_md: 2,
           }}
           aoImportarMovimentos={null}
         />
@@ -42,6 +43,9 @@ describe("PassoConcluido", () => {
     );
     expect(screen.getByRole("heading", { name: "3 pedidos em 2 posições" })).toBeInTheDocument();
     expect(screen.getByText("0 atrasados")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "2 linhas de itens que não estão nos dados mestres foram ignoradas.",
+    );
     expect(screen.getByText(/não entram no saldo nem no cálculo/)).toBeInTheDocument();
   });
 

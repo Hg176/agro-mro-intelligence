@@ -812,6 +812,11 @@ export type ResumoCarga = {
    * (regra do Sander, 10/12/2026). Ausente = nenhuma ignorada.
    */
   ignoradas_demonstracao?: number;
+  /**
+   * Só na carga de Pedidos em aberto: linhas de itens que não estão nos dados mestres e não
+   * foram gravadas (decisão do Hugo, 15/12/2026). Ausente = nenhuma ignorada.
+   */
+  ignoradas_sem_md?: number;
   /** Só na carga de Pedidos em aberto: pedidos em aberto das posições tocadas, depois da carga. */
   pedidos?: number;
   /** Soma do valor dos pedidos que têm valor. null = nenhum pedido com valor. */

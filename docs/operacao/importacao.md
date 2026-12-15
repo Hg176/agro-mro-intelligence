@@ -111,12 +111,13 @@ movimento que já tinham entrado antes: o fingerprint é por arquivo + número d
   número. Reimportar não duplica; valor e fornecedor informados atualizam o pedido que já existe.
   **Substituir tudo** troca a lista inteira (o que foi entregue some): é o modo natural quando o
   ERP exporta a lista atual de pedidos em aberto.
+- **Só valem pedidos de itens que estão no MD** (decisão do Hugo, 15/12/2026), em qualquer
+  plano: os outros são ignorados e contados no recibo (`resumo.ignoradas_sem_md`). Sem MD no
+  espaço, ou nenhuma linha de item do MD: carga bloqueada, nada apagado.
 - **Não entra no saldo, na Trilha nem no motor.** Aparece só como aviso na ficha do material
-  (`pending_orders`, com "atrasado" pelo dia de `APP_DISPLAY_TIMEZONE`). A carga só sobe
-  `data_version` quando cria posição nova (pedido de SKU + Local que não existia, como nos
-  movimentos); senão a Visão geral e os casos do plano continuam valendo. A etapa "Pedidos em
-  aberto" da implantação na Visão geral é conferida no banco a cada leitura.
-- Demonstração: só valem pedidos de itens do MD (os outros são ignorados e contados no recibo).
+  (`pending_orders`, com "atrasado" pelo dia de `APP_DISPLAY_TIMEZONE`). A carga não cria
+  posição e não sobe `data_version`: a Visão geral e os casos do plano continuam valendo. A etapa
+  "Pedidos em aberto" da implantação na Visão geral é conferida no banco a cada leitura.
 
 ## 5. Visão geral (cache)
 

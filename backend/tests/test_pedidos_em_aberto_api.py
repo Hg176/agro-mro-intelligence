@@ -153,16 +153,27 @@ def test_substituir_tudo_troca_a_lista(client: TestClient, ws: int, app_engine: 
     assert [p["reference"] for p in pedidos_gravados(app_engine, ws)] == ["P-3"]
 
 
-def test_pedido_de_posicao_nova_cria_a_posicao_e_sobe_a_versao(client: TestClient, ws: int,
-                                                               app_engine: Engine) -> None:
+def test_pedido_de_item_fora_do_md_e_ignorado(client: TestClient, ws: int, app_engine: Engine) -> None:
+    """Decisão do Hugo (15/12/2026): posição só com pedido não tem cálculo; o pedido espera o MD."""
+    fora = pedidos(["000777", "2001", "20/12/2026", "1", "", "", ""])
+    # Sem MD no espaço: bloqueada, nada gravado.
+    r = confirmar(client, ws, preparar(client, ws, fora, "p.csv", "pipeline"))
+    assert r.status_code == 422 and "Importe primeiro os dados mestres" in r.json()["detail"]["message"]
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md_linhas(1)))).status_code == 202
     antes = contagens(app_engine, ws)
-    r = confirmar(client, ws, preparar(client, ws, pedidos(["000777", "2001", "20/12/2026", "1", "", "", ""]),
-                                       "p.csv", "pipeline"))
-    assert r.status_code == 202
-    depois = contagens(app_engine, ws)
-    assert depois["materials"] == antes["materials"] + 1
-    assert depois["data_version"] == antes["data_version"] + 1
-    assert depois["movements"] == 0
+    # Só linhas de fora do MD: bloqueada; e no "substituir tudo" nada é apagado.
+    assert confirmar(client, ws, preparar(client, ws, pedidos(["000001", "1001", "20/12/2026", "1", "P-1", "", ""]),
+                                          "p.csv", "pipeline")).status_code == 202
+    r = confirmar(client, ws, preparar(client, ws, fora, "p2.csv", "pipeline"), modo="replace")
+    assert r.status_code == 422 and r.json()["detail"]["message"].startswith("Nenhuma linha deste arquivo")
+    assert [p["reference"] for p in pedidos_gravados(app_engine, ws)] == ["P-1"]
+    # Misturado: as de fora são ignoradas e contadas; nenhuma posição nasce, a versão não muda.
+    misto = pedidos(["000001", "1001", "21/12/2026", "2", "P-2", "", ""], ["000777", "2001", "20/12/2026", "1", "", "", ""],
+                    ["000001", "2001", "20/12/2026", "1", "", "", ""])
+    rec = recibo(client, ws, confirmar(client, ws, preparar(client, ws, misto, "p3.csv", "pipeline")))
+    assert rec["resumo"]["ignoradas_sem_md"] == 2 and "ignoradas_demonstracao" not in rec["resumo"]
+    assert contagens(app_engine, ws) == antes
+    assert sorted(p["reference"] for p in pedidos_gravados(app_engine, ws)) == ["P-1", "P-2"]
 
 
 def test_linha_com_erro_bloqueia_tudo(client: TestClient, ws: int, app_engine: Engine) -> None:
@@ -179,11 +190,12 @@ def test_falha_no_meio_nao_grava_nada(client: TestClient, ws: int, app_engine: E
     def explode(*_a: Any, **_k: Any) -> dict:
         raise RuntimeError("falha simulada")
 
+    assert confirmar(client, ws, preparar(client, ws, csv_bytes(md_linhas(1)))).status_code == 202
     aid = preparar(client, ws, pedidos(["000001", "1001", "20/12/2026", "5", "P-1", "", ""]), "p.csv", "pipeline")
     monkeypatch.setattr(importacao_carga, "resumo_pedidos", explode)
     r = confirmar(client, ws, aid)
     assert r.status_code == 500 and r.json()["detail"]["code"] == "carga_falhou"
-    assert pedidos_gravados(app_engine, ws) == [] and contagens(app_engine, ws)["materials"] == 0
+    assert pedidos_gravados(app_engine, ws) == [] and contagens(app_engine, ws)["materials"] == 1
 
 
 def test_demonstracao_so_pedidos_dos_itens_do_md(client: TestClient, app_engine: Engine) -> None:
@@ -191,10 +203,10 @@ def test_demonstracao_so_pedidos_dos_itens_do_md(client: TestClient, app_engine:
     arquivo = pedidos(["000001", "1001", "20/12/2026", "5", "P-1", "", ""],
                       ["000099", "1001", "20/12/2026", "5", "P-9", "", ""])
     r = confirmar(client, wid, preparar(client, wid, arquivo, "p.csv", "pipeline"))
-    assert r.status_code == 422 and "importe primeiro o MD" in r.json()["detail"]["message"]
+    assert r.status_code == 422 and "Importe primeiro os dados mestres" in r.json()["detail"]["message"]
     assert confirmar(client, wid, preparar(client, wid, csv_bytes(md_linhas(2)))).status_code == 202
     rec = recibo(client, wid, confirmar(client, wid, preparar(client, wid, arquivo, "p.csv", "pipeline")))
-    assert rec["resumo"]["ignoradas_demonstracao"] == 1
+    assert rec["resumo"]["ignoradas_sem_md"] == 1
     assert [p["code"] for p in pedidos_gravados(app_engine, wid)] == ["000001"]
     assert contagens(app_engine, wid)["materials"] == 2
 

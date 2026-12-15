@@ -76,11 +76,12 @@ function ConcluidoPedidos({ resumo }: { resumo: ResumoCarga }) {
           </div>
         </div>
       </div>
-      {resumo.ignoradas_demonstracao ? (
+      {resumo.ignoradas_sem_md ? (
         <p role="note" className="mt-3 max-w-[560px] text-corpo-m text-tinta-600">
-          {plural(resumo.ignoradas_demonstracao, "linha de item", "linhas de itens")} fora da sua
-          demonstração {resumo.ignoradas_demonstracao === 1 ? "foi ignorada" : "foram ignoradas"}. A
-          demonstração mostra só os itens do seu MD.
+          {plural(resumo.ignoradas_sem_md, "linha de item", "linhas de itens")} que não{" "}
+          {resumo.ignoradas_sem_md === 1 ? "está" : "estão"} nos dados mestres{" "}
+          {resumo.ignoradas_sem_md === 1 ? "foi ignorada" : "foram ignoradas"}. Importe esses itens
+          no MD e envie os pedidos de novo.
         </p>
       ) : null}
       <p className="mt-3 max-w-[560px] text-corpo-m text-tinta-600">
