@@ -216,3 +216,46 @@ def test_desligar_google(app_engine: Engine) -> None:
     assert codigo == 0 and "Conta Google desligada" in out
     with Session(app_engine) as db:
         assert db.scalars(select(User)).one().google_sub is None
+
+
+def test_apagar_espaco_exige_o_nome_e_apaga_tudo_sem_aviso(app_engine: Engine) -> None:
+    from sqlalchemy import func
+
+    from app.models import CalculoFila, EmailOutbox
+    from app.services.autenticacao import agora_utc
+
+    with Session(app_engine) as db:
+        teste = criar_espaco(db, "Teste carga 15 mil")
+        outro = criar_espaco(db, "Espaço que fica")
+        db.commit()
+    so_teste, nos_dois = email_novo(), email_novo()
+    assert _rodar(app_engine, "criar-usuario", "--email", so_teste, "--nome", "Só teste",
+                  "--workspace-id", str(teste), "--papel", "dono", "--senha-stdin", senha=senha_nova())[0] == 0
+    assert _rodar(app_engine, "criar-usuario", "--email", nos_dois, "--nome", "Nos dois",
+                  "--workspace-id", str(outro), "--papel", "dono", "--senha-stdin", senha=senha_nova())[0] == 0
+    assert _rodar(app_engine, "adicionar-membro", "--email", nos_dois, "--workspace-id", str(teste),
+                  "--papel", "dono")[0] == 0
+    with Session(app_engine) as db:
+        db.add(CalculoFila(workspace_id=teste, kind="visao_geral", status="pronto", data_version=0,
+                           requested_at=agora_utc(), next_attempt_at=agora_utc()))
+        db.commit()
+    pasta = Path(os.environ["UPLOAD_DIR"]) / "importacoes" / str(teste)
+    pasta.mkdir(parents=True)
+    (pasta / "md.xlsx").write_bytes(b"x")
+
+    codigo, _, erro = _rodar(app_engine, "apagar-espaco", "--workspace-id", str(teste), "--confirmar-nome", "Teste")
+    assert codigo == 1 and "Nada foi apagado" in erro
+    with Session(app_engine) as db:
+        assert db.get(Workspace, teste) is not None
+
+    codigo, saida, _ = _rodar(app_engine, "apagar-espaco", "--workspace-id", str(teste),
+                              "--confirmar-nome", "Teste carga 15 mil")
+    assert codigo == 0 and "1 conta(s)" in saida
+    with Session(app_engine) as db:
+        assert db.get(Workspace, teste) is None and db.get(Workspace, outro) is not None
+        assert db.scalar(select(User).where(User.email == so_teste)) is None
+        assert db.scalar(select(User).where(User.email == nos_dois)) is not None
+        assert db.scalar(select(func.count()).select_from(CalculoFila)) == 0
+        assert db.scalar(select(func.count()).select_from(EmailOutbox)
+                         .where(EmailOutbox.kind == "demo_apagada")) == 0
+    assert not pasta.exists()

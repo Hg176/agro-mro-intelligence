@@ -75,11 +75,12 @@ def _tabelas_do_espaco() -> list[Table]:
     return list(reversed(tabelas))
 
 
-def apagar_espaco(db: Session, upload_dir: Path, ws: Workspace, *, agora: datetime) -> int:
+def apagar_espaco(db: Session, upload_dir: Path, ws: Workspace, *, agora: datetime, avisar: bool = True) -> int:
     """Apaga o espaço e as contas que ficam sem espaço. Devolve quantas contas foram apagadas.
-    Não faz commit. Os arquivos só são apagados depois do commit (``apagar_arquivos``)."""
+    Não faz commit. Os arquivos só são apagados depois do commit (``apagar_arquivos``).
+    ``avisar=False``: sem o e-mail "sua demonstração foi apagada" (comando ``apagar-espaco``)."""
     membros = list(db.scalars(select(WorkspaceMember.user_id).where(WorkspaceMember.workspace_id == ws.id)))
-    for dono in _donos(db, ws.id):
+    for dono in (_donos(db, ws.id) if avisar else []):
         fila.enfileirar(db, tipo="demo_apagada", para=dono.email, user_id=None, agora=agora,
                         dados={"nome": dono.name, "espaco": ws.name},
                         chave=f"demo_apagada:{ws.id}", expira_em=agora + timedelta(days=3))

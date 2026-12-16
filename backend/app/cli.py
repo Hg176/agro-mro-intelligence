@@ -17,6 +17,9 @@
     python -m app.cli migrar-fotos-r2 [--apagar-do-disco]   (copia as fotos do disco para o R2;
                                                               docs/operacao/fotos-r2.md)
     python -m app.cli uso-armazenamento                     (uso da cota: total e os 10 maiores)
+    python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
+                                                            (apaga o espaço inteiro, sem volta e sem
+                                                              e-mail; ex.: espaços de teste)
 
 Não existe comando de remover membro: a assinatura é por CPF e cada espaço é da própria pessoa
 (decisão do Hugo, 02/12/2026).
@@ -186,6 +189,28 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     return texto
 
 
+def apagar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    """Apaga um espaço inteiro (dados, cargas, fila, planilhas e fotos no disco). Contas que só
+    eram membros dele são apagadas junto; quem tem outro espaço fica. Sem e-mail de aviso."""
+    from app.services import demonstracao
+
+    settings = _settings()
+    if settings.FOTOS_ARMAZENAMENTO == "r2":
+        raise ErroDoComando("Com FOTOS_ARMAZENAMENTO=r2 as fotos ficariam no bucket; este comando é só para "
+                            "fotos no disco. Nada foi apagado.")
+    ws = db.scalar(select(Workspace).where(Workspace.id == args.workspace_id).with_for_update())
+    if ws is None:
+        raise ErroDoComando(f"Espaço {args.workspace_id} não encontrado.")
+    if ws.name != args.confirmar_nome:
+        raise ErroDoComando(f"Para confirmar, passe --confirmar-nome com o nome exato do espaço {ws.id}. "
+                            "Nada foi apagado.")
+    nome = ws.name
+    contas = demonstracao.apagar_espaco(db, settings.UPLOAD_DIR, ws, agora=agora_utc(), avisar=False)
+    db.commit()
+    demonstracao.apagar_arquivos(settings.UPLOAD_DIR, args.workspace_id)
+    return f"Espaço {args.workspace_id} ({nome}) apagado; {contas} conta(s) sem outro espaço apagada(s)."
+
+
 def _settings():  # noqa: ANN202
     from app.core.config import ConfigError, load_settings
 
@@ -353,6 +378,11 @@ def _parser() -> argparse.ArgumentParser:
     r2.add_argument("--apagar-do-disco", action="store_true",
                     help="depois de conferir que está no R2, apaga do disco (só com FOTOS_ARMAZENAMENTO=r2)")
     r2.set_defaults(funcao=migrar_fotos_r2)
+
+    ap = sub.add_parser("apagar-espaco", help="apaga um espaço inteiro (ex.: espaço de teste), sem volta")
+    ap.add_argument("--workspace-id", type=int, required=True)
+    ap.add_argument("--confirmar-nome", required=True, help="o nome exato do espaço (confirmação)")
+    ap.set_defaults(funcao=apagar_espaco)
 
     u = sub.add_parser("uso-armazenamento", help="uso da cota de armazenamento por espaço")
     u.set_defaults(funcao=uso_armazenamento)

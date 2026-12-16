@@ -93,6 +93,8 @@ nomes: `cut -d= -f1 .env`.
 
 ```bash
 infra/vps/dc run --rm -T api python -m app.cli criar-espaco --nome "Nome" --plano ativo
+# espaço de teste, apagado inteiro (sem volta, sem e-mail; contas só dele vão junto):
+infra/vps/dc run --rm -T --no-deps api python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
 read -rs SENHA; printf '%s' "$SENHA" | infra/vps/dc run --rm -T api python -m app.cli criar-usuario --email voce@exemplo.test --nome "Nome" --workspace-id 1 --papel dono --senha-stdin; unset SENHA
 ```
 
