@@ -15,6 +15,8 @@ recibo não consegue apontar para o arquivo de outro espaço.
   Estados: gravando, completed, blocked (linha inválida ou limite; nada aplicado), failed
   (exceção; nada aplicado). Até 100 erros guardados.
 - ``visao_geral_leituras``: cache da Visão geral por (workspace_id, data_version).
+- ``calculo_fila``: pedido de recálculo da Visão geral (migração 0011), uma linha por espaço e
+  tipo. Estados: pendente → calculando → pronto | falhou (app/services/fila_calculo.py).
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -162,3 +165,31 @@ class VisaoGeralLeitura(WorkspaceScoped, Timestamps, Base):
     calculado_em: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
     versao_calculo: Mapped[str] = mapped_column(String(80), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class CalculoFila(WorkspaceScoped, Timestamps, Base):
+    __tablename__ = "calculo_fila"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "kind"),
+        CheckConstraint("kind IN ('visao_geral')", name="kind_valido"),
+        CheckConstraint("status IN ('pendente', 'calculando', 'pronto', 'falhou')", name="status_valido"),
+        CheckConstraint("attempts >= 0", name="attempts_nao_negativo"),
+        # O serviço só procura pendentes prontos para rodar: índice parcial pequeno.
+        Index("ix_calculo_fila_pendentes", "next_attempt_at", "requested_at",
+              postgresql_where=text("status = 'pendente'")),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    # Versão dos dados (workspaces.data_version) que o pedido quer ver calculada.
+    data_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    requested_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
+    next_attempt_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    finished_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # Duração do último cálculo terminado (para medir e dimensionar a VPS).
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    # Só o nome da exceção (ex.: MemoryError), nunca a mensagem nem dados do cliente.
+    last_error: Mapped[str | None] = mapped_column(Text)

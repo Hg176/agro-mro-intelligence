@@ -786,6 +786,7 @@ O que ainda depende do Sander ou de dados reais antes de recomendação comercia
 - Cuidados: tipos (datas, decimais de quantidade e preço em BRL, texto com zeros à esquerda), concorrência (P2-OP07), migrações aditivas versionadas, **backup e ensaio de restauração antes de migrar**, `conftest` que sobrescreve `DATABASE_URL` e faz `drop_all` (AM-07: risco de apagar banco errado em teste).
 - O motor e os testes de oráculo (42 cenários, Golden Master) devem passar **idênticos** no banco novo. Diferença numérica é bug, não "tolerância".
 - Desempenho: o dashboard projeta a população inteira; N3344 já passou dos limites em alguns ensaios. Em produção isso precisa de índices, paginação no servidor e possivelmente pré-cálculo por carga.
+- **16/12/2026:** um espaço de 15,6 mil posições derrubou a API por memória (1 GB) no cálculo da Visão geral. PR #38 cortou o pico (+1,7 GB → +0,3 GB) e a Visão geral passou a ser calculada fora da API, numa **fila no Postgres** (`calculo_fila`, migração 0011, serviço `calculo` do compose, um espaço por vez, até 3 tentativas). Operação: `docs/operacao/calculo.md`.
 
 ### 15.4 Outros riscos
 

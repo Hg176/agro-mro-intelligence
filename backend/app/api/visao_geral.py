@@ -50,12 +50,28 @@ _PERIGOSOS = ("=", "+", "-", "@", "\t", "\r")
 
 async def conteudo_ou_agendar(request: Request, contexto: Contexto, tarefas: BackgroundTasks
                     ) -> tuple[dict[str, Any] | None, str]:
-    """(conteúdo, mensagem). Sem conteúdo: a mensagem "calculando" com a estimativa de tempo."""
+    """(conteúdo, mensagem). Sem conteúdo: a mensagem "calculando" com a estimativa de tempo.
+
+    Com CALCULO_NA_FILA, pede o recálculo à fila (o serviço "calculo" calcula); sem, agenda o
+    cálculo em segundo plano neste processo."""
     sm = request.app.state.sessionmaker
+    if request.app.state.settings.CALCULO_NA_FILA:
+        conteudo, posicoes, sit = await run_in_threadpool(servico.ler_ou_enfileirar, sm, contexto.workspace_id)
+        return conteudo, servico.mensagem_fila(posicoes, sit)
     conteudo, agendar, posicoes = await run_in_threadpool(servico.ler_ou_agendar, sm, contexto.workspace_id)
     if conteudo is None and agendar:
         tarefas.add_task(servico.pre_calcular, sm, contexto.workspace_id)
     return conteudo, servico.mensagem_calculando(posicoes)
+
+
+def agendar_recalculo(request: Request, tarefas: BackgroundTasks, workspace_id: int) -> None:
+    """Depois de uma carga ou mudança de regra: pede a Visão geral da versão nova (a resposta não
+    espera). Na fila, grava o pedido agora; senão, calcula em segundo plano depois de responder."""
+    sm = request.app.state.sessionmaker
+    if request.app.state.settings.CALCULO_NA_FILA:
+        servico.enfileirar_versao_atual(sm, workspace_id)
+    else:
+        tarefas.add_task(servico.pre_calcular, sm, workspace_id)
 
 
 @router.get("", responses={202: {"description": "leitura sendo calculada"}})

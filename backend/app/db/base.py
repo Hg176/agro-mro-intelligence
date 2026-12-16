@@ -17,7 +17,7 @@ from sqlalchemy import MetaData
 from sqlalchemy.engine import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from app.core.config import AppSettings, EmailWorkerSettings
+from app.core.config import AppSettings, CalculoWorkerSettings, EmailWorkerSettings
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_N_label)s",
@@ -34,7 +34,8 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-def make_engine(settings: AppSettings | EmailWorkerSettings, *, nome: str = "agro-mro-api") -> Engine:
+def make_engine(settings: AppSettings | EmailWorkerSettings | CalculoWorkerSettings, *,
+                nome: str = "agro-mro-api") -> Engine:
     """Engine da aplicação (papel agro_app).
 
     ``timezone=UTC`` na conexão: toda sessão grava e lê em UTC mesmo que o

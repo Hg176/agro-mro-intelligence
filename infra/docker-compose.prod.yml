@@ -1,11 +1,11 @@
-# Produção (VPS) do Agro MRO Intelligence: PostgreSQL + API. O Nginx roda no HOST (não no compose),
+# Produção (VPS) do Agro MRO Intelligence: PostgreSQL + API + serviço de cálculo. O Nginx roda no HOST (não no compose),
 # serve o front de /srv/agro-mro/www e faz proxy de /api/ para 127.0.0.1:8000.
 #
 # O .env fica em /srv/agro-mro/app/.env (raiz do repositório no servidor; modelo:
 # infra/vps/env.prod.example; gerado por infra/vps/gerar_env.sh). Chame SEMPRE pelo atalho:
 #
 #   infra/vps/dc ps
-#   infra/vps/dc up -d postgres api
+#   infra/vps/dc up -d postgres api calculo
 #   infra/vps/dc run --rm migrar
 #
 # (= docker compose --env-file /srv/agro-mro/app/.env -f infra/docker-compose.prod.yml -p agro-mro)
@@ -77,12 +77,13 @@ services:
       APP_DISPLAY_TIMEZONE: America/Cuiaba
       # Produção usa log JSON (docs/operacao/monitoramento.md). Não é segredo.
       LOG_FORMATO: json
-      # UM processo do uvicorn (lido pelo uvicorn; o CMD do Dockerfile não passa --workers).
-      # O pré-cálculo da Visão geral roda em BackgroundTasks dentro do processo que respondeu a
-      # carga; com um worker só, a mesma memória serve o cache de planilha da importação e não há
-      # dois processos disputando o cálculo. Antes de aumentar: mover o pré-cálculo para uma fila
-      # (decisão pendente do Hugo, docs/operacao/importacao.md).
+      # UM processo do uvicorn (lido pelo uvicorn; o CMD do Dockerfile não passa --workers): a
+      # mesma memória serve o cache de planilha da importação. O recálculo da Visão geral NÃO
+      # roda aqui: vai para a fila e o serviço "calculo" calcula (CALCULO_NA_FILA, abaixo).
       WEB_CONCURRENCY: "1"
+      # Visão geral calculada fora da API (app/services/fila_calculo.py, desde 16/12/2026): um
+      # cálculo de espaço grande (~80 s, ~0,3 GB) não derruba mais o site.
+      CALCULO_NA_FILA: "true"
       # Conta (docs/operacao/email.md). Vazias = recursos desligados (a tela Entrar esconde).
       # A API NÃO recebe a senha do SMTP (só o serviço "email").
       APP_URL_PUBLICA: ${APP_URL_PUBLICA:-}
@@ -115,6 +116,43 @@ services:
       - no-new-privileges:true
     mem_limit: 1g
     pids_limit: 256
+    networks: [agro]
+    logging: *logging
+
+  # Serviço de cálculo da Visão geral (app/calculo/worker.py). Mesma imagem da API, outro
+  # comando. Calcula UM espaço por vez, na ordem dos pedidos: a memória é a de um cálculo (pico
+  # medido +0,3 GB com 15,6 mil posições), por mais clientes que importem juntos. Se ficar sem
+  # memória, só este contêiner reinicia (o site segue no ar) e o pedido é retomado (até 3
+  # tentativas). Ver docs/operacao/calculo.md.
+  calculo:
+    image: agro-mro-api:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Só o banco (agro_app) e os logs: sem SMTP, Google ou R2.
+    environment:
+      APP_ENV: prod
+      DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL no .env}
+      LOG_FORMATO: json
+    command: ["python", "-m", "app.calculo.worker"]
+    # docker stop: espera o cálculo em andamento terminar (um espaço grande leva ~80 s).
+    stop_grace_period: 120s
+    # Vivo = gravou /tmp/agro-calculo-vivo nos últimos 60 s (uma thread grava a cada 10 s).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/agro-calculo-vivo') < 60 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1536m
+    pids_limit: 64
     networks: [agro]
     logging: *logging
 

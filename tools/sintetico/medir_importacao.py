@@ -46,7 +46,7 @@ from app.services.autenticacao import agora_utc, criar_sessao  # noqa: E402
 from tools.sintetico.gerar_planilhas import gerar  # noqa: E402
 
 API = "/api/v1/importacao"
-TABELAS = ("visao_geral_leituras", "movements", "import_file_corrections", "planning_parameters",
+TABELAS = ("calculo_fila", "visao_geral_leituras", "movements", "import_file_corrections", "planning_parameters",
            "material_master_data", "material_images", "materials", "import_loads", "import_column_mappings",
            "import_files", "workspace_members")
 
@@ -170,7 +170,7 @@ def main() -> None:
     app = create_app()
     # No TestClient a tarefa em segundo plano roda antes de a chamada voltar: desligada aqui para a
     # confirmação medir só a resposta; o pré-cálculo é medido à parte.
-    rota_importacao.agendar_visao_geral = lambda *_a, **_k: None
+    rota_importacao.agendar_recalculo = lambda *_a, **_k: None
     resultados = []
     with TestClient(app):  # sobe o lifespan (engine) para preparar e limpar
         for i in range(a.execucoes):

@@ -34,12 +34,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Contexto, exigir, workspace_atual
 from app.api.upload import ler_arquivo
+from app.api.visao_geral import agendar_recalculo
 from app.db.base import get_db
 from app.importacao.leitor import LIMITE_BYTES
 from app.services import cota
 from app.services import importacao as servico
 from app.services import importacao_carga as carga
-from app.services import visao_geral
 from app.services.imagens_material import Armazenamento
 from app.services.importacao import ErroImportacao
 
@@ -177,12 +177,8 @@ def confirmar(arquivo_id: str, corpo: ConfirmarIn, request: Request, contexto: I
         db.rollback()
     # A Visão geral da versão nova é calculada depois da resposta (o recibo não espera por ela).
     # Pedidos não mudam a versão: se já há leitura dela, o pré-cálculo não faz nada.
-    agendar_visao_geral(tarefas, request.app.state.sessionmaker, contexto.workspace_id)
+    agendar_recalculo(request, tarefas, contexto.workspace_id)
     return {"carga_id": carga_id}
-
-
-def agendar_visao_geral(tarefas: BackgroundTasks, novo_db: Any, workspace_id: int) -> None:
-    tarefas.add_task(visao_geral.pre_calcular, novo_db, workspace_id)
 
 
 @router.get("/cargas/{carga_id}")

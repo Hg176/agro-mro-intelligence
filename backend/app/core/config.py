@@ -150,6 +150,10 @@ class AppSettings(_Base):
     R2_FOTOS_BUCKET: str = "agro-mro-fotos"
     R2_FOTOS_CHAVE_ID: str | None = None
     R2_FOTOS_CHAVE_SECRETA: SecretStr | None = None
+    # Onde a Visão geral é recalculada (app/services/fila_calculo.py). False (PC e testes): na
+    # própria API, em segundo plano. True (produção): a API só põe o pedido na fila do Postgres e
+    # o serviço "calculo" (python -m app.calculo.worker) calcula, um espaço por vez.
+    CALCULO_NA_FILA: bool = False
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -312,6 +316,23 @@ class EmailWorkerSettings(_Base):
         return make_url(self.DATABASE_URL.get_secret_value())
 
 
+class CalculoWorkerSettings(_Base):
+    """Serviço "calculo" (app/calculo/worker.py): só o banco e os logs."""
+    DATABASE_URL: SecretStr
+    # Segundos entre buscas na fila quando ela está vazia.
+    CALCULO_INTERVALO_S: float = Field(default=2.0, ge=0.5, le=60)
+    LOG_FORMATO: Literal["texto", "json"] = "texto"
+    LOG_NIVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def valida_url(cls, value: SecretStr) -> SecretStr:
+        return _check_database_url(value)
+
+    def database_url(self) -> URL:
+        return make_url(self.DATABASE_URL.get_secret_value())
+
+
 class MigrationSettings(_Base):
     DATABASE_URL_MIGRATIONS: SecretStr
 
@@ -356,6 +377,14 @@ def load_email_worker_settings() -> EmailWorkerSettings:
         return EmailWorkerSettings()  # type: ignore[call-arg]
     except ValidationError as exc:
         raise ConfigError(_format("worker de e-mail", exc)) from None
+
+
+def load_calculo_worker_settings() -> CalculoWorkerSettings:
+    """Lê e valida a configuração do serviço de cálculo. Falha com ``ConfigError`` sem segredo."""
+    try:
+        return CalculoWorkerSettings()  # type: ignore[call-arg]
+    except ValidationError as exc:
+        raise ConfigError(_format("serviço de cálculo", exc)) from None
 
 
 def load_migration_settings() -> MigrationSettings:

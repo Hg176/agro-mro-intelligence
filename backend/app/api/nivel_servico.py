@@ -27,10 +27,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.deps import Contexto, exigir, relogio, workspace_atual
-from app.api.visao_geral import conteudo_ou_agendar
+from app.api.visao_geral import agendar_recalculo, conteudo_ou_agendar
 from app.db.base import get_db
 from app.services import nivel_servico as servico
-from app.services import visao_geral
 
 router = APIRouter(prefix="/nivel-servico", tags=["nivel-servico"])
 
@@ -106,7 +105,7 @@ def _escrever(request: Request, contexto: Contexto, db: Session, tarefas: Backgr
     except (servico.CasoNaoEncontrado, servico.MetaInvalida, servico.VersaoMudou) as exc:
         db.rollback()
         raise _http(exc) from None
-    tarefas.add_task(visao_geral.pre_calcular, request.app.state.sessionmaker, contexto.workspace_id)
+    agendar_recalculo(request, tarefas, contexto.workspace_id)
     try:
         return servico.ler(db, contexto.workspace_id, None)
     finally:
