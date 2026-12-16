@@ -177,6 +177,19 @@ def test_cache_por_versao_dos_dados(app_engine: Engine, monkeypatch: pytest.Monk
                             {"w": ws}).scalars().all() == [1]
 
 
+def test_leituras_guardadas_sem_a_ficha_completa(app_engine: Engine) -> None:
+    """Regressão (16/12/2026): guardar a ficha completa (read/sheet) de cada posição até o fim
+    estourava o limite de memória da API num espaço de 15,6 mil posições."""
+    ws, _ = semear(app_engine)
+    with Session(app_engine) as db:
+        from app.services.analise_material import carregar_populacao
+        leituras = visao_geral.ler_posicoes(carregar_populacao(db, ws))
+        db.rollback()
+    assert leituras and all(lp.read is None for lp in leituras)
+    assert all(lp.sheet is None or set(lp.sheet) == {"classification_view"} for lp in leituras)
+    assert any(lp.context.movements for lp in leituras)
+
+
 def test_populacoes_de_espacos_nao_se_misturam(app_engine: Engine) -> None:
     ws, _ = semear(app_engine)
     with Session(app_engine) as db:
