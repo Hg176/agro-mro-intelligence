@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { http, HttpResponse } from "msw";
 
+import { DICAS } from "./PreparandoVisao";
 import { INTERVALO_VISAO_CALCULANDO_MS } from "@/api/hooks";
 import type { ConclusaoVisaoGeral, Decimal } from "@/api/tipos";
 import { VISAO_GERAL } from "@/mocks/dados/visaoGeral";
@@ -256,6 +257,8 @@ describe("Visão geral: movimentos e leitura sendo calculada", () => {
       // Sem porcentagem nem contagem regressiva.
       expect(within(preparo).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
       expect(preparo).not.toHaveTextContent("%");
+      // Uma dica sobre a Visão geral enquanto espera.
+      expect(within(preparo).getByText(DICAS[0])).toBeInTheDocument();
       await vi.advanceTimersByTimeAsync(INTERVALO_VISAO_CALCULANDO_MS + 100);
       expect(await within(preparo).findByText("Calculando os indicadores")).toBeInTheDocument();
       await vi.advanceTimersByTimeAsync(INTERVALO_VISAO_CALCULANDO_MS + 100);

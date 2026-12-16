@@ -300,6 +300,9 @@
   --animate-deslizar: deslizar 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; /* barra sem % */
   --animate-varrer: varrer 1.8s ease-in-out infinite; /* faixa que lê a planilha */
   --animate-flutuar: flutuar 1.2s ease-in-out infinite; /* seta de envio */
+  --animate-montar: montar 2.4s ease-in-out infinite; /* barras do gráfico do preparo */
+  --animate-dica: dica 0.6s ease-out both; /* dica que troca no preparo */
+  --animate-acender: acender 4.2s ease-in-out infinite; /* cartões do preparo, em cascata */
 
   @keyframes entrada {
     from {
@@ -367,6 +370,34 @@
   @keyframes flutuar {
     50% {
       transform: translateY(-4px);
+    }
+  }
+  @keyframes montar {
+    0%,
+    100% {
+      transform: scaleY(0.35);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes acender {
+    0%,
+    40%,
+    100% {
+      opacity: 0.55;
+    }
+    15%,
+    22% {
+      opacity: 1;
+      background-color: var(--verde-50);
+      border-color: var(--verde-100);
+    }
+  }
+  @keyframes dica {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
     }
   }
   @keyframes crescer {

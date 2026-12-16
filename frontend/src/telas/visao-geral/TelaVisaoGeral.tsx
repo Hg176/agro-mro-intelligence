@@ -193,9 +193,37 @@ function Carregando() {
   );
 }
 
+/** Passo da cascata: cada cartão acende 0,6 s depois do anterior (7 cartões = 4,2 s). */
+const PASSO_CASCATA_S = 0.6;
+
 /**
- * A API está calculando a leitura com os dados novos (202): o cartão de preparo (etapas, barra e
- * texto da API) e, esmaecido, o esqueleto dos cartões que vão aparecer.
+ * Cartão vazio que acende na sua vez, como se a tela fosse sendo montada (decorativo). Parado
+ * quando o sistema pede menos movimento ou quando o cálculo falhou.
+ */
+function CartaoMontando({
+  ordem,
+  parado,
+  className,
+}: {
+  ordem: number;
+  parado: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border border-borda bg-borda/60 opacity-55",
+        !parado && "motion-safe:animate-acender",
+        className,
+      )}
+      style={{ animationDelay: `${ordem * PASSO_CASCATA_S}s` }}
+    />
+  );
+}
+
+/**
+ * A API está calculando a leitura com os dados novos (202): o cartão de preparo (gráfico,
+ * etapas, barra, dica e texto da API) e os cartões que vão aparecer acendendo em cascata.
  */
 function Calculando({ aviso }: { aviso: VisaoGeralCalculando }) {
   const grupos: [string, number, string][] = [
@@ -203,26 +231,28 @@ function Calculando({ aviso }: { aviso: VisaoGeralCalculando }) {
     ["Saúde do estoque", 2, "flex-[2_1_420px]"],
     ["Movimento no período", 1, "flex-[1_1_220px]"],
   ];
+  const parado = aviso.etapa === "falhou";
+  let ordem = 0;
   return (
     <>
       <CabecalhoPagina rotulo={ROTULO} titulo={TITULO} />
       <PreparandoVisao aviso={aviso} />
-      <div aria-hidden="true" className="flex flex-col gap-7 opacity-60">
+      <div aria-hidden="true" className="flex flex-col gap-7">
         <div className="flex flex-wrap gap-5">
           {grupos.map(([titulo, cartoes, largura]) => (
             <div key={titulo} className={cn("flex flex-col gap-3", largura)}>
               <span className="text-rotulo uppercase text-tinta-500">{titulo}</span>
               <div className="flex gap-3">
                 {Array.from({ length: cartoes }, (_, k) => (
-                  <Esqueleto key={k} className="h-36 flex-1 rounded-xl" />
+                  <CartaoMontando key={k} ordem={ordem++} parado={parado} className="h-36 flex-1" />
                 ))}
               </div>
             </div>
           ))}
         </div>
         <div className="flex gap-5">
-          <Esqueleto className="h-[320px] flex-[2] rounded-xl" />
-          <Esqueleto className="h-[320px] flex-1 rounded-xl" />
+          <CartaoMontando ordem={ordem++} parado={parado} className="h-[320px] flex-[2]" />
+          <CartaoMontando ordem={ordem++} parado={parado} className="h-[320px] flex-1" />
         </div>
       </div>
     </>

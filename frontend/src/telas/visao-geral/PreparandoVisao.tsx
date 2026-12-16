@@ -48,6 +48,66 @@ function useSegundosCalculando(aviso: VisaoGeralCalculando): number {
   return calculandoAgora ? segundos : 0;
 }
 
+/**
+ * Gráfico desenhado que "se monta": barras subindo e descendo devagar, em tempos diferentes.
+ * Decorativo (aria-hidden), no mesmo traço da planilha da importação.
+ */
+function GraficoMontando({ parado }: { parado: boolean }) {
+  const barras: [number, string][] = [
+    [0.55, "0s"],
+    [0.85, "0.3s"],
+    [0.4, "0.6s"],
+    [1, "0.9s"],
+  ];
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-[76px] w-[64px] shrink-0 flex-col overflow-hidden rounded-[10px] border border-borda bg-branco shadow-sm"
+    >
+      <div className="h-3 bg-verde-700" />
+      <div className="flex flex-1 items-end gap-[5px] px-2 pb-2">
+        {barras.map(([altura, atraso], i) => (
+          <span
+            key={i}
+            className={cn(
+              "w-full origin-bottom rounded-t-[3px]",
+              i === 3 ? "bg-ouro-600" : "bg-verde-500",
+              !parado && "motion-safe:animate-montar",
+            )}
+            style={{ height: `${altura * 100}%`, animationDelay: atraso }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** O que a pessoa vai encontrar na Visão geral: a espera ensina algo, sem pressa. */
+export const DICAS = [
+  "Em “O que resolver primeiro” ficam os itens que pedem atenção antes dos outros.",
+  "“Abaixo do ponto de pedido” mostra quantas posições já pedem reposição.",
+  "“Parado há +180 dias” mostra o dinheiro em itens sem saída há mais de seis meses.",
+  "A matriz ABC × PQR cruza o valor de consumo de cada item com a frequência com que ele sai.",
+  "Em Materiais, cada item abre a ficha com fotos e a análise do consumo.",
+] as const;
+export const TROCA_DICA_MS = 8000;
+
+function Dica() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setI((n) => (n + 1) % DICAS.length), TROCA_DICA_MS);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <p className="m-0 flex gap-2 rounded-lg bg-verde-50 px-4 py-3 text-corpo-s text-tinta-600">
+      <span className="shrink-0 font-semibold text-verde-800">Enquanto isso:</span>
+      <span key={i} className="motion-safe:animate-dica">
+        {DICAS[i]}
+      </span>
+    </p>
+  );
+}
+
 type Passo = { rotulo: string; estado: "feito" | "atual" | "depois" };
 
 function Etapas({ passos }: { passos: Passo[] }) {
@@ -108,13 +168,16 @@ export function PreparandoVisao({ aviso }: { aviso: VisaoGeralCalculando }) {
       aria-label="Preparando a sua visão geral"
       className="flex flex-col gap-5 rounded-xl border border-borda bg-branco px-7 py-6"
     >
-      <div className="flex flex-col gap-1.5">
-        <h2 className="m-0 text-titulo-s font-semibold text-tinta-900">
-          {falhou ? "Não deu para preparar agora" : "Preparando a sua visão geral"}
-        </h2>
-        <p role="status" aria-live="polite" className="m-0 text-corpo-m text-tinta-600">
-          {aviso.message}
-        </p>
+      <div className="flex items-center gap-5">
+        <GraficoMontando parado={falhou} />
+        <div className="flex flex-col gap-1.5">
+          <h2 className="m-0 text-titulo-s font-semibold text-tinta-900">
+            {falhou ? "Não deu para preparar agora" : "Preparando a sua visão geral"}
+          </h2>
+          <p role="status" aria-live="polite" className="m-0 text-corpo-m text-tinta-600">
+            {aviso.message}
+          </p>
+        </div>
       </div>
 
       {!falhou && <Etapas passos={passos} />}
@@ -136,6 +199,8 @@ export function PreparandoVisao({ aviso }: { aviso: VisaoGeralCalculando }) {
           )}
         </div>
       )}
+
+      {!falhou && <Dica />}
 
       <p className="m-0 text-xs leading-4 text-tinta-500">
         {falhou
