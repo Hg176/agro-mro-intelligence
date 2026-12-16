@@ -1,12 +1,14 @@
 /**
  * "Preparando a sua visão geral": o que aparece entre a carga e a Visão geral pronta (API 202).
  *
- * Calmo de propósito (leis de Doherty, Zeigarnik e pico-fim): três etapas com a atual marcada,
- * uma barra fina que anda devagar e nunca chega ao fim antes da hora, e nenhum número de
- * porcentagem ou contagem regressiva (que deixam a pessoa olhando o relógio). O texto vem da API.
+ * Calmo de propósito (leis de Doherty, Zeigarnik e pico-fim): três etapas com a atual marcada e
+ * uma trilha de quatro trechos que se completam em saltos, com o trecho atual brilhando de leve.
+ * Nada rasteja: uma barra contínua e lenta convida a ficar olhando e parece demorar mais. Sem
+ * porcentagem nem contagem regressiva. O primeiro trecho fecha cedo (sensação de avanço logo no
+ * começo) e o último fica "Montando os indicadores" até a tela trocar sozinha.
  *
- * A barra é só uma indicação visual de tempo: tempo que já passou (o "decorrido_s" da API, quando
- * vem, mais o relógio da tela) sobre a estimativa da API. Não é cálculo do estoque.
+ * Os trechos são só indicação visual de tempo: tempo que já passou (o "decorrido_s" da API,
+ * quando vem, mais o relógio da tela) sobre a estimativa da API. Não é cálculo do estoque.
  * Tudo que se move usa motion-safe: com "reduzir movimento", nada anda e o texto continua.
  */
 import { Check } from "lucide-react";
@@ -15,12 +17,21 @@ import { useEffect, useState } from "react";
 import type { VisaoGeralCalculando } from "@/api/tipos";
 import { cn } from "@/lib/utils";
 
-/** Até a estimativa, a barra vai a 90%; depois, chega devagar perto de 97% e para ali. */
-export function fracaoDaBarra(decorrido: number, estimativa: number): number {
-  const est = Math.max(estimativa, 1);
-  const t = Math.max(decorrido, 0);
-  if (t <= est) return 0.04 + 0.86 * (1 - (1 - t / est) ** 2); // começa rápido, desacelera
-  return 0.9 + 0.07 * (1 - Math.exp(-(t - est) / est));
+/** Trechos da trilha, na ordem em que o cálculo trabalha. */
+export const TRECHOS = [
+  "Lendo os dados",
+  "Classificando os materiais",
+  "Calculando estoque de segurança e ponto de pedido",
+  "Montando os indicadores",
+] as const;
+
+/** Fração da estimativa em que cada trecho fecha (o último só fecha quando a tela fica pronta). */
+const FECHA_EM = [0.1, 0.45, 0.8];
+
+/** Índice do trecho atual (0 a 3) pelo tempo que passou sobre a estimativa. */
+export function trechoAtual(decorrido: number, estimativa: number): number {
+  const f = Math.max(decorrido, 0) / Math.max(estimativa, 1);
+  return FECHA_EM.filter((limite) => f >= limite).length;
 }
 
 /**
@@ -147,6 +158,38 @@ function Etapas({ passos }: { passos: Passo[] }) {
   );
 }
 
+/**
+ * Quatro trechos: os feitos cheios (crescem rápido ao fechar), o atual com brilho leve, os
+ * próximos vazios. Na fila (atual null), todos vazios e o texto diz que aguarda a vez.
+ */
+function Trilha({ atual }: { atual: number | null }) {
+  const texto = atual === null ? "Aguardando a vez na fila" : TRECHOS[atual];
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="progressbar"
+        aria-label="Preparo da visão geral"
+        aria-valuetext={texto}
+        className="flex w-full gap-1.5"
+      >
+        {TRECHOS.map((t, i) => (
+          <div key={t} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-verde-50">
+            {atual !== null && i < atual && (
+              <div className="h-full origin-left rounded-full bg-verde-700 motion-safe:animate-crescer" />
+            )}
+            {atual === i && (
+              <div className="h-full rounded-full bg-verde-100 motion-safe:brilho-skeleton" />
+            )}
+          </div>
+        ))}
+      </div>
+      <p key={texto} className="m-0 text-xs leading-4 text-tinta-600 motion-safe:animate-dica">
+        {texto}…
+      </p>
+    </div>
+  );
+}
+
 export function PreparandoVisao({ aviso }: { aviso: VisaoGeralCalculando }) {
   const etapa = aviso.etapa ?? "calculando";
   const segundos = useSegundosCalculando(aviso);
@@ -159,8 +202,7 @@ export function PreparandoVisao({ aviso }: { aviso: VisaoGeralCalculando }) {
     { rotulo: naFila ? "Na fila" : "Calculando os indicadores", estado: "atual" },
     { rotulo: "Visão geral pronta", estado: "depois" },
   ];
-  const fracao =
-    estimativa !== null && !naFila && !falhou ? fracaoDaBarra(segundos, estimativa) : null;
+  const atual = estimativa !== null ? trechoAtual(segundos, estimativa) : 0;
   const passouDaConta = estimativa !== null && !naFila && segundos > estimativa * 1.3;
 
   return (
@@ -182,23 +224,7 @@ export function PreparandoVisao({ aviso }: { aviso: VisaoGeralCalculando }) {
 
       {!falhou && <Etapas passos={passos} />}
 
-      {!falhou && (
-        <div
-          role="progressbar"
-          aria-label="Preparo da visão geral"
-          aria-valuetext={naFila ? "Aguardando a vez na fila" : "Calculando os indicadores"}
-          className="relative h-1.5 w-full overflow-hidden rounded-full bg-verde-50"
-        >
-          {fracao !== null ? (
-            <div
-              className="h-full rounded-full bg-verde-700 motion-safe:transition-[width] motion-safe:duration-1000 motion-safe:ease-linear"
-              style={{ width: `${Math.round(fracao * 1000) / 10}%` }}
-            />
-          ) : (
-            <div className="absolute inset-y-0 left-0 w-1/4 rounded-full bg-verde-500/60 motion-safe:animate-deslizar motion-reduce:w-full motion-reduce:opacity-30" />
-          )}
-        </div>
-      )}
+      {!falhou && <Trilha atual={naFila ? null : atual} />}
 
       {!falhou && <Dica />}
 

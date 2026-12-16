@@ -29,8 +29,9 @@ nada novo para instalar, vigiar, fazer backup ou pagar; o volume é pequeno.
   na frente". Só a contagem: nada de outro espaço aparece.
 - Desde o PR #42 o 202 traz também `etapa` (`fila` | `calculando` | `falhou`), `a_frente`,
   `estimativa_s` e `decorrido_s` (segundos desde o início do cálculo, só na fila). A tela usa isso
-  no cartão "Preparando a sua visão geral": três etapas e uma barra fina que chega a 90% na
-  estimativa e depois sobe devagar, sem porcentagem nem contagem regressiva. No mock:
+  no cartão "Preparando a sua visão geral": três etapas e uma trilha de quatro trechos que fecham
+  em saltos (10%, 45% e 80% da estimativa; o último fica até a tela trocar), sem porcentagem nem
+  contagem regressiva. No mock:
   `?visao=fila` e `?visao=lento`.
 - Falha (exceção) ou serviço morto no meio: tenta de novo em 1 e 5 min, no máximo 3 tentativas;
   depois `falhou` e a tela diz "Não conseguimos calcular… fale com o suporte". Um pedido novo

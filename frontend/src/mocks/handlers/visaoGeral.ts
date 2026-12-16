@@ -4,7 +4,7 @@
  * - ?visao=calculando → 202 { estado: "calculando" } na 1ª leitura (como logo depois de uma
  *   carga) e a Visão geral nas seguintes;
  * - ?visao=fila → 202 na fila (1 espaço na frente), depois calculando, depois a Visão geral;
- * - ?visao=lento → 202 calculando sempre (para ver a barra andar no navegador).
+ * - ?visao=lento → 202 calculando sempre, estimativa de 24 s (para ver a trilha andar).
  */
 import { http, HttpResponse } from "msw";
 
@@ -60,7 +60,14 @@ export const handlersVisaoGeral = [
       );
     }
     if (cenarioVisao() === "lento") {
-      return HttpResponse.json<VisaoGeralCalculando>(CALCULANDO_GRANDE, { status: 202 });
+      return HttpResponse.json<VisaoGeralCalculando>(
+        {
+          ...CALCULANDO_GRANDE,
+          message: "Calculando a sua visão geral, leva cerca de 25 segundos.",
+          estimativa_s: 24,
+        },
+        { status: 202 },
+      );
     }
     if (cenarioVisao() === "fila" && leiturasCalculando < 2) {
       leiturasCalculando += 1;
