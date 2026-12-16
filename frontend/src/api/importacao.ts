@@ -16,6 +16,14 @@ import type {
 
 /** Upload pode demorar mais que uma leitura comum (até 15 MB). */
 const TIMEOUT_UPLOAD_MS = 120_000;
+/**
+ * Prévia, correção e confirmação: a API faz UM trabalho pesado por vez (até 20 s esperando o de
+ * outra pessoa, ESPERA_PESADO_SEGUNDOS) e depois o seu (~15 s numa planilha de 15 mil linhas).
+ * Com o tempo padrão de 20 s, uma confirmação que esperou na fila virava "não sabemos se foi
+ * gravada" mesmo tendo gravado (teste de carga de 16/12/2026). Abaixo do proxy_read_timeout do
+ * Nginx (120 s).
+ */
+export const TIMEOUT_TRABALHO_PESADO_MS = 90_000;
 
 /** GET /api/v1/importacao — conclusão, abas disponíveis e histórico de cargas. */
 export function obterPainelImportacao(sinal?: AbortSignal): Promise<PainelImportacao> {
@@ -63,6 +71,7 @@ export function gerarPrevia(
   return request<PreviaImportacao>(`/importacao/arquivos/${encodeURIComponent(arquivoId)}/previa`, {
     metodo: "POST",
     corpo: { mapeamento, lembrar },
+    timeoutMs: TIMEOUT_TRABALHO_PESADO_MS,
   });
 }
 
@@ -76,7 +85,7 @@ export function corrigirLinha(
 ): Promise<PreviaImportacao> {
   return request<PreviaImportacao>(
     `/importacao/arquivos/${encodeURIComponent(arquivoId)}/correcoes`,
-    { metodo: "PUT", corpo: correcao },
+    { metodo: "PUT", corpo: correcao, timeoutMs: TIMEOUT_TRABALHO_PESADO_MS },
   );
 }
 
@@ -90,7 +99,7 @@ export function confirmarImportacao(
 ): Promise<{ carga_id: string }> {
   return request<{ carga_id: string }>(
     `/importacao/arquivos/${encodeURIComponent(arquivoId)}/confirmar`,
-    { metodo: "POST", corpo: { modo } },
+    { metodo: "POST", corpo: { modo }, timeoutMs: TIMEOUT_TRABALHO_PESADO_MS },
   );
 }
 
