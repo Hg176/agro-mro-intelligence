@@ -46,11 +46,17 @@ infra/vps/dc ps calculo                      # Up (healthy)
 infra/vps/dc logs --since 1h calculo         # "visão geral calculada" com duracao_ms
 ```
 
-Fila agora (só contagens, sem dado de cliente):
+Fila e memória agora (ids de espaço, estados e tempos; nenhum dado de cliente):
 
 ```
-infra/vps/dc exec -T postgres psql -U "$(grep ^POSTGRES_USER= .env | cut -d= -f2)" -d agro_mro -c \
-  "SELECT status, count(*), max(duration_ms) AS maior_ms FROM calculo_fila GROUP BY status"
+infra/vps/fila_calculo.sh              # uma vez
+watch -n 3 infra/vps/fila_calculo.sh   # acompanhando (Ctrl+C para sair)
+```
+
+Espaço de teste (ex.: teste de carga) apagado inteiro, sem e-mail, confirmando pelo nome:
+
+```
+infra/vps/dc run --rm -T --no-deps api python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
 ```
 
 O `deploy.sh` sobe `postgres api calculo`. O `docker stop` espera até 120 s o cálculo em
