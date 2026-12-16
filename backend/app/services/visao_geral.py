@@ -30,6 +30,7 @@ import logging
 import statistics
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -43,7 +44,7 @@ from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
 from app.services.imagens_material import para_api
 from app.services.importacao import agora, iso_utc
-from app.services.leitura_posicoes import LeituraPosicao, ler_posicoes
+from app.services.leitura_posicoes import LeituraPosicao, ler_posicao
 
 LOG = logging.getLogger("agro_mro.visao_geral")
 TRAVA_VISAO_GERAL = 7102
@@ -323,6 +324,41 @@ def _capas(db: Session, workspace_id: int, ids: list[int]) -> dict[int, dict]:
     fotos = db.scalars(select(MaterialImage).where(MaterialImage.workspace_id == workspace_id,
                                                    MaterialImage.material_id.in_(ids), MaterialImage.position == 1))
     return {f.material_id: {"image_id": f.id, "thumb_url": para_api(f)["thumb_url"]} for f in fotos}
+
+
+@dataclass(frozen=True)
+class _ContextoResumo:
+    """O pouco do contexto da análise que a Visão geral usa (período e sentido dos movimentos)."""
+    period: dict | None
+    movements: tuple
+    exclusions: tuple
+
+
+@dataclass(frozen=True)
+class _Movimento:
+    direction: str | None
+
+
+def _enxuta(lp: LeituraPosicao) -> LeituraPosicao:
+    """A leitura sem as cópias completas do cálculo (read, sheet e série do contexto).
+
+    Cada ficha completa tem dezenas de KB de cópias; guardar todas até o fim do cálculo
+    estourava a memória da API em espaços grandes (15,6 mil posições = uns 1,7 GB, acima do
+    limite de 1 GB do contêiner: a tarefa era morta e a tela ficava em "calculando").
+    Fica só o que montar/linha_excel/registro leem."""
+    eff = lp.sheet["classification_view"]["effective"] if lp.sheet else None
+    ctx = lp.context
+    lp.context = _ContextoResumo(ctx.period, tuple(_Movimento(getattr(m, "direction", None)) for m in ctx.movements),
+                                 (True,) * len(ctx.exclusions))
+    lp.read = None
+    lp.sheet = {"classification_view": {"effective": eff}} if eff is not None else None
+    return lp
+
+
+def ler_posicoes(pop) -> list[LeituraPosicao]:
+    """Uma leitura enxuta por posição, uma de cada vez: a ficha completa de uma posição
+    é solta antes de ler a próxima."""
+    return [_enxuta(ler_posicao(pop, m)) for m in pop.materials]
 
 
 def calcular(db: Session, workspace_id: int) -> tuple[int, dict[str, Any]]:
