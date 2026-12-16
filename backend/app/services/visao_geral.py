@@ -475,6 +475,30 @@ def mensagem_fila(posicoes: int, sit: fila_calculo.Situacao) -> str:
     return mensagem_calculando(posicoes)
 
 
+def segundos_estimados(posicoes: int) -> int:
+    """Estimativa do cálculo em segundos (a mesma da mensagem), para a barra de progresso da tela."""
+    return max(1, round(posicoes * MS_POR_POSICAO / 1000))
+
+
+def aviso_calculando(posicoes: int, sit: fila_calculo.Situacao | None, *, agora_: datetime) -> dict[str, Any]:
+    """Corpo do 202: a mensagem e, para a barra de progresso, a etapa (fila, calculando ou
+    falhou), quantos espaços estão na frente, a estimativa e quanto já passou do cálculo (só
+    números de tempo e contagem: nada de outro espaço). Sem fila (``sit`` None), só calculando."""
+    if sit is None:
+        etapa, a_frente, decorrido = "calculando", 0, None
+        mensagem = mensagem_calculando(posicoes)
+    else:
+        mensagem = mensagem_fila(posicoes, sit)
+        etapa = {"falhou": "falhou", "pendente": "fila" if sit.a_frente > 0 else "calculando"}.get(
+            sit.estado or "", "calculando")
+        a_frente = sit.a_frente if etapa == "fila" else 0
+        decorrido = None
+        if etapa == "calculando" and sit.iniciado_em is not None:
+            decorrido = max(0, int((agora_ - sit.iniciado_em).total_seconds()))
+    return {"estado": "calculando", "message": mensagem, "etapa": etapa, "a_frente": a_frente,
+            "estimativa_s": segundos_estimados(posicoes), "decorrido_s": decorrido}
+
+
 def ler_ou_enfileirar(novo_db: Callable[[], Session], workspace_id: int
                       ) -> tuple[dict[str, Any] | None, int, fila_calculo.Situacao]:
     """Modo fila (CALCULO_NA_FILA): (conteúdo, posições, situação do pedido). Sem leitura da

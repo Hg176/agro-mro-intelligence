@@ -524,9 +524,19 @@ export type EtapaImplantacao = {
 
 /**
  * GET /api/v1/visao-geral enquanto a leitura da versão atual dos dados é calculada em segundo
- * plano (logo depois de uma carga): HTTP 202. A tela mostra a mensagem e consulta de novo.
+ * plano (logo depois de uma carga): HTTP 202. A tela mostra a mensagem e o progresso e consulta
+ * de novo. etapa: "fila" (outros espaços na frente), "calculando" ou "falhou" (tenta de novo
+ * sozinho); estimativa_s e decorrido_s (só calculando na fila) movem a barra. Campos opcionais:
+ * uma API antiga manda só estado e message.
  */
-export type VisaoGeralCalculando = { estado: "calculando"; message: string };
+export type VisaoGeralCalculando = {
+  estado: "calculando";
+  message: string;
+  etapa?: "fila" | "calculando" | "falhou";
+  a_frente?: number;
+  estimativa_s?: number;
+  decorrido_s?: number | null;
+};
 
 /**
  * Resposta 200 de GET /api/v1/visao-geral (app/api/visao_geral.py; versão enxuta de

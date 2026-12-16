@@ -1,8 +1,10 @@
 """Visão geral do espaço (app.services.visao_geral). Formato: VisaoGeral de frontend/src/api/tipos.ts.
 
 GET /api/v1/visao-geral         qualquer membro lê. 200 VisaoGeral quando a leitura da versão atual
-                                dos dados está pronta; 202 {"estado": "calculando", "message"}
-                                enquanto é calculada em segundo plano (a tela consulta de novo).
+                                dos dados está pronta; 202 {"estado": "calculando", "message",
+                                "etapa", "a_frente", "estimativa_s", "decorrido_s"} enquanto é
+                                calculada em segundo plano (a tela consulta de novo e mostra o
+                                progresso).
                                 Espaço vazio: 200 na hora, com tudo indisponível ("Nenhum dado
                                 importado ainda").
 GET /api/v1/visao-geral/excel   permissão exportar_excel (a demonstração não exporta): .xlsx com
@@ -48,20 +50,27 @@ COLUNAS = (("Código", "code", "texto"), ("Local", "location", "texto"), ("Descr
 _PERIGOSOS = ("=", "+", "-", "@", "\t", "\r")
 
 
-async def conteudo_ou_agendar(request: Request, contexto: Contexto, tarefas: BackgroundTasks
-                    ) -> tuple[dict[str, Any] | None, str]:
-    """(conteúdo, mensagem). Sem conteúdo: a mensagem "calculando" com a estimativa de tempo.
+async def conteudo_ou_aviso(request: Request, contexto: Contexto, tarefas: BackgroundTasks
+                            ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """(conteúdo, aviso). Sem conteúdo, o aviso é o corpo do 202 (mensagem e progresso).
 
     Com CALCULO_NA_FILA, pede o recálculo à fila (o serviço "calculo" calcula); sem, agenda o
     cálculo em segundo plano neste processo."""
     sm = request.app.state.sessionmaker
     if request.app.state.settings.CALCULO_NA_FILA:
         conteudo, posicoes, sit = await run_in_threadpool(servico.ler_ou_enfileirar, sm, contexto.workspace_id)
-        return conteudo, servico.mensagem_fila(posicoes, sit)
+        return conteudo, servico.aviso_calculando(posicoes, sit, agora_=servico.agora())
     conteudo, agendar, posicoes = await run_in_threadpool(servico.ler_ou_agendar, sm, contexto.workspace_id)
     if conteudo is None and agendar:
         tarefas.add_task(servico.pre_calcular, sm, contexto.workspace_id)
-    return conteudo, servico.mensagem_calculando(posicoes)
+    return conteudo, servico.aviso_calculando(posicoes, None, agora_=servico.agora())
+
+
+async def conteudo_ou_agendar(request: Request, contexto: Contexto, tarefas: BackgroundTasks
+                    ) -> tuple[dict[str, Any] | None, str]:
+    """(conteúdo, mensagem). Sem conteúdo: a mensagem "calculando" com a estimativa de tempo."""
+    conteudo, aviso = await conteudo_ou_aviso(request, contexto, tarefas)
+    return conteudo, aviso["message"]
 
 
 def agendar_recalculo(request: Request, tarefas: BackgroundTasks, workspace_id: int) -> None:
@@ -76,10 +85,9 @@ def agendar_recalculo(request: Request, tarefas: BackgroundTasks, workspace_id: 
 
 @router.get("", responses={202: {"description": "leitura sendo calculada"}})
 async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> Any:
-    conteudo, mensagem = await conteudo_ou_agendar(request, contexto, tarefas)
+    conteudo, aviso = await conteudo_ou_aviso(request, contexto, tarefas)
     if conteudo is None:
-        return JSONResponse(status_code=202, content={"estado": "calculando", "message": mensagem},
-                            background=tarefas)
+        return JSONResponse(status_code=202, content=aviso, background=tarefas)
     return await run_in_threadpool(servico.com_pedidos, request.app.state.sessionmaker, contexto.workspace_id,
                                    conteudo["visao"])
 

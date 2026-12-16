@@ -43,6 +43,7 @@ REABRIR_FALHA_APOS = timedelta(minutes=30)
 class Situacao:
     estado: str | None  # None = sem pedido
     a_frente: int = 0  # pedidos que serão calculados antes deste
+    iniciado_em: datetime | None = None  # quando o cálculo começou (só "calculando")
 
 
 def enfileirar(db: Session, workspace_id: int, versao: int, *, agora: datetime) -> None:
@@ -69,7 +70,7 @@ def situacao(db: Session, workspace_id: int) -> Situacao:
     if linha is None:
         return Situacao(None)
     if linha.status != "pendente":
-        return Situacao(linha.status)
+        return Situacao(linha.status, iniciado_em=linha.started_at if linha.status == "calculando" else None)
     # Só a contagem de pedidos de outros espaços: nenhum dado deles sai daqui.
     a_frente = db.scalar(select(func.count()).select_from(CalculoFila).where(
         CalculoFila.workspace_id != workspace_id,

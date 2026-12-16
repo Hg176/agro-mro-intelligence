@@ -2,7 +2,9 @@
  * Visão geral no mesmo formato de app/api/visao_geral.py.
  * - ?mock=carregando | erro | vazio → estados da tela;
  * - ?visao=calculando → 202 { estado: "calculando" } na 1ª leitura (como logo depois de uma
- *   carga) e a Visão geral nas seguintes.
+ *   carga) e a Visão geral nas seguintes;
+ * - ?visao=fila → 202 na fila (1 espaço na frente), depois calculando, depois a Visão geral;
+ * - ?visao=lento → 202 calculando sempre (para ver a barra andar no navegador).
  */
 import { http, HttpResponse } from "msw";
 
@@ -14,8 +16,26 @@ import { VISAO_GERAL, VISAO_GERAL_VAZIA } from "../dados/visaoGeral";
 const MENSAGEM = "Calculando a sua visão geral, pode levar alguns segundos.";
 let leiturasCalculando = 0;
 
-const pediuCalculando = () =>
-  new URLSearchParams(globalThis.location?.search ?? "").get("visao") === "calculando";
+const cenarioVisao = () => new URLSearchParams(globalThis.location?.search ?? "").get("visao");
+const pediuCalculando = () => cenarioVisao() === "calculando";
+
+const FILA: VisaoGeralCalculando = {
+  estado: "calculando",
+  message:
+    "Sua visão geral está na fila do cálculo, com 1 espaço na frente. Depois, leva cerca de 2 minutos.",
+  etapa: "fila",
+  a_frente: 1,
+  estimativa_s: 99,
+  decorrido_s: null,
+};
+const CALCULANDO_GRANDE: VisaoGeralCalculando = {
+  estado: "calculando",
+  message: "Calculando a sua visão geral, leva cerca de 2 minutos.",
+  etapa: "calculando",
+  a_frente: 0,
+  estimativa_s: 99,
+  decorrido_s: 0,
+};
 
 export function reiniciarVisaoGeralMock(): void {
   leiturasCalculando = 0;
@@ -28,7 +48,24 @@ export const handlersVisaoGeral = [
     if (pediuCalculando() && leiturasCalculando === 0) {
       leiturasCalculando += 1;
       return HttpResponse.json<VisaoGeralCalculando>(
-        { estado: "calculando", message: MENSAGEM },
+        {
+          estado: "calculando",
+          message: MENSAGEM,
+          etapa: "calculando",
+          a_frente: 0,
+          estimativa_s: 1,
+          decorrido_s: null,
+        },
+        { status: 202 },
+      );
+    }
+    if (cenarioVisao() === "lento") {
+      return HttpResponse.json<VisaoGeralCalculando>(CALCULANDO_GRANDE, { status: 202 });
+    }
+    if (cenarioVisao() === "fila" && leiturasCalculando < 2) {
+      leiturasCalculando += 1;
+      return HttpResponse.json<VisaoGeralCalculando>(
+        leiturasCalculando === 1 ? FILA : CALCULANDO_GRANDE,
         { status: 202 },
       );
     }
