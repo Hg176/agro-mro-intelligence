@@ -244,6 +244,29 @@ describe("Visão geral: movimentos e leitura sendo calculada", () => {
     }
   });
 
+  it("na fila mostra as etapas e a vez; depois calculando com a barra; depois a Visão geral", async () => {
+    reiniciarVisaoGeralMock();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderizarApp(ROTA, { pagina: "?visao=fila" });
+      const preparo = await screen.findByRole("region", { name: "Preparando a sua visão geral" });
+      expect(within(preparo).getByRole("status")).toHaveTextContent("com 1 espaço na frente");
+      expect(within(preparo).getByText("Na fila").closest("[aria-current=step]")).not.toBeNull();
+      expect(within(preparo).getByText("(concluído)")).toBeInTheDocument();
+      // Sem porcentagem nem contagem regressiva.
+      expect(within(preparo).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow");
+      expect(preparo).not.toHaveTextContent("%");
+      await vi.advanceTimersByTimeAsync(INTERVALO_VISAO_CALCULANDO_MS + 100);
+      expect(await within(preparo).findByText("Calculando os indicadores")).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(INTERVALO_VISAO_CALCULANDO_MS + 100);
+      expect(
+        await screen.findByRole("table", { name: "O que resolver primeiro" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("indicador indisponível mostra o motivo que veio da API, nunca zero", async () => {
     servidorMock.use(
       http.get("/api/v1/visao-geral", () =>

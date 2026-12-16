@@ -104,12 +104,39 @@ def test_posicao_na_fila_sem_dado_de_outro_espaco(na_fila: TestClient, app_engin
     msg = r.json()["message"]
     # Só a contagem: nada do outro espaço (nome, id, tamanho).
     assert msg == "Sua visão geral está na fila do cálculo, com 1 espaço na frente. Depois, pode levar alguns segundos."
+    corpo = r.json()
+    assert (corpo["etapa"], corpo["a_frente"], corpo["decorrido_s"]) == ("fila", 1, None)
+    assert corpo["estimativa_s"] >= 1
     # A pede primeiro e é calculado primeiro; B não vê a leitura de A.
     w = _worker(app_engine)
     assert w.uma_rodada() and _linha(app_engine, a).status == "pronto"
     assert _linha(app_engine, b).status == "pendente"
     assert na_fila.get(URL, headers=cabecalhos(b)).json()["message"].startswith("Calculando")
     assert w.uma_rodada() and _linha(app_engine, b).status == "pronto"
+
+
+def test_aviso_para_a_barra_de_progresso() -> None:
+    agora = agora_utc()
+    S = fila_calculo.Situacao
+    fila = visao_geral.aviso_calculando(15000, S("pendente", 2), agora_=agora)
+    assert (fila["etapa"], fila["a_frente"], fila["estimativa_s"], fila["decorrido_s"]) == ("fila", 2, 99, None)
+    rodando = visao_geral.aviso_calculando(15000, S("calculando", iniciado_em=agora - timedelta(seconds=40)),
+                                           agora_=agora)
+    assert (rodando["etapa"], rodando["a_frente"], rodando["decorrido_s"]) == ("calculando", 0, 40)
+    assert rodando["message"] == "Calculando a sua visão geral, leva cerca de 2 minutos."
+    falhou = visao_geral.aviso_calculando(15000, S("falhou"), agora_=agora)
+    assert falhou["etapa"] == "falhou" and falhou["message"] == visao_geral.MENSAGEM_FALHOU
+    # Sem fila (PC e testes): calculando, sem tempo decorrido.
+    sem_fila = visao_geral.aviso_calculando(10, None, agora_=agora)
+    assert (sem_fila["etapa"], sem_fila["estimativa_s"], sem_fila["decorrido_s"]) == ("calculando", 1, None)
+
+
+def test_calculando_informa_tempo_decorrido(app_engine: Engine) -> None:
+    ws, _ = semear(app_engine)
+    _calculando(app_engine, ws, timedelta(seconds=30))
+    with Session(app_engine) as db:
+        sit = fila_calculo.situacao(db, ws)
+    assert sit.estado == "calculando" and sit.iniciado_em is not None
 
 
 def test_carga_e_regra_pedem_na_fila(na_fila: TestClient, app_engine: Engine) -> None:

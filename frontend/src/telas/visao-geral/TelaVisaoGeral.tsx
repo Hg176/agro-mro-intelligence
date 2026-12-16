@@ -7,7 +7,7 @@
 import { Link } from "react-router";
 
 import { useVisaoGeral } from "@/api/hooks";
-import type { Kpi, VisaoGeral } from "@/api/tipos";
+import type { Kpi, VisaoGeral, VisaoGeralCalculando } from "@/api/tipos";
 import { baixarExcelVisaoGeral, calculando } from "@/api/visaoGeral";
 import { BotaoBaixarExcel } from "@/componentes/BotaoBaixarExcel";
 import { variantesBotao } from "@/componentes/Botao";
@@ -24,6 +24,7 @@ import { Composicao } from "./Composicao";
 import { Implantacao } from "./Implantacao";
 import { MatrizConsumo } from "./MatrizConsumo";
 import { ParaAprofundar } from "./ParaAprofundar";
+import { PreparandoVisao } from "./PreparandoVisao";
 import { Prioridades } from "./Prioridades";
 import { Sinais } from "./Sinais";
 import { FRASES_VISAO_GERAL } from "./textos";
@@ -193,10 +194,10 @@ function Carregando() {
 }
 
 /**
- * A API está calculando a leitura com os dados novos (202): aviso com status (texto da API) e o
- * esqueleto dos cartões que vão aparecer. O pulso respeita prefers-reduced-motion (motion-safe).
+ * A API está calculando a leitura com os dados novos (202): o cartão de preparo (etapas, barra e
+ * texto da API) e, esmaecido, o esqueleto dos cartões que vão aparecer.
  */
-function Calculando({ mensagem }: { mensagem: string }) {
+function Calculando({ aviso }: { aviso: VisaoGeralCalculando }) {
   const grupos: [string, number, string][] = [
     ["Dinheiro", 2, "flex-[2_1_420px]"],
     ["Saúde do estoque", 2, "flex-[2_1_420px]"],
@@ -205,19 +206,8 @@ function Calculando({ mensagem }: { mensagem: string }) {
   return (
     <>
       <CabecalhoPagina rotulo={ROTULO} titulo={TITULO} />
-      <div
-        role="status"
-        aria-live="polite"
-        className="flex items-center gap-3 rounded-xl bg-verde-900 px-7 py-6 text-branco"
-      >
-        <span
-          aria-hidden="true"
-          className="size-3 shrink-0 rounded-full bg-ouro-300 motion-safe:animate-pulse"
-        />
-        <span className="text-[17px] leading-[27px]">{mensagem}</span>
-      </div>
-      <div aria-hidden="true" className="flex flex-col gap-7">
-        <Esqueleto className="h-14 w-full rounded-[14px]" />
+      <PreparandoVisao aviso={aviso} />
+      <div aria-hidden="true" className="flex flex-col gap-7 opacity-60">
         <div className="flex flex-wrap gap-5">
           {grupos.map(([titulo, cartoes, largura]) => (
             <div key={titulo} className={cn("flex flex-col gap-3", largura)}>
@@ -254,6 +244,6 @@ export default function TelaVisaoGeral() {
       </>
     );
   }
-  if (calculando(consulta.data)) return <Calculando mensagem={consulta.data.message} />;
+  if (calculando(consulta.data)) return <Calculando aviso={consulta.data} />;
   return <Conteudo dados={consulta.data} />;
 }

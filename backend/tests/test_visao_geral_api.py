@@ -135,8 +135,13 @@ def test_primeiro_get_calcula_em_segundo_plano(client: TestClient, app_engine: E
     ws, _ = semear(app_engine)
     r = client.get(URL, headers=cabecalhos(ws))
     assert r.status_code == 202
-    assert r.json() == {"estado": "calculando",
-                        "message": "Calculando a sua visão geral, pode levar alguns segundos."}
+    corpo = r.json()
+    assert corpo["estado"] == "calculando"
+    assert corpo["message"] == "Calculando a sua visão geral, pode levar alguns segundos."
+    # Para a barra de progresso: só etapa e números de tempo (sem fila, nada decorrido).
+    assert {k: corpo[k] for k in ("etapa", "a_frente", "decorrido_s")} == {
+        "etapa": "calculando", "a_frente": 0, "decorrido_s": None}
+    assert corpo["estimativa_s"] >= 1
     assert _linhas_do_cache(app_engine, ws) == [0]
     assert client.get(URL, headers=cabecalhos(ws)).status_code == 200
 
