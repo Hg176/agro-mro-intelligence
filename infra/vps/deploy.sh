@@ -11,7 +11,7 @@
 #      Vem antes da migração: se o front não compila, nada no banco mudou ainda.
 #   4. backup ANTES de migrar (backup_diario.sh --motivo pre-deploy).
 #   5. migrações (dc run --rm migrar).
-#   6. sobe postgres + api com a imagem nova.
+#   6. sobe postgres + api + calculo (fila da Visão geral) com a imagem nova.
 #   7. publica o front: www -> www.anterior, www.novo -> www.
 #   8. teste de saúde em 127.0.0.1 (/api/v1/saude), até 10 tentativas de 3 s, só leitura.
 # Sem rollback automático: se falhar depois da migração, siga docs/operacao/vps.md ("Deploy
@@ -65,8 +65,9 @@ main() {
   "$DC" run --rm migrar
 
   # 6) Banco + API
-  log "6/8 subindo postgres + api"
-  "$DC" up -d postgres api
+  log "6/8 subindo postgres + api + cálculo"
+  # O serviço de cálculo termina o cálculo em andamento antes de trocar (até 120 s).
+  "$DC" up -d postgres api calculo
   # Worker de e-mail: só com EMAIL_ATIVO=true no .env (docs/operacao/email.md). Desligado, para
   # o container se ele existir (não fica um worker velho rodando com a imagem antiga).
   if [ "$(ler_env EMAIL_ATIVO)" = "true" ]; then

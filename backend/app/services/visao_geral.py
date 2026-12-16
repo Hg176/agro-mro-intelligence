@@ -18,6 +18,11 @@ no cache → devolve; senão responde "calculando" e, se ninguém estiver calcul
 do espaço está livre), agenda o cálculo (assim um processo que caiu no meio não deixa a tela
 presa). Espaço sem posição é calculado na hora (é instantâneo).
 
+Fila (CALCULO_NA_FILA=true, produção desde 16/12/2026; app/services/fila_calculo.py): a API não
+calcula. A carga chama ``enfileirar_versao_atual`` e o GET usa ``ler_ou_enfileirar``; o serviço
+"calculo" (app/calculo/worker.py) chama ``obter`` um espaço por vez. Sem a fila (PC e testes), o
+comportamento é o de cima.
+
 Cache (visao_geral_leituras): chave (workspace_id, data_version). A leitura da população roda numa
 transação REPEATABLE READ READ ONLY, que também lê o data_version: o que vai para o cache é
 exatamente o que aquela versão tinha. Cálculo sob pg_advisory_xact_lock do espaço (dois pedidos
@@ -41,6 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Material, MaterialImage, PipelineOrder, VisaoGeralLeitura, Workspace
 from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
+from app.services import fila_calculo
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
 from app.services.imagens_material import para_api
 from app.services.importacao import agora, iso_utc
@@ -437,16 +443,70 @@ MS_POR_POSICAO = 6.6
 SEGUNDOS_POUCOS = 10
 
 
-def mensagem_calculando(posicoes: int) -> str:
-    """Estimativa pelo número de posições; abaixo de 10 s, "pode levar alguns segundos"."""
+def _duracao(posicoes: int) -> str:
+    """"pode levar alguns segundos" / "leva cerca de N segundos|minutos", pelo número de posições."""
     segundos = posicoes * MS_POR_POSICAO / 1000
     if segundos < SEGUNDOS_POUCOS:
-        return "Calculando a sua visão geral, pode levar alguns segundos."
+        return "pode levar alguns segundos"
     arredondado = int(-(-segundos // 5) * 5)  # para cima, de 5 em 5
     if arredondado < 60:
-        return f"Calculando a sua visão geral, leva cerca de {arredondado} segundos."
+        return f"leva cerca de {arredondado} segundos"
     minutos = int(-(-segundos // 60))
-    return f"Calculando a sua visão geral, leva cerca de {minutos} {'minuto' if minutos == 1 else 'minutos'}."
+    return f"leva cerca de {minutos} {'minuto' if minutos == 1 else 'minutos'}"
+
+
+def mensagem_calculando(posicoes: int) -> str:
+    """Estimativa pelo número de posições; abaixo de 10 s, "pode levar alguns segundos"."""
+    return f"Calculando a sua visão geral, {_duracao(posicoes)}."
+
+
+MENSAGEM_FALHOU = ("Não conseguimos calcular a sua visão geral agora. Vamos tentar de novo em alguns minutos; "
+                   "se continuar assim, fale com o suporte.")
+
+
+def mensagem_fila(posicoes: int, sit: fila_calculo.Situacao) -> str:
+    """Mensagem do "calculando" no modo fila: posição na fila, estimativa ou falha."""
+    if sit.estado == "falhou":
+        return MENSAGEM_FALHOU
+    if sit.estado == "pendente" and sit.a_frente > 0:
+        n = sit.a_frente
+        return (f"Sua visão geral está na fila do cálculo, com {n} {'espaço' if n == 1 else 'espaços'} "
+                f"na frente. Depois, {_duracao(posicoes)}.")
+    return mensagem_calculando(posicoes)
+
+
+def ler_ou_enfileirar(novo_db: Callable[[], Session], workspace_id: int
+                      ) -> tuple[dict[str, Any] | None, int, fila_calculo.Situacao]:
+    """Modo fila (CALCULO_NA_FILA): (conteúdo, posições, situação do pedido). Sem leitura da
+    versão atual, pede o recálculo (idempotente) e diz em que pé está. Espaço vazio: calcula na
+    hora (sem posição não há cálculo pesado)."""
+    with novo_db() as db:
+        versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+        guardada = _guardada(db, workspace_id, versao)
+        if guardada is not None:
+            db.rollback()
+            return guardada, 0, fila_calculo.Situacao("pronto")
+        posicoes = db.scalar(select(func.count()).select_from(Material)
+                             .where(Material.workspace_id == workspace_id)) or 0
+        if not posicoes:
+            db.rollback()
+            return obter(novo_db, workspace_id), 0, fila_calculo.Situacao(None)
+        fila_calculo.enfileirar(db, workspace_id, versao, agora=agora())
+        db.commit()
+        sit = fila_calculo.situacao(db, workspace_id)
+        db.rollback()
+    return None, posicoes, sit
+
+
+def enfileirar_versao_atual(novo_db: Callable[[], Session], workspace_id: int) -> None:
+    """Modo fila: pede o recálculo depois de uma carga ou mudança de regra (a resposta não espera)."""
+    with novo_db() as db:
+        versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+        if versao is None or _guardada(db, workspace_id, versao) is not None:
+            db.rollback()
+            return
+        fila_calculo.enfileirar(db, workspace_id, versao, agora=agora())
+        db.commit()
 
 
 def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int

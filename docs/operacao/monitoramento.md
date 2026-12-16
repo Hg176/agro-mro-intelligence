@@ -40,6 +40,7 @@ Uma linha por registro, só com estes campos:
 | `user_id`, `workspace_id` | quando a requisição tem sessão (números, nunca nome ou e-mail) |
 | `erro_tipo`, `traceback` | só em erro (o traceback nunca vai para a resposta) |
 | `arquivo_id`, `carga_id`, `dataset`, `linhas`, `estado`, `quantidade` | importação (`agro_mro.importacao`): ids públicos, contagens e o motivo de recusa em código |
+| `workspace_id`, `tentativa`, `duracao_ms`, `estado`, `erro_tipo` | serviço de cálculo (`agro_mro.calculo`, contêiner `calculo`): "visão geral calculada", falha com o tipo do erro, "cálculo interrompido". Ver `calculo.md` |
 
 **Alerta a vigiar:** WARNING "recusas em série na importação" = o mesmo usuário teve 5 ou mais
 envios recusados em 10 minutos (arquivo inválido, grande demais ou limite de frequência). Pode ser

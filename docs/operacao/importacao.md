@@ -122,10 +122,13 @@ movimento que já tinham entrado antes: o fingerprint é por arquivo + número d
 ## 5. Visão geral (cache)
 
 `visao_geral_leituras` guarda uma leitura por (espaço, `data_version`). Cada carga `completed`
-sobe `workspaces.data_version` e agenda o cálculo (FastAPI BackgroundTasks, no mesmo processo).
-- Se o processo cair no meio, o próximo GET vê que ninguém está calculando (advisory lock livre)
-  e agenda de novo.
-- Falha no cálculo só gera log ERROR em `agro_mro.visao_geral`; o GET seguinte tenta de novo.
+sobe `workspaces.data_version` e pede o cálculo.
+- **Produção (`CALCULO_NA_FILA=true`, desde 16/12/2026):** o pedido vai para a fila
+  `calculo_fila` e o serviço `calculo` calcula um espaço por vez. Falha: até 3 tentativas. Ver
+  `calculo.md`.
+- **PC e testes:** FastAPI BackgroundTasks, no mesmo processo. Se o processo cair no meio, o
+  próximo GET vê que ninguém está calculando (advisory lock livre) e agenda de novo; falha só gera
+  log ERROR em `agro_mro.visao_geral`.
 - Leituras de versões antigas são apagadas ao gravar a nova.
 
 ## 6. Deploy (Nginx da VPS e workers)
@@ -136,6 +139,5 @@ sobe `workspaces.data_version` e agenda o cálculo (FastAPI BackgroundTasks, no 
   JSON pequeno e seguem com 6m. Envio, prévia, correção e confirmação têm `limit_req` por IP
   (zonas `importar_envio` e `importar_operacao`). O Nginx guarda o corpo grande num arquivo temporário do próprio
   Nginx enquanto repassa (apagado no fim da requisição). Aplicar na VPS: `vps.md`, seção 4 ("Atualizar o site do Nginx").
-- **Um worker** (`WEB_CONCURRENCY: "1"` no compose de produção): o pré-cálculo da Visão geral
-  roda em BackgroundTasks no processo que respondeu à carga, e o cache de planilha lida é da
-  memória do processo. Mais workers só depois de mover o pré-cálculo para uma fila.
+- **Um worker** (`WEB_CONCURRENCY: "1"` no compose de produção): o cache de planilha lida é da
+  memória do processo. O cálculo da Visão geral já não roda na API (serviço `calculo`).

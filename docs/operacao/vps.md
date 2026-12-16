@@ -72,7 +72,7 @@ infra/vps/deploy.sh feat/deploy-vps    # outro branch, tag ou commit
 ```
 
 Passos: git (checkout destacado do ref) → build da API → build do front em `www.novo` → **backup
-pre-deploy** → migrações → `up -d postgres api` → troca `www` ↔ `www.novo` → `/api/v1/saude`
+pre-deploy** → migrações → `up -d postgres api calculo` → troca `www` ↔ `www.novo` → `/api/v1/saude`
 (10 × 3 s). Parou com erro? **Não há rollback nem nova tentativa automática**: veja "Deploy
 falhou" abaixo.
 
