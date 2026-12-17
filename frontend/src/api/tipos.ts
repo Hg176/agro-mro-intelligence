@@ -269,20 +269,7 @@ export type Sessao = {
 
 export type FormaPagamento = "pix" | "boleto" | "cartao";
 
-/** Minha conta (Conta.dc.html). Rota nova GET /api/v1/conta, a criar no backend. */
-export type Conta = {
-  nome: string;
-  email: string;
-  /** CPF já mascarado pelo backend (ex.: "***.456.789-**"). O front nunca recebe o CPF inteiro. */
-  cpf_mascarado: string | null;
-  espaco: { nome: string };
-  avisos: {
-    resumo_semanal: boolean;
-    importacao_concluida: boolean;
-    fatura: boolean;
-    novidades: boolean;
-  };
-};
+/* Minha conta: tipos em src/api/conta.ts (DadosConta). */
 
 /* ------------------------------------------------------------------------------------------
  * Material e posição (SKU + Local)

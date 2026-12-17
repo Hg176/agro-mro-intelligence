@@ -10,7 +10,9 @@
     python -m app.cli desligar-google --email E            (desfaz a ligação com a conta Google)
     python -m app.cli fila-email                            (quantos e-mails em cada estado)
     python -m app.cli limpar-demos                          (avisa e apaga demonstrações paradas há
-                                                              180 dias; roda 1 vez por dia na VPS)
+                                                              180 dias e apaga as contas com exclusão
+                                                              pedida há 15 dias; 1 vez por dia na VPS)
+    python -m app.cli cancelar-exclusao --email E           (desbloqueia a conta antes dos 15 dias)
     python -m app.cli limpar-fotos-orfas [--apagar] [--idade-minima MIN]
                                                             (fotos sem registro no banco, no disco ou
                                                               no R2; roda 1 vez por semana na VPS)
@@ -181,12 +183,26 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
         fotos_r2 = imagens_material.armazenamento_fotos(load_settings())
     motor = db.get_bind()
     db.rollback()
-    r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora_utc(), fotos_r2=fotos_r2)
+    from app.services import conta
+
+    agora = agora_utc()
+    r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
+    x = conta.apagar_contas_excluidas(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
-             f"{r.contas_apagadas} conta(s) apagada(s).")
-    if r.falhas:
-        raise ErroDoComando(f"{texto} {r.falhas} falha(s): veja o log.")
+             f"{r.contas_apagadas} conta(s) apagada(s). "
+             f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s).")
+    if r.falhas or x.falhas:
+        raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto
+
+
+def cancelar_exclusao(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import conta
+
+    usuario = _usuario(db, args.email)
+    if not conta.cancelar_exclusao(db, usuario.id):
+        raise ErroDoComando(f"O usuário {usuario.id} não tem exclusão pedida.")
+    return f"Exclusão do usuário {usuario.id} cancelada; a conta voltou a entrar."
 
 
 def apagar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
@@ -367,6 +383,10 @@ def _parser() -> argparse.ArgumentParser:
 
     lim = sub.add_parser("limpar-demos", help="avisa e apaga demonstrações sem acesso há 180 dias")
     lim.set_defaults(funcao=limpar_demos)
+
+    cx = sub.add_parser("cancelar-exclusao", help="desfaz um pedido de exclusão de conta (antes dos 15 dias)")
+    cx.add_argument("--email", required=True)
+    cx.set_defaults(funcao=cancelar_exclusao)
 
     o = sub.add_parser("limpar-fotos-orfas", help="lista (ou apaga) fotos sem registro no banco")
     o.add_argument("--apagar", action="store_true", help="apaga os órfãos (sem isso, só lista)")

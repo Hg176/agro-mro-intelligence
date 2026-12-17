@@ -2,6 +2,8 @@
 (o Alembic e o guarda de workspace dependem disso)."""
 
 from app.models.conta import (
+    AccountDeletion,
+    EmailChangeRequest,
     EmailOutbox,
     GoogleLoginRequest,
     PasswordResetRequest,
@@ -36,6 +38,8 @@ from app.models.usuario import LoginAttempt, User, UserSession, WorkspaceMember
 from app.models.workspace import Workspace
 
 __all__ = [
+    "AccountDeletion",
+    "EmailChangeRequest",
     "Material",
     "MaterialImage",
     "MaterialMasterData",

@@ -59,6 +59,8 @@ const TelaEsqueciSenha = lazy(() => import("@/telas/conta/TelaEsqueciSenha"));
 const TelaRedefinirSenha = lazy(() => import("@/telas/conta/TelaRedefinirSenha"));
 const TelaCriarConta = lazy(() => import("@/telas/conta/TelaCriarConta"));
 const TelaConfirmarCadastro = lazy(() => import("@/telas/conta/TelaConfirmarCadastro"));
+const TelaConfirmarEmail = lazy(() => import("@/telas/conta/TelaConfirmarEmail"));
+const TelaConta = lazy(() => import("@/telas/conta/minha-conta/TelaConta"));
 const TelaDocumentoLegal = lazy(() => import("@/telas/conta/TelaDocumentoLegal"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
 const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
@@ -140,6 +142,16 @@ export function AppRotas() {
           <ComTitulo titulo="Confirmar cadastro">
             <Suspense fallback={<p role="status">Carregando…</p>}>
               <TelaConfirmarCadastro />
+            </Suspense>
+          </ComTitulo>
+        }
+      />
+      <Route
+        path="/confirmar-email"
+        element={
+          <ComTitulo titulo="Confirmar e-mail novo">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaConfirmarEmail />
             </Suspense>
           </ComTitulo>
         }
@@ -235,7 +247,9 @@ export function AppRotas() {
             path="/app/conta"
             element={
               <ComTitulo titulo="Minha conta">
-                <EmConstrucao titulo="Minha conta" passo="F1-16" />
+                <Suspense fallback={<Esqueleto className="h-[420px] w-full rounded-2xl" />}>
+                  <TelaConta />
+                </Suspense>
               </ComTitulo>
             }
           />

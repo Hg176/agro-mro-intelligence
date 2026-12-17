@@ -4,6 +4,7 @@ import { handlersAnaliseMaterial } from "./analiseMaterial";
 import { handlersArmazenamento } from "./armazenamento";
 import { handlersBusca } from "./busca";
 import { handlersCadastros } from "./cadastros";
+import { handlersConta } from "./conta";
 import { handlersFichaMaterial } from "./fichaMaterial";
 import { handlersImportacao } from "./importacao";
 import { handlersMateriais } from "./materiais";
@@ -23,6 +24,7 @@ const semMock = http.all("/api/v1/*", ({ request }) =>
 
 export const handlers = [
   ...handlersSessao,
+  ...handlersConta,
   ...handlersBusca,
   ...handlersVisaoGeral,
   ...handlersMateriais,

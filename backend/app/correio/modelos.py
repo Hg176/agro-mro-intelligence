@@ -205,4 +205,78 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         ], ("Criar conta", cadastro), RODAPE_CADASTRO)
         return Conteudo("Sua demonstração do Agro MRO foi apagada", texto, corpo)
 
+    if tipo == "confirmar_email":
+        link = f"{url_publica}/confirmar-email#token={dados['token']}"
+        horas = int(dados["horas"])
+        titulo = "Confirme seu e-mail novo"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            "Você pediu para trocar o e-mail de acesso da sua conta no Agro MRO Intelligence para este.\n"
+            f"Abra o link abaixo para confirmar. Ele vale {horas} horas e funciona uma vez só:\n\n"
+            f"{link}\n\n"
+            "Até confirmar, o e-mail antigo continua valendo. Se não foi você, ignore este e-mail.\n\n"
+            f"{RODAPE_CADASTRO}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            "Você pediu para trocar o e-mail de acesso da sua conta no Agro MRO Intelligence para este.",
+            f"O link vale <strong>{horas} horas</strong> e funciona uma vez só. Até confirmar, o e-mail antigo "
+            "continua valendo.",
+        ], ("Confirmar e-mail novo", link), "Se não foi você, ignore este e-mail. " + RODAPE_CADASTRO)
+        return Conteudo("Confirme seu e-mail novo no Agro MRO", texto, corpo)
+
+    if tipo == "email_alterado":
+        quando = _quando(str(dados["quando"]), fuso)
+        novo = str(dados.get("novo_mascarado", ""))
+        titulo = "Seu e-mail de acesso mudou"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            f"Em {quando} o e-mail de acesso da sua conta no Agro MRO Intelligence passou a ser {novo}.\n"
+            "Daqui em diante, entre com o e-mail novo.\n\n"
+            "Não foi você? Avise o suporte agora.\n\n"
+            f"{RODAPE}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            f"Em {html.escape(quando)} o e-mail de acesso da sua conta no Agro MRO Intelligence passou a ser "
+            f"<strong>{html.escape(novo)}</strong>. Daqui em diante, entre com o e-mail novo.",
+            "<strong>Não foi você?</strong> Avise o suporte agora.",
+        ], None, RODAPE)
+        return Conteudo("Seu e-mail de acesso ao Agro MRO mudou", texto, corpo)
+
+    if tipo == "exclusao_pedida":
+        apagar_em = _quando(str(dados["apagar_em"]), fuso).split(" às ")[0]
+        titulo = "Sua conta será apagada"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            "Recebemos o pedido para excluir a sua conta no Agro MRO Intelligence. Ela já está bloqueada.\n"
+            f"Em {apagar_em} apagaremos a conta e o espaço, com todos os dados. As cópias de segurança somem "
+            "em até 45 dias.\n\n"
+            "Mudou de ideia ou não foi você? Fale com o suporte antes dessa data.\n\n"
+            f"{RODAPE}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            "Recebemos o pedido para excluir a sua conta no Agro MRO Intelligence. Ela já está bloqueada.",
+            f"Em <strong>{html.escape(apagar_em)}</strong> apagaremos a conta e o espaço, com todos os dados. "
+            "As cópias de segurança somem em até 45 dias.",
+            "<strong>Mudou de ideia ou não foi você?</strong> Fale com o suporte antes dessa data.",
+        ], None, RODAPE)
+        return Conteudo("Sua conta do Agro MRO será apagada", texto, corpo)
+
+    if tipo == "conta_apagada":
+        titulo = "Sua conta foi apagada"
+        texto = (
+            f"Olá, {nome}.\n\n"
+            "Como você pediu, a sua conta no Agro MRO Intelligence e o seu espaço foram apagados, com todos os "
+            "dados. As cópias de segurança somem em até 45 dias.\n\n"
+            f"{RODAPE_CADASTRO}\n"
+        )
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            "Como você pediu, a sua conta no Agro MRO Intelligence e o seu espaço foram apagados, com todos os "
+            "dados. As cópias de segurança somem em até 45 dias.",
+        ], None, RODAPE_CADASTRO)
+        return Conteudo("Sua conta do Agro MRO foi apagada", texto, corpo)
+
     raise ValueError(f"tipo de e-mail desconhecido: {tipo}")
