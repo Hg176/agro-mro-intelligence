@@ -16,7 +16,7 @@ type Props = {
 
 export function Stepper({ passos, atual, rotulo = "Passos" }: Props) {
   return (
-    <ol aria-label={rotulo} className="m-0 flex list-none items-center gap-0 p-0">
+    <ol aria-label={rotulo} className="relative m-0 flex list-none items-center gap-0 p-0">
       {passos.map((passo, i) => {
         const concluido = i < atual;
         const corrente = i === atual;
@@ -37,9 +37,12 @@ export function Stepper({ passos, atual, rotulo = "Passos" }: Props) {
               >
                 {concluido ? <Check aria-hidden="true" className="size-4" /> : i + 1}
               </span>
+              {/* No celular só o passo atual mostra o nome; os outros ficam com o número
+                  (o nome continua para leitor de tela). */}
               <span
                 className={cn(
                   "text-sm leading-5 whitespace-nowrap",
+                  !corrente && "sr-only sm:not-sr-only",
                   corrente || concluido
                     ? "font-semibold text-tinta-900"
                     : "font-medium text-tinta-500",
@@ -53,7 +56,7 @@ export function Stepper({ passos, atual, rotulo = "Passos" }: Props) {
               <span
                 aria-hidden="true"
                 className={cn(
-                  "mx-3 h-0.5 min-w-6 flex-1 rounded-[1px]",
+                  "mx-2 h-0.5 min-w-4 flex-1 rounded-[1px] sm:mx-3 sm:min-w-6",
                   concluido ? "bg-verde-700" : "bg-borda",
                 )}
               />

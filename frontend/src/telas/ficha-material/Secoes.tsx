@@ -366,7 +366,7 @@ export function PedidosEmAberto({ ficha }: { ficha: FichaMaterial }) {
               </span>
             )}
           </p>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-corpo-s tabular-nums">
               <caption className="sr-only">Pedidos em aberto deste material</caption>
               <thead className="text-tinta-600">

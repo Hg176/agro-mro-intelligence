@@ -151,7 +151,7 @@ export function PassoPrevia({
           <p className="mt-1 text-corpo-s text-tinta-600">
             Corrija aqui mesmo. Enquanto houver linha com erro, nada é importado: é tudo ou nada.
           </p>
-          <div className="mt-3 overflow-x-auto">
+          <div className="relative mt-3 overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse">
               <caption className="sr-only">Linhas com erro</caption>
               <thead>

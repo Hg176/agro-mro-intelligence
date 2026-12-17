@@ -18,7 +18,7 @@ export function Historico({ cargas }: { cargas: CargaImportacao[] }) {
       {cargas.length === 0 ? (
         <p className="mt-3 text-corpo-m text-tinta-600">Nenhuma carga ainda.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
+        <div className="relative mt-3 overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse tabular-nums">
             <thead>
               <tr className="border-b border-borda">
