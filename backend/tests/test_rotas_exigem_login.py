@@ -36,6 +36,7 @@ ALLOWLIST = {
     ("POST", "/api/v1/cadastro"): "quem cria conta ainda não tem sessão",
     ("POST", "/api/v1/cadastro/conferir"): "o link de confirmação é aberto sem sessão",
     ("POST", "/api/v1/cadastro/confirmar"): "a confirmação cria a conta e abre a primeira sessão",
+    ("POST", "/api/v1/conta/email/confirmar"): "o link do e-mail novo pode ser aberto em outro aparelho, sem sessão",
 }
 
 

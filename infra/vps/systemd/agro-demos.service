@@ -1,5 +1,6 @@
 # Limpeza diária das demonstrações (avisos 15 e 1 dia antes; apaga após 180 dias sem acesso).
-# Disparado por agro-demos.timer. Só mexe em espaços com plano "demonstracao".
+# Disparado por agro-demos.timer. Avisa e apaga demonstrações paradas (só plano "demonstracao") e
+# apaga as contas com exclusão pedida há 15 dias na tela Minha conta (qualquer plano).
 # Instalar (root): cp infra/vps/systemd/agro-demos.* /etc/systemd/system/ && systemctl daemon-reload
 # Ver: journalctl -u agro-demos -n 50
 [Unit]

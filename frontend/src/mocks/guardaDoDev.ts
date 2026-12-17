@@ -17,6 +17,7 @@ export const ROTAS_NO_BACKEND: readonly string[] = [
   "/senha",
   "/cadastro",
   "/me",
+  "/conta",
   "/materials",
   "/importacao",
   "/visao-geral",

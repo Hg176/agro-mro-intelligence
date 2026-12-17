@@ -33,7 +33,14 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import EmailOutbox, GoogleLoginRequest, PasswordResetRequest, PasswordResetToken, SignupRequest
+from app.models import (
+    EmailChangeRequest,
+    EmailOutbox,
+    GoogleLoginRequest,
+    PasswordResetRequest,
+    PasswordResetToken,
+    SignupRequest,
+)
 from app.models.conta import TIPOS_EMAIL
 
 MAX_TENTATIVAS = 6
@@ -151,6 +158,9 @@ def limpar(db: Session, *, agora: datetime) -> dict[str, int]:
                                          GoogleLoginRequest.expires_at < agora - GUARDAR_IDAS_GOOGLE),
         # Pedido de cadastro guarda nome, e-mail e hash da senha: some 1 dia depois de vencer.
         "signup_requests": _apagar(SignupRequest, SignupRequest.expires_at < agora - GUARDAR_IDAS_GOOGLE),
+        # Pedido de troca de e-mail guarda o e-mail novo: some 1 dia depois de vencer.
+        "email_change_requests": _apagar(EmailChangeRequest,
+                                         EmailChangeRequest.expires_at < agora - GUARDAR_IDAS_GOOGLE),
     }
 
 

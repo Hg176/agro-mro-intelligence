@@ -88,9 +88,10 @@ def test_mixin_workspace_scoped_passa_no_guarda() -> None:
 def test_allowlist_explicita_e_minima() -> None:
     # Login (0004): identidade, sessão e tentativa existem antes/fora de um workspace.
     # Conta (0006): fila de e-mail, redefinição de senha e ida ao Google são da pessoa.
+    # Minha conta (0012): troca de e-mail é da pessoa; o registro de exclusão fica sem pessoa nem espaço.
     assert ALLOWLIST.keys() == {"workspaces", "users", "user_sessions", "login_attempts", "email_outbox",
                                 "password_reset_tokens", "password_reset_requests", "google_login_requests",
-                                "signup_requests"}
+                                "signup_requests", "email_change_requests", "account_deletions"}
     assert all(motivo.strip() for motivo in ALLOWLIST.values())
     # O vínculo usuário × workspace é dado do workspace: passa pelo guarda.
     assert "workspace_members" not in ALLOWLIST

@@ -45,6 +45,12 @@ const FRASE_LINK_INVALIDO = "Este link venceu ou já foi usado. Peça um link no
 let escolhido: number | null = null;
 let logado: boolean | null = null; // null = ainda não decidiu (lê ?sessao=deslogado)
 
+/** Derruba a sessão do mock (ex.: a conta pediu exclusão). */
+export function sairNoMock(): void {
+  escolhido = null;
+  logado = false;
+}
+
 export function reiniciarSessaoMock(): void {
   escolhido = null;
   logado = null;

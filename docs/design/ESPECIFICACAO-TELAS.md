@@ -279,9 +279,9 @@ de design e 6 de decisão do Sander ou do Hugo (1 já decidida).
 
 **Backend que falta:**
 
-- [ ] Conta: rotas para alterar nome, nome do espaço, e-mail (com link
-  de confirmação), senha, avisos, exportar dados e excluir conta. Hoje
-  só existe GET /me.
+- [x] Conta: rotas para alterar nome, nome do espaço, e-mail (com link
+  de confirmação), senha, exportar dados e excluir conta (17/12/2026,
+  /api/v1/conta). Faltam CPF (com a cobrança) e avisos por e-mail.
 
 - [ ] Tipos de movimento: guardar os códigos recusados na última carga
   para listar "códigos novos sem mapeamento".

@@ -56,6 +56,9 @@ class User(Timestamps, Base):
     # comando criar-usuario (antes do cadastro aberto).
     terms_version: Mapped[str | None] = mapped_column(Text)
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # Exclusão pedida na tela Minha conta (0012): a conta fica bloqueada (is_active = false) na hora
+    # e tudo é apagado 15 dias depois (python -m app.cli limpar-demos). NULL = sem pedido.
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
 
 
 # E-mail único sem diferenciar maiúsculas (índice funcional).

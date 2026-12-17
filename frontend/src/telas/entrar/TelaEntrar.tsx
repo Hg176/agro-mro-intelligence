@@ -10,7 +10,8 @@
  * - "Esqueci a senha" e "Entrar com Google" aparecem só quando o backend diz que estão ligados
  *   (GET /sessao/opcoes). O Google é navegação de página inteira (link), não fetch; a volta do
  *   Google com erro chega como ?erro=google_<codigo> e vira a frase de ERROS_GOOGLE.
- * - ?aviso=senha_alterada (depois de redefinir a senha): aviso verde acima do formulário.
+ * - ?aviso=senha_alterada (depois de redefinir a senha) e ?aviso=conta_excluida (depois de pedir
+ *   a exclusão da conta): aviso verde acima do formulário.
  * - "Criar conta grátis" (/criar-conta) aparece quando o backend abre o cadastro (opcoes.cadastro).
  * - Links ainda sem recurso no backend ficam atrás de chaves em config/recursos.ts.
  * Abaixo de 1024 px o formulário vem antes do painel da marca (no celular, entrar sem rolar).
@@ -58,6 +59,17 @@ export function fraseErroGoogle(erro: string | null): string | null {
   return ERROS_GOOGLE[erro.slice("google_".length)] ?? ERRO_GOOGLE_PADRAO;
 }
 
+/** ?aviso= que a tela Entrar entende (frase verde acima do formulário). */
+const AVISOS: Record<string, string> = {
+  senha_alterada: "Senha alterada. Entre com a senha nova.",
+  conta_excluida:
+    "Pedido recebido: sua conta foi bloqueada e será apagada em 15 dias. Mudou de ideia? Fale com o suporte antes disso.",
+};
+
+export function fraseDoAviso(aviso: string | null): string | null {
+  return aviso ? (AVISOS[aviso] ?? null) : null;
+}
+
 const NUMEROS = [
   { valor: "14", rotulo: "indicadores essenciais" },
   { valor: "12", rotulo: "meses de histórico" },
@@ -82,7 +94,7 @@ export default function TelaEntrar() {
     <Formulario
       volta={volta}
       erroGoogle={fraseErroGoogle(busca.get("erro"))}
-      senhaAlterada={busca.get("aviso") === "senha_alterada"}
+      aviso={fraseDoAviso(busca.get("aviso"))}
     />
   );
 }
@@ -90,11 +102,12 @@ export default function TelaEntrar() {
 function Formulario({
   volta,
   erroGoogle,
-  senhaAlterada,
+  aviso,
 }: {
   volta: string;
   erroGoogle: string | null;
-  senhaAlterada: boolean;
+  /** Aviso verde acima do formulário (?aviso=...). */
+  aviso: string | null;
 }) {
   const opcoes = useOpcoesEntrar().data;
   const navegar = useNavigate();
@@ -219,13 +232,13 @@ function Formulario({
             Entre para ver a leitura mais recente do seu estoque.
           </p>
 
-          {senhaAlterada && !erro && (
+          {aviso && !erro && (
             <p
               role="status"
               className="mt-6 mb-0 flex items-start gap-2 rounded-lg bg-verde-50 px-4 py-3 text-corpo-m text-verde-800"
             >
               <CircleCheck aria-hidden="true" className="mt-0.5 size-5 flex-none" />
-              Senha alterada. Entre com a senha nova.
+              {aviso}
             </p>
           )}
 

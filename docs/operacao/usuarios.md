@@ -89,6 +89,41 @@ Saída: `Senha trocada; N sessões encerradas.` Não existe comando de remover m
 Erros saem em `stderr` com código 1 e nada é gravado (e-mail repetido, espaço inexistente, senha
 fora do tamanho, já é membro).
 
+## Tela Minha conta (/app/conta)
+
+O que a pessoa faz sozinha (regras em `backend/app/services/conta.py`):
+
+- **Nome e nome do espaço.** O nome do espaço só quem é dono (`gerenciar_espaco`).
+- **Senha:** pede a senha atual (errar conta para o bloqueio de 5/15 min, igual ao login). Ao
+  trocar, os **outros** aparelhos saem; o atual continua. Vai o e-mail "senha alterada".
+- **Aparelhos conectados:** "Sair dos outros aparelhos" encerra as outras sessões.
+- **Trocar o e-mail:** pede a senha atual e manda um link (24 h, uso único) ao e-mail **novo**.
+  Até o clique, o antigo vale. Confirmado, o antigo recebe o aviso "e-mail alterado". Precisa do
+  e-mail ligado (`EMAIL_ATIVO` + `APP_URL_PUBLICA`, ver `email.md`); desligado, a tela manda falar
+  com o suporte. No máximo 3 pedidos por hora.
+- **Cópia dos dados (LGPD):** só o dono. Um `.zip` com uma planilha CSV por assunto (`;`, UTF-8),
+  sem fotos (só a lista). Uma cópia a cada 5 minutos por pessoa.
+- **Excluir conta:** senha atual + a palavra EXCLUIR. Na hora: conta bloqueada, todas as sessões
+  encerradas e o e-mail "sua conta será apagada em 15 dias". Dono de espaço **com outras
+  pessoas** (ex.: o espaço 1 da equipe) não consegue pela tela: vai pelo suporte.
+
+### Exclusão de conta: o que roda depois
+
+O `limpar-demos` (timer `agro-demos`, 1 vez por dia, ver `cadastro.md`) também apaga as contas com
+exclusão pedida há 15 dias ou mais: os espaços de que a pessoa é dona (com dados, cargas, arquivos
+e fotos), o vínculo com outros espaços e a conta. Fica só o registro mínimo em
+`account_deletions` (sha256 do e-mail, termos aceitos e datas), por 5 anos. A pessoa recebe o
+e-mail "sua conta foi apagada". Os backups somem sozinhos em até 45 dias.
+
+**O timer precisa estar ligado na VPS** (`systemctl list-timers 'agro-demos*'`). Sem ele, a conta
+fica só bloqueada e nada é apagado.
+
+Desfazer um pedido antes dos 15 dias (a pessoa mudou de ideia e falou com o suporte):
+
+```bash
+infra/vps/dc run --rm -T --no-deps api python -m app.cli cancelar-exclusao --email voce@exemplo.test
+```
+
 ## Sessão e segurança (resumo)
 
 - Cookie `agro_sessao`: HttpOnly, SameSite=Lax, Path=/api, Secure em produção. O banco guarda só

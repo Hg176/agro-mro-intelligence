@@ -223,6 +223,29 @@ def test_modelo_senha_alterada_mostra_hora_de_cuiaba() -> None:
     assert f"{URL_PUBLICA}/esqueci-senha" in c.texto
 
 
+def test_modelos_da_tela_minha_conta() -> None:
+    kw = {"url_publica": URL_PUBLICA, "fuso": "America/Cuiaba"}
+    c = montar("confirmar_email", {"nome": "<b>Ana</b>", "token": "tok_9", "horas": 24}, **kw)
+    assert f"{URL_PUBLICA}/confirmar-email#token=tok_9" in c.texto and "24 horas" in c.texto
+    assert "<b>Ana" not in c.html and "&lt;b&gt;Ana" in c.html
+    c = montar("email_alterado", {"nome": "Ana", "quando": "2026-12-10T14:00:00+00:00",
+                                  "novo_mascarado": "an•••@exemplo.test"}, **kw)
+    assert "an•••@exemplo.test" in c.texto and "10/12/2026 às 10:00" in c.texto
+    c = montar("exclusao_pedida", {"nome": "Ana", "apagar_em": "2026-12-25T14:00:00+00:00"}, **kw)
+    assert "25/12/2026" in c.texto and "bloqueada" in c.texto and "45 dias" in c.texto
+    c = montar("conta_apagada", {"nome": "Ana"}, **kw)
+    assert "apagados" in c.texto
+
+
+def test_todo_tipo_de_email_tem_modelo() -> None:
+    from app.models.conta import TIPOS_EMAIL
+
+    dados = {"nome": "Ana", "token": "t", "minutos": 30, "horas": 24, "quando": "2026-12-10T14:00:00+00:00",
+             "apagar_em": "2026-12-25T14:00:00+00:00", "espaco": "E", "novo_mascarado": "a•••@x.test"}
+    for tipo in TIPOS_EMAIL:
+        assert montar(tipo, dados, url_publica=URL_PUBLICA, fuso="America/Cuiaba").assunto
+
+
 def test_mensagem_mime(monkeypatch: pytest.MonkeyPatch) -> None:
     s = _settings(monkeypatch, EMAIL_RESPONDER_PARA="suporte@exemplo.test")
     email = montar_email(Mensagem(7, "ana@exemplo.test", "Assunto", "texto", "<p>html</p>"),

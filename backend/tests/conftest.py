@@ -153,6 +153,7 @@ def _esvaziar_uploads() -> None:
 def clean_data(migrated_schema: None, owner_engine: Engine, app_engine: Engine) -> None:
     from tests import sessao_teste
 
+    from app.api import conta as api_conta
     from app.services import imagens_material as servico_fotos
     from app.services import importacao as servico_importacao
 
@@ -160,6 +161,7 @@ def clean_data(migrated_schema: None, owner_engine: Engine, app_engine: Engine) 
     _esvaziar_uploads()
     servico_importacao.zerar_limites()  # limites por usuário vivem na memória do processo
     servico_fotos.zerar_limites()
+    api_conta.zerar_limites()
     sessao_teste.preparar(app_engine)
 
 

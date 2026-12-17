@@ -4,6 +4,7 @@ import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { reiniciarImagens } from "@/mocks/dados/imagensMaterial";
+import { reiniciarContaMock } from "@/mocks/handlers/conta";
 import { reiniciarSessaoMock } from "@/mocks/handlers/sessao";
 import { servidorMock } from "@/mocks/servidor";
 
@@ -22,6 +23,7 @@ afterEach(() => {
   reiniciarImagens();
   // Espaço escolhido no mock (?espacos=varios) volta ao início.
   reiniciarSessaoMock();
+  reiniciarContaMock();
   // Volta a URL da página (os parâmetros ?mock=, ?plano=, ?sessao= moram nela).
   globalThis.history?.replaceState(null, "", "/");
 });

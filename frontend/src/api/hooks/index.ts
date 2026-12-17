@@ -5,6 +5,7 @@ import { obterArmazenamento } from "@/api/armazenamento";
 import { obterFichaMaterial } from "@/api/fichaMaterial";
 import { buscarPosicoes } from "@/api/busca";
 import { listarGruposPadrao, listarUnidades } from "@/api/cadastros";
+import { obterConta } from "@/api/conta";
 import { obterColunas, obterPainelImportacao, obterProgresso } from "@/api/importacao";
 import { chaves } from "@/api/chaves";
 import { criarMaterial, listarMateriais, type ParametrosMateriais } from "@/api/materiais";
@@ -23,6 +24,11 @@ export function useConsultaSessao() {
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+/** GET /conta (tela Minha conta). */
+export function useConta() {
+  return useQuery({ queryKey: chaves.conta, queryFn: ({ signal }) => obterConta(signal) });
 }
 
 /** GET /sessao/opcoes (tela Entrar). Falhou: trata como tudo desligado (só e-mail e senha). */
