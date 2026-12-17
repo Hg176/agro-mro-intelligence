@@ -230,14 +230,16 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         texto = (
             f"Olá, {nome}.\n\n"
             f"Em {quando} o e-mail de acesso da sua conta no Agro MRO Intelligence passou a ser {novo}.\n"
-            "Daqui em diante, entre com o e-mail novo.\n\n"
+            "Daqui em diante, entre com o e-mail novo. Se você usava \"Entrar com Google\", use o Google "
+            "do e-mail novo.\n\n"
             "Não foi você? Avise o suporte agora.\n\n"
             f"{RODAPE}\n"
         )
         corpo = _html(titulo, [
             f"Olá, {nome_html}.",
             f"Em {html.escape(quando)} o e-mail de acesso da sua conta no Agro MRO Intelligence passou a ser "
-            f"<strong>{html.escape(novo)}</strong>. Daqui em diante, entre com o e-mail novo.",
+            f"<strong>{html.escape(novo)}</strong>. Daqui em diante, entre com o e-mail novo. Se você usava "
+            "“Entrar com Google”, use o Google do e-mail novo.",
             "<strong>Não foi você?</strong> Avise o suporte agora.",
         ], None, RODAPE)
         return Conteudo("Seu e-mail de acesso ao Agro MRO mudou", texto, corpo)

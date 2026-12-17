@@ -194,6 +194,9 @@ def test_troca_de_email_completa(app_engine: Engine, monkeypatch: pytest.MonkeyP
         assert _outbox(app_engine, "confirmar_email")[-1].to_email == novo
         # Até o clique, o e-mail antigo vale.
         assert c.get("/api/v1/conta").json()["email"] == a.pessoa.email
+    with Session(app_engine) as db:  # a conta entrava com o Google do e-mail antigo
+        db.get(User, a.pessoa.user_id).google_sub = "google-do-email-antigo"
+        db.commit()
     with TestClient(create_app()) as anonimo:  # o link abre sem sessão
         assert anonimo.post("/api/v1/conta/email/confirmar", json={"token": token},
                             headers=CABECALHO_CSRF).status_code == 204
@@ -201,6 +204,7 @@ def test_troca_de_email_completa(app_engine: Engine, monkeypatch: pytest.MonkeyP
         assert r.status_code == 400 and r.json()["detail"]["code"] == "link_invalido"
     with Session(app_engine) as db:
         assert db.get(User, a.pessoa.user_id).email == novo
+        assert db.get(User, a.pessoa.user_id).google_sub is None  # o Google antigo não entra mais
     aviso = _outbox(app_engine, "email_alterado")
     assert len(aviso) == 1 and aviso[0].to_email == a.pessoa.email
     assert "@exemplo.test" in aviso[0].payload["novo_mascarado"] and novo not in str(aviso[0].payload)

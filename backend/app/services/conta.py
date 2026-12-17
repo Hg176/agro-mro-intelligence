@@ -8,7 +8,8 @@ Regras (Hugo, 17/12/2026, escopo "completo"; exclusão aprovada em 12/12/2026):
 - Trocar o e-mail pede a senha atual e um clique no link enviado ao e-mail NOVO (24 h, uso único;
   pedir de novo invalida o anterior; no máximo 3 pedidos por hora). Até o clique, o e-mail antigo
   continua valendo. E-mail novo já usado por outra conta: a resposta é a mesma, mas nenhum link é
-  enviado (não revela quem tem conta). Confirmado: o e-mail antigo recebe o aviso "e-mail alterado".
+  enviado (não revela quem tem conta). Confirmado: o e-mail antigo recebe o aviso "e-mail alterado"
+  e o Google ligado (o do e-mail antigo) é desligado.
 - Excluir a conta pede a senha atual e a palavra EXCLUIR. Na hora: conta bloqueada
   (``is_active = false``), todas as sessões encerradas, e-mail "sua conta será apagada". Depois de
   15 dias, ``apagar_contas_excluidas`` (rodado pelo ``python -m app.cli limpar-demos``, 1 vez por
@@ -236,6 +237,9 @@ def confirmar_troca_email(db: Session, token: str, *, agora: datetime) -> int:
         raise LinkInvalido()
     antigo = usuario.email
     usuario.email = pedido.new_email
+    # O Google ligado era o do e-mail antigo: desliga, senão ele continuaria entrando (achado do
+    # Hugo em produção, 17/12/2026). O Google do e-mail novo liga sozinho no próximo "Entrar com Google".
+    usuario.google_sub = None
     pedido.used_at = agora
     fila.enfileirar(db, tipo="email_alterado", para=antigo, user_id=usuario.id, agora=agora,
                     dados={"nome": usuario.name, "quando": agora.isoformat(),
