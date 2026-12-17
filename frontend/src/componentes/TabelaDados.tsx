@@ -85,7 +85,9 @@ export function TabelaDados<T>({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto">
+      {/* relative: o texto sr-only das células (position: absolute) fica preso na rolagem da
+          tabela em vez de alargar a página no celular. */}
+      <div className="relative overflow-x-auto">
         <table className="w-full border-collapse tabular-nums">
           <caption className="sr-only">{titulo}</caption>
           <thead>

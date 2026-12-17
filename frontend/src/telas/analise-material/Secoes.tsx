@@ -205,7 +205,7 @@ export function TabelaPerfis({
       <p className="mt-1 text-corpo-s text-tinta-600">
         Mesmo histórico, mesmos parâmetros. Só muda a regra de escolha entre os métodos.
       </p>
-      <div className="mt-4 overflow-x-auto">
+      <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[480px] text-corpo-s tabular-nums">
           <caption className="sr-only">ES, PP, EM e situação do saldo em cada perfil</caption>
           <thead className="text-left text-tinta-600">
@@ -325,7 +325,7 @@ export function ComoOMotorChegou({ perfil, unidade }: { perfil: PerfilAnalise; u
         Como o motor chegou a esses números
       </summary>
       <p className="mt-2 text-corpo-s text-tinta-600">{NOTA_METODOS}</p>
-      <div className="mt-3 overflow-x-auto">
+      <div className="relative mt-3 overflow-x-auto">
         <table className="w-full min-w-[560px] text-corpo-s tabular-nums">
           <caption className="sr-only">Métodos de cada família no perfil {perfil.name}</caption>
           <thead className="text-left text-tinta-600">

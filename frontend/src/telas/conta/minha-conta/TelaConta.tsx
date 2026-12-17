@@ -221,13 +221,13 @@ function Conteudo({ conta }: { conta: DadosConta }) {
         >
           {sessao.usuario.iniciais}
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-48 flex-1">
           <p className="m-0 truncate font-display text-titulo-m text-tinta-900">{conta.nome}</p>
           <p className="m-0 mt-1 truncate text-corpo-m text-tinta-600">{conta.email}</p>
         </div>
         <Link
           to="/app/plano"
-          className="rounded-xl bg-verde-50 px-4 py-3 text-verde-800 no-underline hover:bg-verde-100"
+          className="w-full rounded-xl bg-verde-50 px-4 py-3 text-verde-800 no-underline hover:bg-verde-100 sm:w-auto"
         >
           <span className="block text-rotulo uppercase text-ouro-700">
             {plano.estado === "demonstracao" ? "Demonstração" : "Plano Intelligence"}

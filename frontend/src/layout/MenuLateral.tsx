@@ -1,9 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Leaf, LogOut } from "lucide-react";
+import { ArrowLeftRight, Leaf, LogOut, Menu, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
 import { encerrarSessao, encerrarTodasAsSessoes } from "@/api/sessao";
 import { limparBuscasRecentes } from "@/componentes/busca/recentes";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { AvatarConta } from "@/layout/BarraSuperior";
 import { CartaoPlano } from "@/layout/CartaoPlano";
 import { cn } from "@/lib/utils";
 import { GRUPOS_MENU, telasDoMenu } from "@/rotas/mapa";
@@ -13,8 +16,95 @@ import { caminhoEscolherEspaco } from "@/sessao/RotaProtegida";
 const ITEM =
   "flex h-11 items-center gap-3 rounded-md px-3 text-corpo-m no-underline transition-colors motion-reduce:transition-none";
 
-/** Menu lateral verde-900 de 248px, 4 grupos (VisaoGeral.dc.html). */
+const NAV = "flex flex-col overflow-y-auto bg-verde-900 px-esp-16 pt-7 pb-esp-24 text-verde-100";
+
+/** Marca do topo do menu (folha + Agro MRO INTELLIGENCE). */
+function Marca() {
+  return (
+    <Link to="/" className="flex items-center gap-3 px-2 text-branco no-underline">
+      <span className="grid size-10 place-items-center rounded-[11px] bg-ouro-500 text-verde-950">
+        <Leaf aria-hidden="true" className="size-5" />
+      </span>
+      <span className="flex flex-col leading-none">
+        <span className="text-[17px] font-semibold">Agro MRO</span>
+        <span className="mt-1 text-[9px] font-semibold tracking-[0.24em] text-ouro-300">
+          INTELLIGENCE
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Menu do sistema. Em telas de 1024 px ou mais é a coluna fixa verde-900 de 248px
+ * (VisaoGeral.dc.html). Abaixo disso some, e a barra do topo (BarraMenuCelular) abre o mesmo
+ * conteúdo numa gaveta pela esquerda (Jakob: padrão de "menu hambúrguer" que o usuário já conhece).
+ */
 export function MenuLateral() {
+  return (
+    <nav
+      aria-label="Menu do sistema"
+      className={cn(NAV, "sticky top-0 hidden h-screen w-[248px] shrink-0 lg:flex")}
+    >
+      <ConteudoMenu />
+    </nav>
+  );
+}
+
+/**
+ * Barra do topo abaixo de 1024 px: botão Menu (44 px, Fitts) e a marca. A gaveta fecha sozinha
+ * quando a rota muda (o usuário tocou num item).
+ */
+export function BarraMenuCelular() {
+  // Guarda a rota em que a gaveta abriu: se a rota muda, ela conta como fechada, sem efeito.
+  const local = useLocation();
+  const rota = `${local.pathname}${local.search}`;
+  const [abertoEm, setAbertoEm] = useState<string | null>(null);
+  const aberto = abertoEm === rota;
+  const setAberto = (v: boolean) => setAbertoEm(v ? rota : null);
+
+  return (
+    <div className="sticky top-0 z-30 flex h-16 items-center gap-2 bg-verde-900 px-2 lg:hidden">
+      <button
+        type="button"
+        aria-label="Abrir menu"
+        aria-expanded={aberto}
+        onClick={() => setAberto(true)}
+        className="grid size-11 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-branco hover:bg-verde-800"
+      >
+        <Menu aria-hidden="true" className="size-6" />
+      </button>
+      <Marca />
+      <AvatarConta className="mr-1 ml-auto" />
+      <Sheet open={aberto} onOpenChange={setAberto}>
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          className="w-[288px] max-w-[85vw] gap-0 border-r-0 bg-verde-900 p-0 sm:max-w-[288px]"
+        >
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <SheetDescription className="sr-only">Telas do sistema e saída</SheetDescription>
+          <nav aria-label="Menu do sistema" className={cn(NAV, "min-h-full")}>
+            <ConteudoMenu
+              fechar={
+                <button
+                  type="button"
+                  aria-label="Fechar menu"
+                  onClick={() => setAberto(false)}
+                  className="ml-auto grid size-11 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-verde-100 hover:bg-verde-800 hover:text-branco"
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </button>
+              }
+            />
+          </nav>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function ConteudoMenu({ fechar }: { fechar?: ReactNode }) {
   const telas = telasDoMenu();
   const cliente = useQueryClient();
   const navegar = useNavigate();
@@ -35,21 +125,11 @@ export function MenuLateral() {
   };
 
   return (
-    <nav
-      aria-label="Menu do sistema"
-      className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col overflow-y-auto bg-verde-900 px-esp-16 pt-7 pb-esp-24 text-verde-100"
-    >
-      <Link to="/" className="flex items-center gap-3 px-2 text-branco no-underline">
-        <span className="grid size-10 place-items-center rounded-[11px] bg-ouro-500 text-verde-950">
-          <Leaf aria-hidden="true" className="size-5" />
-        </span>
-        <span className="flex flex-col leading-none">
-          <span className="text-[17px] font-semibold">Agro MRO</span>
-          <span className="mt-1 text-[9px] font-semibold tracking-[0.24em] text-ouro-300">
-            INTELLIGENCE
-          </span>
-        </span>
-      </Link>
+    <>
+      <div className="flex items-center">
+        <Marca />
+        {fechar}
+      </div>
 
       {GRUPOS_MENU.map((grupo, i) => (
         <div key={grupo}>
@@ -115,6 +195,6 @@ export function MenuLateral() {
       >
         Sair de todos os aparelhos
       </button>
-    </nav>
+    </>
   );
 }

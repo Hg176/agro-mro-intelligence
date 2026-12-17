@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 const buttonVariants = cva(
   [
     "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent text-botao whitespace-nowrap no-underline",
+    // No celular um rótulo longo quebra em duas linhas em vez de passar da tela (a altura é mínima).
+    "max-w-full max-sm:py-2 max-sm:text-center max-sm:whitespace-normal",
     "transition-colors motion-reduce:transition-none",
     "disabled:cursor-not-allowed disabled:border-borda disabled:bg-borda disabled:text-tinta-300",
     "aria-disabled:cursor-not-allowed aria-disabled:border-borda aria-disabled:bg-borda aria-disabled:text-tinta-300",

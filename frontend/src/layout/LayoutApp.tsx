@@ -4,7 +4,7 @@ import { Outlet } from "react-router";
 import { BuscaGlobal } from "@/componentes/busca/BuscaGlobal";
 import { AvisoSomenteLeitura } from "@/layout/AvisoSomenteLeitura";
 import { BarraSuperior } from "@/layout/BarraSuperior";
-import { MenuLateral } from "@/layout/MenuLateral";
+import { BarraMenuCelular, MenuLateral } from "@/layout/MenuLateral";
 
 export const ID_CONTEUDO = "conteudo";
 
@@ -23,17 +23,23 @@ export function PularParaConteudo() {
 /**
  * Casca do app (VisaoGeral.dc.html): menu lateral de 248px + conteúdo com padding
  * 32/40/56 e coluna de até 1200px, gap de 28px entre blocos.
+ * Abaixo de 1024 px o menu vira gaveta (BarraMenuCelular) e o respiro lateral cai para 16/24 px.
  */
 export function LayoutApp({ busca = <BuscaGlobal /> }: { busca?: ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <PularParaConteudo />
+      <BarraMenuCelular />
       <MenuLateral />
-      <div className="min-w-0 flex-1 px-10 pt-8 pb-14">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-7">
+      <div className="min-w-0 flex-1 px-4 pt-5 pb-10 sm:px-6 sm:pt-6 lg:px-10 lg:pt-8 lg:pb-14">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-5 sm:gap-7">
           <BarraSuperior busca={busca} />
           <AvisoSomenteLeitura />
-          <main id={ID_CONTEUDO} tabIndex={-1} className="flex flex-col gap-7 outline-none">
+          <main
+            id={ID_CONTEUDO}
+            tabIndex={-1}
+            className="flex min-w-0 flex-col gap-5 outline-none sm:gap-7"
+          >
             <Outlet />
           </main>
         </div>

@@ -239,7 +239,7 @@ export function MovimentoMensal({ ficha }: { ficha: FichaMaterial }) {
       >
         {tabelaAberta ? "Esconder a tabela" : "Ver os meses em tabela"}
       </Botao>
-      <div id={idTabela} hidden={!tabelaAberta} className="mt-3 overflow-x-auto">
+      <div id={idTabela} hidden={!tabelaAberta} className="relative mt-3 overflow-x-auto">
         <table className="w-full text-corpo-s tabular-nums">
           <caption className="sr-only">Movimento mensal</caption>
           <thead className="text-left text-tinta-600">
