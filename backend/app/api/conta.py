@@ -2,12 +2,10 @@
 
 GET    /api/v1/conta
   200  {nome, email, google_ligado, outras_sessoes, email_pendente: {email, expira_em} | null,
-        troca_email_disponivel, espaco: {nome, pode_renomear}, exclusao: {pode_excluir, motivo,
+        troca_email_disponivel, exclusao: {pode_excluir, motivo,
         prazo_dias}, pode_exportar}
 PATCH  /api/v1/conta                       {nome}
   200  {nome}; 422 nome_invalido
-PATCH  /api/v1/conta/espaco                {nome}   (gerenciar_espaco)
-  200  {nome}; 403 sem_permissao; 422 nome_espaco_invalido
 POST   /api/v1/conta/senha                 {senha_atual, senha_nova}
   200  {outras_sessoes_encerradas}; 400 senha_atual_incorreta; 422 senha_invalida; 429 muitas_tentativas
 POST   /api/v1/conta/sessoes/encerrar-outras
@@ -20,13 +18,14 @@ DELETE /api/v1/conta/email                 (desiste da troca pendente)
   204
 POST   /api/v1/conta/email/confirmar       {token}   (PÚBLICA: o link pode abrir em outro aparelho)
   204  e-mail trocado; 400 link_invalido
-GET    /api/v1/conta/exportar              (só o dono do espaço)
+GET    /api/v1/conta/exportar              (só o dono; na equipe interna, analista/leitura não)
   200  application/zip; 403 sem_permissao; 429 muitos_pedidos (1 a cada 5 min por pessoa)
 POST   /api/v1/conta/excluir               {senha_atual, confirmacao: "EXCLUIR"}
   200  {apagar_em} + cookie apagado (todas as sessões encerradas)
   400  senha_atual_incorreta; 409 espaco_com_outras_pessoas; 422 confirmacao_invalida; 429 muitas_tentativas
 
-O workspace vem só da sessão (nada de id no corpo ou na URL). Escritas passam pelo CSRF como as
+O cliente não vê "espaço": cada pessoa tem um só (assinatura por CPF, Hugo 02/12 e 17/12/2026), então a
+tela não mostra nem renomeia o espaço. O workspace vem só da sessão (nada de id no corpo ou na URL). Escritas passam pelo CSRF como as
 outras. Log em "agro.auth" sem e-mail, senha ou token.
 """
 
@@ -40,13 +39,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import COOKIE_SESSAO, Contexto, exigir, relogio, workspace_atual
+from app.api.deps import COOKIE_SESSAO, Contexto, relogio, workspace_atual
 from app.core import senhas
 from app.db.base import get_db
-from app.models import Workspace
 from app.services import autenticacao as auth
 from app.services import conta as servico
 from app.services import exportacao_conta
@@ -62,8 +59,8 @@ MENSAGEM_SENHA_ATUAL = "A senha atual não confere."
 MENSAGEM_BLOQUEIO = "Muitas tentativas. Espere 15 minutos e tente de novo."
 MENSAGEM_LINK = "Este link venceu ou já foi usado. Peça a troca de novo na tela Minha conta."
 MENSAGEM_TROCA = "Enviamos um link para o e-mail novo. Até você clicar nele, continue entrando com o e-mail atual."
-MENSAGEM_COMPARTILHADO = ("Seu espaço tem outras pessoas. Para não apagar o trabalho delas, a exclusão dessa conta é "
-                          "feita pelo suporte.")
+# Só a equipe interna cai aqui (espaço com mais de uma pessoa); cliente tem espaço próprio.
+MENSAGEM_COMPARTILHADO = "Esta conta é da equipe Agro MRO. A exclusão dela é feita pelo suporte."
 INTERVALO_EXPORTAR = timedelta(minutes=5)
 
 # Uma cópia a cada 5 min por pessoa, neste processo (a API roda com 1 worker na VPS).
@@ -130,7 +127,6 @@ def _senha_atual_incorreta() -> HTTPException:
 def ler(request: Request, ctx: Ctx, db: Banco, agora: Agora) -> dict:
     try:
         dados = servico.ler(db, ctx.user_id, ctx.sessao.sessao_id, agora=agora)
-        nome_espaco = db.scalar(select(Workspace.name).where(Workspace.id == ctx.workspace_id))
     finally:
         db.rollback()
     compartilhado = dados.espacos_com_outras_pessoas > 0
@@ -142,7 +138,6 @@ def ler(request: Request, ctx: Ctx, db: Banco, agora: Agora) -> dict:
         "email_pendente": ({"email": dados.email_pendente, "expira_em": dados.email_pendente_expira_em.isoformat()}
                            if dados.email_pendente and dados.email_pendente_expira_em else None),
         "troca_email_disponivel": _email_ligado(request),
-        "espaco": {"nome": nome_espaco, "pode_renomear": ctx.permissoes["gerenciar_espaco"]},
         "exclusao": {"pode_excluir": not compartilhado,
                      "motivo": MENSAGEM_COMPARTILHADO if compartilhado else None,
                      "prazo_dias": servico.PRAZO_EXCLUSAO.days},
@@ -159,18 +154,6 @@ def alterar_nome(corpo: NomeIn, ctx: Ctx, db: Banco) -> dict:
         db.rollback()
         raise _invalido(exc) from None
     log.info("conta: nome alterado user_id=%s", ctx.user_id, extra={"user_id": ctx.user_id})
-    return {"nome": nome}
-
-
-@router.patch("/espaco")
-def renomear_espaco(corpo: NomeIn, ctx: Annotated[Contexto, Depends(exigir("gerenciar_espaco"))], db: Banco) -> dict:
-    try:
-        nome = servico.renomear_espaco(db, ctx.workspace_id, corpo.nome)
-        db.commit()
-    except servico.DadosInvalidos as exc:
-        db.rollback()
-        raise _invalido(exc) from None
-    log.info("conta: espaço renomeado user_id=%s", ctx.user_id, extra={"user_id": ctx.user_id})
     return {"nome": nome}
 
 
@@ -253,7 +236,7 @@ def confirmar_troca_email(corpo: TokenIn, db: Banco, agora: Agora) -> Response:
 def exportar(ctx: Ctx, db: Banco, agora: Agora):
     if ctx.papel != "dono":
         raise HTTPException(403, {"code": "sem_permissao",
-                                  "message": "Só a pessoa dona do espaço pode baixar a cópia dos dados."})
+                                  "message": "Esta conta não pode baixar a cópia dos dados."})
     with _trava_copia:
         ultima = _ultima_copia.get(ctx.user_id)
         if ultima is not None and agora - ultima < INTERVALO_EXPORTAR:

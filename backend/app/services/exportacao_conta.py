@@ -60,7 +60,7 @@ COLUNAS_FORA = {"workspace_id", "storage_key", "thumb_key"}
 LEIA_ME = """Cópia dos seus dados no Agro MRO Intelligence
 =============================================
 
-Gerada em {gerado_em} (UTC) para o espaço "{espaco}".
+Gerada em {gerado_em} (UTC) para a conta de {nome}.
 
 - Cada arquivo .csv é uma planilha. Abre no Excel (separador ";", texto em UTF-8).
 - Datas e horas em UTC, no formato AAAA-MM-DD.
@@ -126,14 +126,14 @@ def gerar(db: Session, *, user_id: int, workspace_id: int, papel: str, agora: da
     saida: IO[bytes] = SpooledTemporaryFile(max_size=16 * 1024 * 1024)  # noqa: SIM115 (fechado por quem chama)
     with zipfile.ZipFile(saida, "w", compression=zipfile.ZIP_DEFLATED) as zipado:
         zipado.writestr("LEIA-ME.txt", LEIA_ME.format(gerado_em=agora.isoformat(timespec="seconds"),
-                                                      espaco=espaco.name))
+                                                      nome=usuario.name))
         _escrever_csv(zipado, "conta.csv",
-                      ["nome", "email", "entra_com_google", "papel_no_espaco", "termos_versao", "termos_aceitos_em",
+                      ["nome", "email", "entra_com_google", "papel", "termos_versao", "termos_aceitos_em",
                        "conta_criada_em", "ultimo_login_em"],
                       [[usuario.name, usuario.email, usuario.google_sub is not None, papel, usuario.terms_version,
                         usuario.terms_accepted_at, usuario.created_at, usuario.last_login_at]])
-        _escrever_csv(zipado, "espaco.csv", ["nome", "plano", "criado_em"],
-                      [[espaco.name, espaco.plan_state, espaco.created_at]])
+        _escrever_csv(zipado, "plano.csv", ["plano", "criado_em"],
+                      [[espaco.plan_state, espaco.created_at]])
         tabelas = Base.metadata.tables
         for nome, tabela in NA_COPIA.items():
             _tabela(db, zipado, nome, tabelas[tabela], workspace_id)

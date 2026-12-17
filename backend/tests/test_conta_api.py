@@ -38,7 +38,6 @@ from tests.sessao_teste import (
     COOKIE,
     Acesso,
     cliente_logado,
-    criar_espaco,
     criar_pessoa,
     email_novo,
     senha_nova,
@@ -78,18 +77,16 @@ def test_ler_conta(app_engine: Engine) -> None:
     assert r.json() == {
         "nome": "Pessoa de teste", "email": a.pessoa.email, "google_ligado": False, "outras_sessoes": 1,
         "email_pendente": None, "troca_email_disponivel": False,
-        "espaco": {"nome": "Usina Fictícia", "pode_renomear": True},
         "exclusao": {"pode_excluir": True, "motivo": None, "prazo_dias": 15},
         "pode_exportar": True,
     }
 
 
-def test_analista_nao_renomeia_nem_exporta(app_engine: Engine) -> None:
+def test_analista_nao_exporta(app_engine: Engine) -> None:
     a = _logado(app_engine, papel="analista")
     with a.cliente as c:
         d = c.get("/api/v1/conta").json()
-        assert d["espaco"]["pode_renomear"] is False and d["pode_exportar"] is False
-        assert c.patch("/api/v1/conta/espaco", json={"nome": "Outro nome"}).status_code == 403
+        assert d["pode_exportar"] is False
         assert c.get("/api/v1/conta/exportar").status_code == 403
 
 
@@ -104,19 +101,14 @@ def test_alterar_nome(app_engine: Engine) -> None:
         assert c.patch("/api/v1/conta", json={"nome": "Ana", "email": "x@y.z"}).status_code == 422
 
 
-def test_renomear_espaco_so_mexe_no_proprio(app_engine: Engine) -> None:
+def test_conta_nao_mostra_nem_renomeia_espaco(app_engine: Engine) -> None:
+    """Cliente tem um espaço só (assinatura por CPF): a tela não fala de espaço (Hugo, 17/12/2026)."""
     a = _logado(app_engine, nome_espaco="Meu espaço")
-    b = _logado(app_engine, nome_espaco="Espaço do vizinho")
     with a.cliente as c:
-        r = c.patch("/api/v1/conta/espaco", json={"nome": "Almoxarifado Central"})
-        assert r.status_code == 200 and r.json() == {"nome": "Almoxarifado Central"}
-        # O corpo não aceita escolher o espaço: o workspace vem só da sessão.
-        assert c.patch("/api/v1/conta/espaco",
-                       json={"nome": "X do vizinho", "workspace_id": b.workspace_id}).status_code == 422
-        assert c.patch("/api/v1/conta/espaco", json={"nome": " "}).json()["detail"]["code"] == "nome_espaco_invalido"
+        assert "espaco" not in c.get("/api/v1/conta").json()
+        assert c.patch("/api/v1/conta/espaco", json={"nome": "Outro"}).status_code in (404, 405)
     with Session(app_engine) as db:
-        assert db.get(Workspace, a.workspace_id).name == "Almoxarifado Central"
-        assert db.get(Workspace, b.workspace_id).name == "Espaço do vizinho"
+        assert db.get(Workspace, a.workspace_id).name == "Meu espaço"
 
 
 def test_sem_sessao_401(client: TestClient) -> None:
@@ -287,7 +279,7 @@ def test_exportar_so_o_proprio_espaco(app_engine: Engine) -> None:
         segunda = c.get("/api/v1/conta/exportar")
         assert segunda.status_code == 429 and segunda.json()["detail"]["code"] == "muitos_pedidos"
     z = zipfile.ZipFile(io.BytesIO(r.content))
-    assert {"LEIA-ME.txt", "conta.csv", "espaco.csv", *exportacao_conta.NA_COPIA} == set(z.namelist())
+    assert {"LEIA-ME.txt", "conta.csv", "plano.csv", *exportacao_conta.NA_COPIA} == set(z.namelist())
     materiais = _csv(z, "materiais.csv")
     assert "workspace_id" not in materiais[0]
     assert len(materiais) == 2 and materiais[1][materiais[0].index("code")] == "000123"
@@ -297,7 +289,8 @@ def test_exportar_so_o_proprio_espaco(app_engine: Engine) -> None:
     assert movimentos[1][movimentos[0].index("sku")] == "000123"
     assert movimentos[1][movimentos[0].index("quantity")].startswith("2,5")
     assert _csv(z, "conta.csv")[1][1] == a.pessoa.email
-    assert _csv(z, "espaco.csv")[1][0] == "Meu espaço"
+    assert _csv(z, "plano.csv")[0] == ["plano", "criado_em"]
+    assert "Meu espaço".encode() not in z.read("LEIA-ME.txt")
     tudo = b"".join(z.read(n) for n in z.namelist())
     assert b"999999" not in tudo and "Peça do vizinho".encode() not in tudo
 

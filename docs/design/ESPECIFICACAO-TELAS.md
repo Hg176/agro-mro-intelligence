@@ -209,7 +209,7 @@ O botão dourado de pagar é o único da tela.
 
 - CPF mascarado e travado.
 
-- Nome do espaço editável (padrão "Espaço de {nome}", como no código).
+- ~~Nome do espaço editável~~ (tirado em 17/12/2026: cada cliente tem um espaço só e a tela não fala de espaço).
 
 - Troca de senha com regras visíveis (mínimo de 8 caracteres).
 
@@ -279,7 +279,7 @@ de design e 6 de decisão do Sander ou do Hugo (1 já decidida).
 
 **Backend que falta:**
 
-- [x] Conta: rotas para alterar nome, nome do espaço, e-mail (com link
+- [x] Conta: rotas para alterar nome, e-mail (com link
   de confirmação), senha, exportar dados e excluir conta (17/12/2026,
   /api/v1/conta). Faltam CPF (com a cobrança) e avisos por e-mail.
 

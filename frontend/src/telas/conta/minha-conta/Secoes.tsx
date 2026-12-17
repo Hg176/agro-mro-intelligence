@@ -384,13 +384,12 @@ export function JanelaExcluir({
       aberta={aberta}
       aoMudar={mudar}
       rotulo="Privacidade"
-      titulo="Excluir conta e espaço"
+      titulo="Excluir conta"
       descricao={
         <>
           Isso apaga os <strong>{posicoes.toLocaleString("pt-BR")} itens</strong>, os movimentos, as
-          regras e os casos de planejamento do espaço “{conta.espaco.nome}”. A conta fica bloqueada
-          agora e tudo é apagado em {conta.exclusao.prazo_dias} dias. Não dá para desfazer pela
-          tela.
+          regras e os casos de planejamento da sua conta. A conta fica bloqueada agora e tudo é
+          apagado em {conta.exclusao.prazo_dias} dias. Não dá para desfazer pela tela.
         </>
       }
       rodape={

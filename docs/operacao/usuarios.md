@@ -93,7 +93,7 @@ fora do tamanho, já é membro).
 
 O que a pessoa faz sozinha (regras em `backend/app/services/conta.py`):
 
-- **Nome e nome do espaço.** O nome do espaço só quem é dono (`gerenciar_espaco`).
+- **Nome.** A tela não mostra nem renomeia o espaço: cada cliente tem um só (assinatura por CPF, Hugo 17/12/2026). Renomear espaço, se precisar, é pelo banco.
 - **Senha:** pede a senha atual (errar conta para o bloqueio de 5/15 min, igual ao login). Ao
   trocar, os **outros** aparelhos saem; o atual continua. Vai o e-mail "senha alterada".
 - **Aparelhos conectados:** "Sair dos outros aparelhos" encerra as outras sessões.

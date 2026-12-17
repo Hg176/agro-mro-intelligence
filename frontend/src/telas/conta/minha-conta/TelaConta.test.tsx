@@ -26,12 +26,10 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("Minha conta", () => {
-  it("mostra os dados, o espaço, o plano e as partes da tela", async () => {
+  it("mostra os dados e as partes da tela, sem falar de espaço", async () => {
     await abrir();
     expect(screen.getByLabelText("Nome completo")).toHaveValue("Hugo dos Santos");
     expect(within(secao("Dados pessoais")).getByText("hugo@exemplo.test")).toBeInTheDocument();
-    expect(screen.getByLabelText("Nome do espaço")).toHaveValue("Espaço de Hugo");
-    expect(within(secao("Espaço")).getByText("Intelligence")).toBeInTheDocument();
     expect(
       within(secao("Aparelhos conectados")).getByText(
         "Este aparelho e mais 2 outros estão conectados.",
@@ -42,27 +40,25 @@ describe("Minha conta", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Dados pessoais", "Espaço", "Senha", "Aparelhos conectados", "Privacidade (LGPD)"]);
+    ).toEqual(["Dados pessoais", "Senha", "Aparelhos conectados", "Privacidade (LGPD)"]);
+    // Cada pessoa tem um espaço só (assinatura por CPF): a palavra não aparece na tela.
+    expect(screen.getByRole("main")).not.toHaveTextContent(/espaço/i);
     // Sem mudança, sem barra de salvar.
     expect(screen.queryByRole("region", { name: "Alterações não salvas" })).toBeNull();
   });
 
-  it("barra de salvar só aparece com mudança; salva nome e espaço", async () => {
+  it("barra de salvar só aparece com mudança; salva o nome", async () => {
     const usuario = userEvent.setup();
     await abrir();
     const nome = screen.getByLabelText("Nome completo");
     await usuario.clear(nome);
     await usuario.type(nome, "Hugo S. Ferreira");
-    const espaco = screen.getByLabelText("Nome do espaço");
-    await usuario.clear(espaco);
-    await usuario.type(espaco, "Almoxarifado Central");
     const barra = screen.getByRole("region", { name: "Alterações não salvas" });
-    expect(barra).toHaveTextContent("2 alterações sem salvar.");
+    expect(barra).toHaveTextContent("1 alteração sem salvar.");
     await usuario.click(within(barra).getByRole("button", { name: "Salvar alterações" }));
     expect(await screen.findByText("Alterações salvas.")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Alterações não salvas" })).toBeNull();
     expect(screen.getByLabelText("Nome completo")).toHaveValue("Hugo S. Ferreira");
-    expect(screen.getByLabelText("Nome do espaço")).toHaveValue("Almoxarifado Central");
   });
 
   it("descartar volta ao que está gravado; nome curto mostra erro colado ao campo", async () => {
@@ -171,10 +167,8 @@ describe("Minha conta", () => {
     cliques.mockRestore();
   });
 
-  it("analista não renomeia o espaço nem baixa a cópia", async () => {
+  it("analista da equipe interna não baixa a cópia", async () => {
     await abrir("?papel=analista");
-    expect(screen.queryByLabelText("Nome do espaço")).toBeNull();
-    expect(screen.getByText("Só a pessoa dona do espaço muda o nome.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Baixar cópia" })).toBeNull();
   });
 
@@ -182,7 +176,7 @@ describe("Minha conta", () => {
     const usuario = userEvent.setup();
     await abrir();
     await usuario.click(screen.getByRole("button", { name: "Excluir conta" }));
-    const janela = await screen.findByRole("dialog", { name: "Excluir conta e espaço" });
+    const janela = await screen.findByRole("dialog", { name: "Excluir conta" });
     const botao = within(janela).getByRole("button", { name: "Excluir definitivamente" });
     expect(botao).toBeDisabled();
     await usuario.type(within(janela).getByLabelText("Sua senha atual"), "errada");
@@ -204,10 +198,10 @@ describe("Minha conta", () => {
     ).toBeInTheDocument();
   });
 
-  it("dono de espaço com outras pessoas vê o motivo no lugar do botão de excluir", async () => {
+  it("conta da equipe interna vê o motivo no lugar do botão de excluir", async () => {
     await abrir("?conta=compartilhado");
     expect(screen.queryByRole("button", { name: "Excluir conta" })).toBeNull();
-    expect(screen.getByText(/a exclusão dessa conta é feita pelo suporte/)).toBeInTheDocument();
+    expect(screen.getByText(/A exclusão dela é feita pelo suporte/)).toBeInTheDocument();
   });
 
   it("erro ao carregar mostra Tentar de novo", async () => {
