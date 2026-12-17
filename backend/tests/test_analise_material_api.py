@@ -264,7 +264,7 @@ def test_ns_sem_origem_usa_a_matriz_v3(client: TestClient, app_engine: Engine) -
     ns = d["parameters"]["service_level"]
     # O 0.99 gravado sem origem não é usado: vale o caso PAY da V3.
     assert (ns["value"], ns["status"], ns["case"], ns["source"]) == ("0.839", "matrix", "PAY", "agro_mro_v3")
-    assert "NS sem origem registrada: valor da matriz do espaço" in ns["warnings"]
+    assert "NS sem origem registrada: valor da sua matriz de nível de serviço" in ns["warnings"]
     assert d["scenarios"]["engine"]["reorder_point"]["value"] is not None
     # Simular um NS continua possível (origem customer).
     simulado = _post(client, ids["workspace"], ids[1], {"service_level": "0.95"}).json()

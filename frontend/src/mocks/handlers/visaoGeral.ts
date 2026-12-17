@@ -3,7 +3,7 @@
  * - ?mock=carregando | erro | vazio → estados da tela;
  * - ?visao=calculando → 202 { estado: "calculando" } na 1ª leitura (como logo depois de uma
  *   carga) e a Visão geral nas seguintes;
- * - ?visao=fila → 202 na fila (1 espaço na frente), depois calculando, depois a Visão geral;
+ * - ?visao=fila → 202 na fila (1 cálculo na frente), depois calculando, depois a Visão geral;
  * - ?visao=lento → 202 calculando sempre, estimativa de 24 s (para ver a trilha andar).
  */
 import { http, HttpResponse } from "msw";
@@ -22,7 +22,7 @@ const pediuCalculando = () => cenarioVisao() === "calculando";
 const FILA: VisaoGeralCalculando = {
   estado: "calculando",
   message:
-    "Sua visão geral está na fila do cálculo, com 1 espaço na frente. Depois, leva cerca de 2 minutos.",
+    "Sua visão geral está na fila do cálculo, com 1 cálculo na frente. Depois, leva cerca de 2 minutos.",
   etapa: "fila",
   a_frente: 1,
   estimativa_s: 99,

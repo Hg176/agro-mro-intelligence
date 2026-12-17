@@ -251,7 +251,7 @@ describe("Visão geral: movimentos e leitura sendo calculada", () => {
     try {
       renderizarApp(ROTA, { pagina: "?visao=fila" });
       const preparo = await screen.findByRole("region", { name: "Preparando a sua visão geral" });
-      expect(within(preparo).getByRole("status")).toHaveTextContent("com 1 espaço na frente");
+      expect(within(preparo).getByRole("status")).toHaveTextContent("com 1 cálculo na frente");
       expect(within(preparo).getByText("Na fila").closest("[aria-current=step]")).not.toBeNull();
       expect(within(preparo).getByText("(concluído)")).toBeInTheDocument();
       // Sem porcentagem nem contagem regressiva.

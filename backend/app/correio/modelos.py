@@ -168,39 +168,37 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
 
     if tipo == "demo_aviso":
         quando = _quando(str(dados["apagar_em"]), fuso).split(" às ")[0]
-        espaco = str(dados.get("espaco", "sua demonstração"))
         entrar = f"{url_publica}/entrar"
         titulo = "Sua demonstração vai ser apagada"
         texto = (
             f"Olá, {nome}.\n\n"
-            f"Faz tempo que ninguém entra no espaço \"{espaco}\". Para não guardar dados sem uso, "
+            f"Faz tempo que você não entra na sua demonstração. Para não guardar dados sem uso, "
             f"a demonstração e os dados dela serão apagados em {quando}.\n"
             f"Quer manter? Basta entrar uma vez: {entrar}\n\n"
             f"{RODAPE}\n"
         )
         corpo = _html(titulo, [
             f"Olá, {nome_html}.",
-            f"Faz tempo que ninguém entra no espaço “{html.escape(espaco)}”. Para não guardar dados sem uso, "
+            f"Faz tempo que você não entra na sua demonstração. Para não guardar dados sem uso, "
             f"a demonstração e os dados dela serão apagados em <strong>{html.escape(quando)}</strong>.",
             "Quer manter? Basta entrar uma vez.",
         ], ("Entrar e manter", entrar), RODAPE)
         return Conteudo(f"Sua demonstração do Agro MRO será apagada em {quando}", texto, corpo)
 
     if tipo == "demo_apagada":
-        espaco = str(dados.get("espaco", "sua demonstração"))
         cadastro = f"{url_publica}/criar-conta"
         titulo = "Sua demonstração foi apagada"
         texto = (
             f"Olá, {nome}.\n\n"
-            f"O espaço \"{espaco}\" ficou 180 dias sem acesso e foi apagado com todos os dados dele, como "
-            "avisamos. Se a sua conta não tinha outro espaço, ela também foi apagada.\n"
+            f"Sua demonstração ficou 180 dias sem acesso e foi apagada com a sua conta e todos os dados, "
+            "como avisamos.\n"
             f"Quando quiser, é só criar uma conta nova: {cadastro}\n\n"
             f"{RODAPE_CADASTRO}\n"
         )
         corpo = _html(titulo, [
             f"Olá, {nome_html}.",
-            f"O espaço “{html.escape(espaco)}” ficou 180 dias sem acesso e foi apagado com todos os dados dele, "
-            "como avisamos. Se a sua conta não tinha outro espaço, ela também foi apagada.",
+            "Sua demonstração ficou 180 dias sem acesso e foi apagada com a sua conta e todos os dados, "
+            "como avisamos.",
             "Quando quiser, é só criar uma conta nova.",
         ], ("Criar conta", cadastro), RODAPE_CADASTRO)
         return Conteudo("Sua demonstração do Agro MRO foi apagada", texto, corpo)
@@ -232,14 +230,16 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         texto = (
             f"Olá, {nome}.\n\n"
             f"Em {quando} o e-mail de acesso da sua conta no Agro MRO Intelligence passou a ser {novo}.\n"
-            "Daqui em diante, entre com o e-mail novo.\n\n"
+            "Daqui em diante, entre com o e-mail novo. Se você usava \"Entrar com Google\", use o Google "
+            "do e-mail novo.\n\n"
             "Não foi você? Avise o suporte agora.\n\n"
             f"{RODAPE}\n"
         )
         corpo = _html(titulo, [
             f"Olá, {nome_html}.",
             f"Em {html.escape(quando)} o e-mail de acesso da sua conta no Agro MRO Intelligence passou a ser "
-            f"<strong>{html.escape(novo)}</strong>. Daqui em diante, entre com o e-mail novo.",
+            f"<strong>{html.escape(novo)}</strong>. Daqui em diante, entre com o e-mail novo. Se você usava "
+            "“Entrar com Google”, use o Google do e-mail novo.",
             "<strong>Não foi você?</strong> Avise o suporte agora.",
         ], None, RODAPE)
         return Conteudo("Seu e-mail de acesso ao Agro MRO mudou", texto, corpo)
@@ -250,7 +250,7 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         texto = (
             f"Olá, {nome}.\n\n"
             "Recebemos o pedido para excluir a sua conta no Agro MRO Intelligence. Ela já está bloqueada.\n"
-            f"Em {apagar_em} apagaremos a conta e o espaço, com todos os dados. As cópias de segurança somem "
+            f"Em {apagar_em} apagaremos a conta, com todos os dados. As cópias de segurança somem "
             "em até 45 dias.\n\n"
             "Mudou de ideia ou não foi você? Fale com o suporte antes dessa data.\n\n"
             f"{RODAPE}\n"
@@ -258,7 +258,7 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         corpo = _html(titulo, [
             f"Olá, {nome_html}.",
             "Recebemos o pedido para excluir a sua conta no Agro MRO Intelligence. Ela já está bloqueada.",
-            f"Em <strong>{html.escape(apagar_em)}</strong> apagaremos a conta e o espaço, com todos os dados. "
+            f"Em <strong>{html.escape(apagar_em)}</strong> apagaremos a conta, com todos os dados. "
             "As cópias de segurança somem em até 45 dias.",
             "<strong>Mudou de ideia ou não foi você?</strong> Fale com o suporte antes dessa data.",
         ], None, RODAPE)
@@ -268,13 +268,13 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         titulo = "Sua conta foi apagada"
         texto = (
             f"Olá, {nome}.\n\n"
-            "Como você pediu, a sua conta no Agro MRO Intelligence e o seu espaço foram apagados, com todos os "
+            "Como você pediu, a sua conta no Agro MRO Intelligence foi apagada, com todos os "
             "dados. As cópias de segurança somem em até 45 dias.\n\n"
             f"{RODAPE_CADASTRO}\n"
         )
         corpo = _html(titulo, [
             f"Olá, {nome_html}.",
-            "Como você pediu, a sua conta no Agro MRO Intelligence e o seu espaço foram apagados, com todos os "
+            "Como você pediu, a sua conta no Agro MRO Intelligence foi apagada, com todos os "
             "dados. As cópias de segurança somem em até 45 dias.",
         ], None, RODAPE_CADASTRO)
         return Conteudo("Sua conta do Agro MRO foi apagada", texto, corpo)
