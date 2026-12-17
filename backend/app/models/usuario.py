@@ -92,6 +92,8 @@ class UserSession(Base):
     idle_expires_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
     absolute_expires_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # Rótulo do aparelho tirado do User-Agent no login ("Chrome no Windows"); nunca o UA inteiro.
+    device_label: Mapped[str | None] = mapped_column(Text)
 
 
 class LoginAttempt(Base):

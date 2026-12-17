@@ -1,7 +1,8 @@
 """Tela Minha conta (regras em services/conta.py e services/exportacao_conta.py).
 
 GET    /api/v1/conta
-  200  {nome, email, google_ligado, outras_sessoes, email_pendente: {email, expira_em} | null,
+  200  {nome, email, google_ligado, outras_sessoes, aparelhos: [{id, nome | null, atual, entrou_em,
+        ultimo_uso_em}], email_pendente: {email, expira_em} | null,
         troca_email_disponivel, exclusao: {pode_excluir, motivo,
         prazo_dias}, pode_exportar}
 PATCH  /api/v1/conta                       {nome}
@@ -10,6 +11,8 @@ POST   /api/v1/conta/senha                 {senha_atual, senha_nova}
   200  {outras_sessoes_encerradas}; 400 senha_atual_incorreta; 422 senha_invalida; 429 muitas_tentativas
 POST   /api/v1/conta/sessoes/encerrar-outras
   200  {encerradas}
+POST   /api/v1/conta/sessoes/{id}/encerrar   (sai de UM outro aparelho)
+  204; 404 nao_encontrado (de outra pessoa, já encerrado ou inexistente); 422 sessao_atual
 POST   /api/v1/conta/email                 {email, senha_atual}
   202  {message, email, expira_em} SEMPRE igual (o e-mail novo ter conta ou não)
   400  senha_atual_incorreta; 404 recurso_desligado (sem e-mail ligado); 422 email_invalido | email_igual;
@@ -141,6 +144,9 @@ def ler(request: Request, ctx: Ctx, db: Banco, agora: Agora) -> dict:
         "email": dados.email,
         "google_ligado": dados.google_ligado,
         "outras_sessoes": dados.outras_sessoes,
+        "aparelhos": [{"id": a.sessao_id, "nome": a.rotulo, "atual": a.atual,
+                       "entrou_em": a.entrou_em.isoformat(), "ultimo_uso_em": a.ultimo_uso_em.isoformat()}
+                      for a in dados.aparelhos],
         "email_pendente": ({"email": dados.email_pendente, "expira_em": dados.email_pendente_expira_em.isoformat()}
                            if dados.email_pendente and dados.email_pendente_expira_em else None),
         "troca_email_disponivel": _email_ligado(request),
@@ -189,6 +195,23 @@ def encerrar_outras(ctx: Ctx, db: Banco, agora: Agora) -> dict:
     log.info("conta: outras sessões encerradas user_id=%s total=%s", ctx.user_id, total,
              extra={"user_id": ctx.user_id})
     return {"encerradas": total}
+
+
+@router.post("/sessoes/{sessao_id}/encerrar", status_code=204)
+def encerrar_uma(sessao_id: int, ctx: Ctx, db: Banco, agora: Agora) -> Response:
+    try:
+        servico.encerrar_sessao(db, ctx.user_id, ctx.sessao.sessao_id, sessao_id, agora=agora)
+        db.commit()
+    except servico.SessaoAtual:
+        db.rollback()
+        raise HTTPException(422, {"code": "sessao_atual",
+                                  "message": "Este é o aparelho que você está usando. Para sair dele, use Sair."}) from None
+    except servico.SessaoNaoEncontrada:
+        db.rollback()
+        raise HTTPException(404, {"code": "nao_encontrado",
+                                  "message": "Este aparelho já saiu da conta."}) from None
+    log.info("conta: um aparelho encerrado user_id=%s", ctx.user_id, extra={"user_id": ctx.user_id})
+    return Response(status_code=204)
 
 
 @router.post("/email", status_code=202)

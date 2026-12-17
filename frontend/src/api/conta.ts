@@ -6,12 +6,23 @@ import type { DataHoraIso } from "@/api/tipos";
  * leva id de espaço. Escritas levam X-Requested-With (cliente.ts) e nunca têm retry.
  */
 
+/** Uma sessão aberta da pessoa. nome null = navegador não se identificou. */
+export type AparelhoConectado = {
+  id: number;
+  nome: string | null;
+  atual: boolean;
+  entrou_em: DataHoraIso;
+  ultimo_uso_em: DataHoraIso;
+};
+
 export type DadosConta = {
   nome: string;
   email: string;
   google_ligado: boolean;
   /** Sessões abertas em outros aparelhos (esta não conta). */
   outras_sessoes: number;
+  /** Este aparelho primeiro; depois do uso mais recente para o mais antigo. */
+  aparelhos: AparelhoConectado[];
   /** Troca de e-mail esperando o clique no link (expira_em: instante ISO). */
   email_pendente: { email: string; expira_em: DataHoraIso } | null;
   /** O envio de e-mail está ligado no servidor (sem ele, a troca vai pelo suporte). */
@@ -43,6 +54,11 @@ export function trocarSenha(
     metodo: "POST",
     corpo: { senha_atual: senhaAtual, senha_nova: senhaNova },
   });
+}
+
+/** POST /api/v1/conta/sessoes/{id}/encerrar — 404 já saiu; 422 é este aparelho. */
+export function encerrarSessao(id: number): Promise<void> {
+  return request<void>(`/conta/sessoes/${id}/encerrar`, { metodo: "POST" });
 }
 
 /** POST /api/v1/conta/sessoes/encerrar-outras */

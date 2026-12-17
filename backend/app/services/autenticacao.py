@@ -24,10 +24,10 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.core import senhas
+from app.core import aparelho, senhas
 from app.core.permissoes import permissoes as matriz_permissoes
 from app.models import LoginAttempt, User, UserSession, Workspace, WorkspaceMember
 
@@ -104,6 +104,14 @@ def criar_sessao(
     db.add(sessao)
     db.flush()
     return token, sessao
+
+
+def rotular_sessao(db: Session, token: str, user_agent: str | None) -> None:
+    """Grava o rótulo do aparelho ("Chrome no Windows") na sessão recém-aberta. Quem chama faz o commit."""
+    rotulo = aparelho.descrever(user_agent)
+    if rotulo is not None:
+        db.execute(update(UserSession).where(UserSession.token_hash == hash_token(token))
+                   .values(device_label=rotulo))
 
 
 def ler_sessao(db: Session, token: str | None, *, agora: datetime) -> tuple[UserSession, User] | None:

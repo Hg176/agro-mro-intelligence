@@ -4,6 +4,7 @@
  *   PATCH  /api/v1/conta                     {nome}         (< 2 letras: 422 nome_invalido)
  *   POST   /api/v1/conta/senha               {senha_atual, senha_nova}
  *   POST   /api/v1/conta/sessoes/encerrar-outras
+ *   POST   /api/v1/conta/sessoes/{id}/encerrar   (já saiu: 404; este aparelho: 422)
  *   POST   /api/v1/conta/email               {email, senha_atual}  (202)
  *   DELETE /api/v1/conta/email
  *   POST   /api/v1/conta/email/confirmar     {token}        (?link=vencido: 400 link_invalido)
@@ -30,18 +31,47 @@ const SENHA_ERRADA = "errada";
 type Estado = {
   nome: string;
   email: string;
-  outras: number;
+  aparelhos: DadosConta["aparelhos"];
   pendente: DadosConta["email_pendente"];
 };
 
 const inicial = (): Estado => ({
   nome: "Hugo dos Santos",
   email: "hugo@exemplo.test",
-  outras: 2,
+  aparelhos: [
+    {
+      id: 1,
+      nome: "Chrome no Windows",
+      atual: true,
+      entrou_em: iso("2026-12-17T11:02:00Z"),
+      ultimo_uso_em: iso("2026-12-17T16:20:00Z"),
+    },
+    {
+      id: 2,
+      nome: "Safari no iPhone",
+      atual: false,
+      entrou_em: iso("2026-12-15T13:40:00Z"),
+      ultimo_uso_em: iso("2026-12-17T14:05:00Z"),
+    },
+    {
+      id: 3,
+      nome: null,
+      atual: false,
+      entrou_em: iso("2026-12-02T12:00:00Z"),
+      ultimo_uso_em: iso("2026-12-09T19:30:00Z"),
+    },
+  ],
   pendente: null,
 });
 
 let estado = inicial();
+
+/** Encerra todos menos este aparelho; devolve quantos saíram. */
+function soEsteAparelho(): number {
+  const antes = estado.aparelhos.length;
+  estado.aparelhos = estado.aparelhos.filter((a) => a.atual);
+  return antes - estado.aparelhos.length;
+}
 
 export function reiniciarContaMock(): void {
   estado = inicial();
@@ -68,7 +98,8 @@ function dados(): DadosConta {
     nome: estado.nome,
     email: estado.email,
     google_ligado: cenario() === "google",
-    outras_sessoes: estado.outras,
+    outras_sessoes: estado.aparelhos.filter((a) => !a.atual).length,
+    aparelhos: estado.aparelhos,
     email_pendente: estado.pendente,
     troca_email_disponivel: cenario() !== "sem-email",
     exclusao: {
@@ -109,16 +140,28 @@ export const handlersConta = [
     if (corpo.senha_nova.length < 8 || corpo.senha_nova.length > 128) {
       return erro(422, "senha_invalida", "A senha precisa ter de 8 a 128 caracteres.");
     }
-    const encerradas = estado.outras;
-    estado.outras = 0;
+    const encerradas = soEsteAparelho();
     return HttpResponse.json({ outras_sessoes_encerradas: encerradas });
   }),
 
   http.post("/api/v1/conta/sessoes/encerrar-outras", async () => {
     await latencia();
-    const encerradas = estado.outras;
-    estado.outras = 0;
-    return HttpResponse.json({ encerradas });
+    return HttpResponse.json({ encerradas: soEsteAparelho() });
+  }),
+
+  http.post("/api/v1/conta/sessoes/:id/encerrar", async ({ params }) => {
+    await latencia();
+    const alvo = estado.aparelhos.find((a) => String(a.id) === params.id);
+    if (alvo === undefined) return erro(404, "nao_encontrado", "Este aparelho já saiu da conta.");
+    if (alvo.atual) {
+      return erro(
+        422,
+        "sessao_atual",
+        "Este é o aparelho que você está usando. Para sair dele, use Sair.",
+      );
+    }
+    estado.aparelhos = estado.aparelhos.filter((a) => a !== alvo);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.post("/api/v1/conta/email", async ({ request }) => {

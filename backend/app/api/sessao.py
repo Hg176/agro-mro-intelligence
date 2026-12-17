@@ -85,6 +85,7 @@ def entrar(corpo: EntrarIn, request: Request, response: Response, db: Banco, ago
     ip = request.client.host if request.client else "desconhecido"
     try:
         login = auth.entrar(db, corpo.email, corpo.senha, ip, manter_conectado=corpo.manter_conectado, agora=agora)
+        auth.rotular_sessao(db, login.token, request.headers.get("user-agent"))
         db.commit()
     except auth.Bloqueado as exc:
         db.rollback()

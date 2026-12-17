@@ -16,6 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.cli import main as cli
+from app.core import senhas
 from app.db.base import Base
 from app.main import create_app
 from app.models import (
@@ -74,7 +75,10 @@ def test_ler_conta(app_engine: Engine) -> None:
     with a.cliente as c:
         r = c.get("/api/v1/conta")
     assert r.status_code == 200, r.text
-    assert r.json() == {
+    corpo = r.json()
+    aparelhos = corpo.pop("aparelhos")
+    assert [(x["atual"], x["nome"]) for x in aparelhos] == [(True, None), (False, None)]  # este primeiro
+    assert corpo == {
         "nome": "Pessoa de teste", "email": a.pessoa.email, "google_ligado": False, "outras_sessoes": 1,
         "email_pendente": None, "troca_email_disponivel": False,
         "exclusao": {"pode_excluir": True, "motivo": None, "prazo_dias": 15},
@@ -163,6 +167,75 @@ def test_encerrar_outras_sessoes(app_engine: Engine) -> None:
         assert db.get(UserSession, outra).revoked_at is not None
     with b.cliente as c:
         assert c.get("/api/v1/conta").status_code == 200
+
+
+UA_WINDOWS = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0.0.0 Safari/537.36")
+UA_IPHONE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+             "Version/18.1 Mobile/15E148 Safari/604.1")
+
+
+@pytest.mark.parametrize(("ua", "rotulo"), [
+    (UA_WINDOWS, "Chrome no Windows"),
+    (UA_IPHONE, "Safari no iPhone"),
+    ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+     "CriOS/131.0 Mobile/15E148 Safari/604.1", "Chrome no iPhone"),
+    ("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile "
+     "Safari/537.36", "Chrome no Android"),
+    ("Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) "
+     "SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36", "Samsung Internet no Android"),
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 "
+     "Safari/537.36 Edg/131.0.0.0", "Edge no Windows"),
+    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0", "Firefox no Mac"),
+    ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) "
+     "Version/18.1 Safari/605.1.15", "Safari no Mac"),
+    ("curl/8.5.0", None),
+    (None, None),
+    ("", None),
+])
+def test_rotulo_do_aparelho(ua: str | None, rotulo: str | None) -> None:
+    from app.core.aparelho import descrever
+    assert descrever(ua) == rotulo
+
+
+def test_login_grava_o_aparelho_e_a_conta_lista(app_engine: Engine) -> None:
+    a = _logado(app_engine)
+    with Session(app_engine) as db:  # senha conhecida para entrar pelo formulário
+        db.get(User, a.pessoa.user_id).password_hash = senhas.gerar_hash("uma senha boa")
+        db.commit()
+    with TestClient(create_app()) as cel:
+        r = cel.post("/api/v1/sessao", json={"email": a.pessoa.email, "senha": "uma senha boa",
+                                              "manter_conectado": False},
+                     headers={**CABECALHO_CSRF, "User-Agent": UA_IPHONE})
+        assert r.status_code == 200, r.text
+    with a.cliente as c:
+        aparelhos = c.get("/api/v1/conta").json()["aparelhos"]
+    assert [(x["atual"], x["nome"]) for x in aparelhos] == [(True, None), (False, "Safari no iPhone")]
+    with Session(app_engine) as db:  # só o rótulo, nunca o User-Agent inteiro
+        assert db.scalar(select(func.count()).select_from(UserSession).where(
+            UserSession.device_label.contains("Mozilla"))) == 0
+
+
+def test_sair_de_um_aparelho(app_engine: Engine) -> None:
+    a = _logado(app_engine)
+    outra = _outra_sessao(app_engine, a.pessoa.user_id, a.workspace_id)
+    mais_uma = _outra_sessao(app_engine, a.pessoa.user_id, a.workspace_id)
+    b = _logado(app_engine)
+    do_vizinho = _outra_sessao(app_engine, b.pessoa.user_id, b.workspace_id)
+    with a.cliente as c:
+        assert c.post(f"/api/v1/conta/sessoes/{outra}/encerrar").status_code == 204
+        ids = [x["id"] for x in c.get("/api/v1/conta").json()["aparelhos"]]
+        assert outra not in ids and mais_uma in ids
+        # Já encerrada, de outra pessoa ou inexistente: a mesma resposta (404).
+        for alvo in (outra, do_vizinho, 999_999):
+            r = c.post(f"/api/v1/conta/sessoes/{alvo}/encerrar")
+            assert r.status_code == 404 and r.json()["detail"]["code"] == "nao_encontrado"
+        atual = next(x["id"] for x in c.get("/api/v1/conta").json()["aparelhos"] if x["atual"])
+        r = c.post(f"/api/v1/conta/sessoes/{atual}/encerrar")
+        assert r.status_code == 422 and r.json()["detail"]["code"] == "sessao_atual"
+    with Session(app_engine) as db:
+        assert db.get(UserSession, do_vizinho).revoked_at is None
+        assert db.get(UserSession, mais_uma).revoked_at is None
 
 
 # --- troca de e-mail --------------------------------------------------------------------------------

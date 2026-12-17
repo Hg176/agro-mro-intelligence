@@ -3,7 +3,8 @@
  * - Nome e nome do espaço: editados no lugar; a barra "Salvar alterações" só aparece quando
  *   algo muda (lei de Zeigarnik). O nome do espaço só para quem pode gerenciar o espaço.
  * - E-mail, senha e exclusão abrem o próprio formulário e pedem a senha atual.
- * - Aparelhos conectados: quantos outros e "Sair dos outros aparelhos".
+ * - Aparelhos conectados: um por linha ("Chrome no Windows", último uso), "Sair" em cada um e
+ *   "Sair de todos os outros". O modelo exato do aparelho não vem do navegador.
  * - Privacidade (LGPD): cópia dos dados (.zip, só o dono) e excluir conta. Excluir fica no fim,
  *   longe das ações comuns (Fitts), e só libera com a senha e a palavra EXCLUIR.
  * Sem CPF e sem avisos por e-mail por enquanto: o CPF entra com a cobrança e os avisos ainda
@@ -11,7 +12,7 @@
  * Toda escrita vai uma vez só; 5xx/rede mostram "não sabemos se salvou" (sem retry).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, LogOut, Trash2 } from "lucide-react";
+import { Download, LogOut, Monitor, Smartphone, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -21,6 +22,8 @@ import {
   alterarNome,
   baixarCopiaDosDados,
   encerrarOutrasSessoes,
+  encerrarSessao,
+  type AparelhoConectado,
   type DadosConta,
 } from "@/api/conta";
 import { useConta } from "@/api/hooks";
@@ -30,7 +33,7 @@ import { CabecalhoPagina } from "@/componentes/CabecalhoPagina";
 import { Campo } from "@/componentes/Campo";
 import { ErroDaTela } from "@/componentes/ErroDaTela";
 import { Esqueleto } from "@/componentes/Esqueleto";
-import { inteiro } from "@/lib/formato";
+import { dataComHora, dataDoInstante, inteiro } from "@/lib/formato";
 import { salvarArquivo } from "@/lib/salvarArquivo";
 import { useSessao } from "@/sessao/contexto";
 
@@ -89,6 +92,58 @@ function Secao({
       {descricao && <p className="m-0 mt-1 text-corpo-m text-tinta-500">{descricao}</p>}
       <div className="mt-5 flex flex-col gap-5">{children}</div>
     </section>
+  );
+}
+
+const CELULAR = /iPhone|iPad|Android/;
+
+function ListaDeAparelhos({ aparelhos }: { aparelhos: AparelhoConectado[] }) {
+  const cliente = useQueryClient();
+  const sair = useMutation({
+    mutationFn: (id: number) => encerrarSessao(id),
+    // 404 (já tinha saído) também atualiza a lista: o aparelho some de qualquer jeito.
+    onSettled: () => cliente.invalidateQueries({ queryKey: chaves.conta }),
+  });
+  return (
+    <>
+      <ul className="m-0 flex list-none flex-col divide-y divide-borda rounded-xl border border-borda p-0">
+        {aparelhos.map((a) => {
+          const nome = a.nome ?? "Aparelho não identificado";
+          const Icone = a.nome !== null && CELULAR.test(a.nome) ? Smartphone : Monitor;
+          return (
+            <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <Icone aria-hidden="true" className="size-5 shrink-0 text-tinta-500" />
+              <div className="min-w-0 flex-1">
+                <p className="m-0 text-corpo-m font-medium text-tinta-900">
+                  {nome}
+                  {a.atual && (
+                    <span className="ml-2 rounded-full bg-verde-50 px-2 py-0.5 text-corpo-s font-medium text-verde-800">
+                      Este aparelho
+                    </span>
+                  )}
+                </p>
+                <p className="m-0 mt-0.5 text-corpo-s text-tinta-500">
+                  {a.atual
+                    ? `Entrou em ${dataDoInstante(a.entrou_em)}`
+                    : `Último uso: ${dataComHora(a.ultimo_uso_em)} · entrou em ${dataDoInstante(a.entrou_em)}`}
+                </p>
+              </div>
+              {!a.atual && (
+                <Botao
+                  variant="fantasma"
+                  aria-label={`Sair do aparelho ${nome}`}
+                  disabled={sair.isPending}
+                  onClick={() => sair.mutate(a.id)}
+                >
+                  {sair.isPending && sair.variables === a.id ? "Saindo…" : "Sair"}
+                </Botao>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {sair.isError && <Aviso tipo="erro">{mensagemDeEscrita(sair.error)}</Aviso>}
+    </>
   );
 }
 
@@ -230,23 +285,24 @@ function Conteudo({ conta }: { conta: DadosConta }) {
             titulo="Aparelhos conectados"
             descricao="Esqueceu a conta aberta em outro computador ou celular? Saia de lá por aqui."
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="m-0 text-corpo-m text-tinta-900" role="status">
-                {conta.outras_sessoes === 0
-                  ? "Só este aparelho está conectado."
-                  : conta.outras_sessoes === 1
-                    ? "Este aparelho e mais 1 outro estão conectados."
-                    : `Este aparelho e mais ${conta.outras_sessoes} outros estão conectados.`}
+            <ListaDeAparelhos aparelhos={conta.aparelhos} />
+            {conta.outras_sessoes === 0 && (
+              <p className="m-0 text-corpo-s text-tinta-500" role="status">
+                Só este aparelho está conectado.
               </p>
-              <Botao
-                variant="secundario"
-                disabled={conta.outras_sessoes === 0 || sessoes.isPending}
-                onClick={() => sessoes.mutate()}
-              >
-                <LogOut aria-hidden="true" />
-                {sessoes.isPending ? "Saindo…" : "Sair dos outros aparelhos"}
-              </Botao>
-            </div>
+            )}
+            {conta.outras_sessoes > 1 && (
+              <div>
+                <Botao
+                  variant="secundario"
+                  disabled={sessoes.isPending}
+                  onClick={() => sessoes.mutate()}
+                >
+                  <LogOut aria-hidden="true" />
+                  {sessoes.isPending ? "Saindo…" : "Sair de todos os outros"}
+                </Botao>
+              </div>
+            )}
             {sessoes.isError && <Aviso tipo="erro">{mensagemDeEscrita(sessoes.error)}</Aviso>}
           </Secao>
 

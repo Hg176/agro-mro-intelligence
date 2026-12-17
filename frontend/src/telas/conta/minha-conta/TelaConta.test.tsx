@@ -30,11 +30,12 @@ describe("Minha conta", () => {
     await abrir();
     expect(screen.getByLabelText("Nome completo")).toHaveValue("Hugo dos Santos");
     expect(within(secao("Dados pessoais")).getByText("hugo@exemplo.test")).toBeInTheDocument();
+    const lista = within(secao("Aparelhos conectados")).getByRole("list");
     expect(
-      within(secao("Aparelhos conectados")).getByText(
-        "Este aparelho e mais 2 outros estão conectados.",
-      ),
-    ).toBeInTheDocument();
+      within(lista)
+        .getAllByRole("listitem")
+        .map((li) => li.querySelector("p")?.textContent),
+    ).toEqual(["Chrome no WindowsEste aparelho", "Safari no iPhone", "Aparelho não identificado"]);
     const nav = screen.getByRole("navigation", { name: "Partes da conta" });
     expect(
       within(nav)
@@ -146,13 +147,34 @@ describe("Minha conta", () => {
     expect(within(s).getByText(/fale com o suporte/)).toBeInTheDocument();
   });
 
-  it("sair dos outros aparelhos", async () => {
+  it("sair de um aparelho e depois de todos os outros", async () => {
     const usuario = userEvent.setup();
     await abrir();
     const s = secao("Aparelhos conectados");
-    await usuario.click(within(s).getByRole("button", { name: "Sair dos outros aparelhos" }));
+    // Este aparelho não tem "Sair" na lista.
+    expect(
+      within(s).queryByRole("button", { name: "Sair do aparelho Chrome no Windows" }),
+    ).toBeNull();
+    expect(within(s).getByText(/Último uso: 17\/12\/2026 · 10:05/)).toBeInTheDocument();
+    await usuario.click(
+      within(s).getByRole("button", { name: "Sair do aparelho Safari no iPhone" }),
+    );
+    await waitFor(() => expect(within(s).queryByText("Safari no iPhone")).toBeNull());
+    // Sobrou um outro: "Sair de todos os outros" só aparece com dois ou mais.
+    expect(within(s).queryByRole("button", { name: "Sair de todos os outros" })).toBeNull();
+    await usuario.click(
+      within(s).getByRole("button", { name: "Sair do aparelho Aparelho não identificado" }),
+    );
     expect(await within(s).findByText("Só este aparelho está conectado.")).toBeInTheDocument();
-    expect(within(s).getByRole("button", { name: "Sair dos outros aparelhos" })).toBeDisabled();
+  });
+
+  it("sair de todos os outros de uma vez", async () => {
+    const usuario = userEvent.setup();
+    await abrir();
+    const s = secao("Aparelhos conectados");
+    await usuario.click(within(s).getByRole("button", { name: "Sair de todos os outros" }));
+    expect(await within(s).findByText("Só este aparelho está conectado.")).toBeInTheDocument();
+    expect(within(s).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("baixar a cópia dos dados", async () => {

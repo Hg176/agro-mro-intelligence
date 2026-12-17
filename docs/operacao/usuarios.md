@@ -96,7 +96,7 @@ O que a pessoa faz sozinha (regras em `backend/app/services/conta.py`):
 - **Nome.** A tela não mostra nem renomeia o espaço: cada cliente tem um só (assinatura por CPF, Hugo 17/12/2026). Renomear espaço, se precisar, é pelo banco.
 - **Senha:** pede a senha atual (errar conta para o bloqueio de 5/15 min, igual ao login). Ao
   trocar, os **outros** aparelhos saem; o atual continua. Vai o e-mail "senha alterada".
-- **Aparelhos conectados:** "Sair dos outros aparelhos" encerra as outras sessões.
+- **Aparelhos conectados:** lista cada sessão aberta com o rótulo do aparelho ("Chrome no Windows", tirado do User-Agent no login; só o rótulo é guardado, migração 0013) e o último uso. "Sair" encerra um aparelho; "Sair de todos os outros" encerra o resto. Sessões abertas antes da 0013 aparecem como "Aparelho não identificado".
 - **Trocar o e-mail:** pede a senha atual e manda um link (24 h, uso único) ao e-mail **novo**.
   Até o clique, o antigo vale. Confirmado, o antigo recebe o aviso "e-mail alterado". Precisa do
   e-mail ligado (`EMAIL_ATIVO` + `APP_URL_PUBLICA`, ver `email.md`); desligado, a tela manda falar
