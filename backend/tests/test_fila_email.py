@@ -234,7 +234,7 @@ def test_modelos_da_tela_minha_conta() -> None:
     c = montar("exclusao_pedida", {"nome": "Ana", "apagar_em": "2026-12-25T14:00:00+00:00"}, **kw)
     assert "25/12/2026" in c.texto and "bloqueada" in c.texto and "45 dias" in c.texto
     c = montar("conta_apagada", {"nome": "Ana"}, **kw)
-    assert "apagados" in c.texto
+    assert "foi apagada" in c.texto
 
 
 def test_todo_tipo_de_email_tem_modelo() -> None:
@@ -243,7 +243,10 @@ def test_todo_tipo_de_email_tem_modelo() -> None:
     dados = {"nome": "Ana", "token": "t", "minutos": 30, "horas": 24, "quando": "2026-12-10T14:00:00+00:00",
              "apagar_em": "2026-12-25T14:00:00+00:00", "espaco": "E", "novo_mascarado": "a•••@x.test"}
     for tipo in TIPOS_EMAIL:
-        assert montar(tipo, dados, url_publica=URL_PUBLICA, fuso="America/Cuiaba").assunto
+        c = montar(tipo, dados, url_publica=URL_PUBLICA, fuso="America/Cuiaba")
+        assert c.assunto
+        # Cliente tem um espaço só (assinatura por CPF): e-mail não fala de "espaço" (Hugo, 17/12/2026).
+        assert "espaço" not in (c.assunto + c.texto + c.html).lower(), tipo
 
 
 def test_mensagem_mime(monkeypatch: pytest.MonkeyPatch) -> None:

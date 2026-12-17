@@ -512,7 +512,7 @@ export type EtapaImplantacao = {
 /**
  * GET /api/v1/visao-geral enquanto a leitura da versão atual dos dados é calculada em segundo
  * plano (logo depois de uma carga): HTTP 202. A tela mostra a mensagem e o progresso e consulta
- * de novo. etapa: "fila" (outros espaços na frente), "calculando" ou "falhou" (tenta de novo
+ * de novo. etapa: "fila" (outros cálculos na frente), "calculando" ou "falhou" (tenta de novo
  * sozinho); estimativa_s e decorrido_s (só calculando na fila) movem a barra. Campos opcionais:
  * uma API antiga manda só estado e message.
  */

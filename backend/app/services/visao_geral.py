@@ -470,7 +470,7 @@ def mensagem_fila(posicoes: int, sit: fila_calculo.Situacao) -> str:
         return MENSAGEM_FALHOU
     if sit.estado == "pendente" and sit.a_frente > 0:
         n = sit.a_frente
-        return (f"Sua visão geral está na fila do cálculo, com {n} {'espaço' if n == 1 else 'espaços'} "
+        return (f"Sua visão geral está na fila do cálculo, com {n} {'cálculo' if n == 1 else 'cálculos'} "
                 f"na frente. Depois, {_duracao(posicoes)}.")
     return mensagem_calculando(posicoes)
 
@@ -482,7 +482,7 @@ def segundos_estimados(posicoes: int) -> int:
 
 def aviso_calculando(posicoes: int, sit: fila_calculo.Situacao | None, *, agora_: datetime) -> dict[str, Any]:
     """Corpo do 202: a mensagem e, para a barra de progresso, a etapa (fila, calculando ou
-    falhou), quantos espaços estão na frente, a estimativa e quanto já passou do cálculo (só
+    falhou), quantos cálculos estão na frente, a estimativa e quanto já passou do cálculo (só
     números de tempo e contagem: nada de outro espaço). Sem fila (``sit`` None), só calculando."""
     if sit is None:
         etapa, a_frente, decorrido = "calculando", 0, None

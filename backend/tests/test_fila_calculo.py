@@ -103,7 +103,7 @@ def test_posicao_na_fila_sem_dado_de_outro_espaco(na_fila: TestClient, app_engin
     assert r.status_code == 202
     msg = r.json()["message"]
     # Só a contagem: nada do outro espaço (nome, id, tamanho).
-    assert msg == "Sua visão geral está na fila do cálculo, com 1 espaço na frente. Depois, pode levar alguns segundos."
+    assert msg == "Sua visão geral está na fila do cálculo, com 1 cálculo na frente. Depois, pode levar alguns segundos."
     corpo = r.json()
     assert (corpo["etapa"], corpo["a_frente"], corpo["decorrido_s"]) == ("fila", 1, None)
     assert corpo["estimativa_s"] >= 1

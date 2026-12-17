@@ -21,7 +21,7 @@ por vez, na ordem dos pedidos, em 240,6 s no total.
 | 15.000 | 106,6 s | 556 MB |
 | 15.000 | 107,2 s | 576 MB |
 
-- Mensagem do último pedido: "Sua visão geral está na fila do cálculo, com 3 espaços na frente.
+- Mensagem do último pedido: "Sua visão geral está na fila do cálculo, com 3 cálculos na frente.
   Depois, leva cerca de 2 minutos."
 - **API ao mesmo tempo:** 467 consultas à Visão geral (já calculada) de outro espaço durante os
   cálculos: mediana 15 ms, p95 20 ms, máximo 110 ms. O cálculo não deixa a API lenta.

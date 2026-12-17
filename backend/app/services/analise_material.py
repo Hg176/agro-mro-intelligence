@@ -168,7 +168,7 @@ def _servico(parameter, master, classes, service_level: Decimal | None, matriz: 
             # por padrão, ou a própria). Decisão do Hugo, 12/12/2026 (antes: NC com motivo
             # service_origin_unconfirmed). Um valor gravado sem origem não é usado.
             stored_source = "default"
-            avisos.append("NS sem origem registrada: valor da matriz do espaço")
+            avisos.append("NS sem origem registrada: valor da sua matriz de nível de serviço")
     xyz = None if getattr(master, "xyz_source", None) == "agro_mro_default" else getattr(master, "xyz_criticality", None)
     private_matrix, matrix_version = matriz
     service = resolve_approved_service(stored_value=stored_value, stored_source=stored_source,
