@@ -2,7 +2,6 @@
  * Minha conta no mock — mesmas rotas do backend (backend/app/api/conta.py):
  *   GET    /api/v1/conta
  *   PATCH  /api/v1/conta                     {nome}         (< 2 letras: 422 nome_invalido)
- *   PATCH  /api/v1/conta/espaco              {nome}         (papel ≠ dono: 403)
  *   POST   /api/v1/conta/senha               {senha_atual, senha_nova}
  *   POST   /api/v1/conta/sessoes/encerrar-outras
  *   POST   /api/v1/conta/email               {email, senha_atual}  (202)
@@ -31,7 +30,6 @@ const SENHA_ERRADA = "errada";
 type Estado = {
   nome: string;
   email: string;
-  espaco: string;
   outras: number;
   pendente: DadosConta["email_pendente"];
 };
@@ -39,7 +37,6 @@ type Estado = {
 const inicial = (): Estado => ({
   nome: "Hugo dos Santos",
   email: "hugo@exemplo.test",
-  espaco: "Espaço de Hugo",
   outras: 2,
   pendente: null,
 });
@@ -74,11 +71,10 @@ function dados(): DadosConta {
     outras_sessoes: estado.outras,
     email_pendente: estado.pendente,
     troca_email_disponivel: cenario() !== "sem-email",
-    espaco: { nome: estado.espaco, pode_renomear: dono() },
     exclusao: {
       pode_excluir: !compartilhado,
       motivo: compartilhado
-        ? "Seu espaço tem outras pessoas. Para não apagar o trabalho delas, a exclusão dessa conta é feita pelo suporte."
+        ? "Esta conta é da equipe Agro MRO. A exclusão dela é feita pelo suporte."
         : null,
       prazo_dias: 15,
     },
@@ -104,17 +100,6 @@ export const handlersConta = [
     }
     estado.nome = (nome as string).trim().replace(/\s+/g, " ");
     return HttpResponse.json({ nome: estado.nome });
-  }),
-
-  http.patch("/api/v1/conta/espaco", async ({ request }) => {
-    await latencia();
-    if (!dono()) return erro(403, "sem_permissao", "Seu papel ou seu plano não permite esta ação.");
-    const { nome } = (await request.json()) as { nome?: unknown };
-    if (!nomeValido(nome)) {
-      return erro(422, "nome_espaco_invalido", "Escreva o nome do espaço, com de 2 a 120 letras.");
-    }
-    estado.espaco = (nome as string).trim().replace(/\s+/g, " ");
-    return HttpResponse.json({ nome: estado.espaco });
   }),
 
   http.post("/api/v1/conta/senha", async ({ request }) => {

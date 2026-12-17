@@ -16,9 +16,8 @@ export type DadosConta = {
   email_pendente: { email: string; expira_em: DataHoraIso } | null;
   /** O envio de e-mail está ligado no servidor (sem ele, a troca vai pelo suporte). */
   troca_email_disponivel: boolean;
-  espaco: { nome: string; pode_renomear: boolean };
   exclusao: { pode_excluir: boolean; motivo: string | null; prazo_dias: number };
-  /** Só a pessoa dona do espaço baixa a cópia dos dados. */
+  /** Contas da equipe interna com papel analista/leitura não baixam a cópia. */
   pode_exportar: boolean;
 };
 
@@ -30,11 +29,6 @@ export function obterConta(sinal?: AbortSignal): Promise<DadosConta> {
 /** PATCH /api/v1/conta — 422 nome_invalido. */
 export function alterarNome(nome: string): Promise<{ nome: string }> {
   return request<{ nome: string }>("/conta", { metodo: "PATCH", corpo: { nome } });
-}
-
-/** PATCH /api/v1/conta/espaco — 403 sem permissão; 422 nome_espaco_invalido. */
-export function renomearEspaco(nome: string): Promise<{ nome: string }> {
-  return request<{ nome: string }>("/conta/espaco", { metodo: "PATCH", corpo: { nome } });
 }
 
 /**

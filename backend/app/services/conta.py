@@ -1,8 +1,7 @@
-"""Tela Minha conta: nome, nome do espaço, senha, sessões, troca de e-mail e exclusão da conta.
+"""Tela Minha conta: nome, senha, sessões, troca de e-mail e exclusão da conta.
 
 Regras (Hugo, 17/12/2026, escopo "completo"; exclusão aprovada em 12/12/2026):
 - Nome: de 2 a 120 caracteres (a mesma regra do cadastro).
-- Nome do espaço: de 2 a 120 caracteres; só quem pode ``gerenciar_espaco`` (a rota confere).
 - Trocar a senha pede a senha atual. Senha atual errada conta como tentativa de login errada (o
   mesmo bloqueio de 5 por e-mail / 30 por IP em 15 min). Senha trocada: as OUTRAS sessões são
   encerradas (a desta tela continua) e o aviso "senha alterada" vai para a fila de e-mail.
@@ -127,12 +126,6 @@ def _nome(valor: str, codigo: str, mensagem: str) -> str:
 def alterar_nome(db: Session, user_id: int, nome: str) -> str:
     nome = _nome(nome, "nome_invalido", "Escreva seu nome, com de 2 a 120 letras.")
     db.execute(update(User).where(User.id == user_id).values(name=nome))
-    return nome
-
-
-def renomear_espaco(db: Session, workspace_id: int, nome: str) -> str:
-    nome = _nome(nome, "nome_espaco_invalido", "Escreva o nome do espaço, com de 2 a 120 letras.")
-    db.execute(update(Workspace).where(Workspace.id == workspace_id).values(name=nome))
     return nome
 
 

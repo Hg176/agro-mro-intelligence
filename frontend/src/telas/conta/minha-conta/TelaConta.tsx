@@ -21,7 +21,6 @@ import {
   alterarNome,
   baixarCopiaDosDados,
   encerrarOutrasSessoes,
-  renomearEspaco,
   type DadosConta,
 } from "@/api/conta";
 import { useConta } from "@/api/hooks";
@@ -36,7 +35,7 @@ import { salvarArquivo } from "@/lib/salvarArquivo";
 import { useSessao } from "@/sessao/contexto";
 
 import { Aviso, BlocoEmail, JanelaExcluir, SecaoSenha } from "./Secoes";
-import { mensagemDeEscrita, NOME_DO_PLANO, SECOES } from "./textos";
+import { mensagemDeEscrita, SECOES } from "./textos";
 
 const normalizar = (t: string) => t.trim().replace(/\s+/g, " ");
 
@@ -47,7 +46,7 @@ export default function TelaConta() {
       <CabecalhoPagina
         rotulo="Conta"
         titulo="Minha conta"
-        contexto="Seus dados de acesso, o nome do seu espaço e o que fazer com os seus dados."
+        contexto="Seus dados de acesso, a senha e o que fazer com os seus dados."
       />
       {consulta.isPending ? (
         <div role="status" aria-label="Carregando a conta" className="flex flex-col gap-6">
@@ -97,38 +96,31 @@ function Conteudo({ conta }: { conta: DadosConta }) {
   const sessao = useSessao();
   const cliente = useQueryClient();
   const [nome, setNome] = useState(conta.nome);
-  const [espaco, setEspaco] = useState(conta.espaco.nome);
   const [erroNome, setErroNome] = useState<string | null>(null);
-  const [erroEspaco, setErroEspaco] = useState<string | null>(null);
   const [erroSalvar, setErroSalvar] = useState<string | null>(null);
   const [salvo, setSalvo] = useState(false);
   const [excluirAberta, setExcluirAberta] = useState(false);
 
   // A conta recarregou com outro valor (salvou, ou outra aba mudou): o rascunho volta ao que
   // está gravado. Ajuste durante a renderização (sem efeito), como manda a doc do React.
-  const [gravado, setGravado] = useState({ nome: conta.nome, espaco: conta.espaco.nome });
-  if (gravado.nome !== conta.nome || gravado.espaco !== conta.espaco.nome) {
-    setGravado({ nome: conta.nome, espaco: conta.espaco.nome });
+  const [gravado, setGravado] = useState(conta.nome);
+  if (gravado !== conta.nome) {
+    setGravado(conta.nome);
     setNome(conta.nome);
-    setEspaco(conta.espaco.nome);
   }
 
   const mudouNome = normalizar(nome) !== conta.nome;
-  const mudouEspaco = conta.espaco.pode_renomear && normalizar(espaco) !== conta.espaco.nome;
-  const alteracoes = (mudouNome ? 1 : 0) + (mudouEspaco ? 1 : 0);
+  const alteracoes = mudouNome ? 1 : 0;
 
   const salvar = useMutation({
     mutationFn: async () => {
-      // Uma escrita por campo, em sequência; a que falhar para as seguintes.
       if (mudouNome) await alterarNome(normalizar(nome));
-      if (mudouEspaco) await renomearEspaco(normalizar(espaco));
     },
     onSuccess: () => setSalvo(true),
     onError: (e) => {
       const codigo =
         e instanceof ApiErro ? ((e.detalhe as { code?: string } | null)?.code ?? null) : null;
       if (codigo === "nome_invalido") setErroNome(mensagemDeEscrita(e));
-      else if (codigo === "nome_espaco_invalido") setErroEspaco(mensagemDeEscrita(e));
       else setErroSalvar(mensagemDeEscrita(e));
     },
     onSettled: async () => {
@@ -142,17 +134,13 @@ function Conteudo({ conta }: { conta: DadosConta }) {
     setErroSalvar(null);
     setSalvo(false);
     const nomeOk = normalizar(nome).length >= 2;
-    const espacoOk = !mudouEspaco || normalizar(espaco).length >= 2;
     setErroNome(nomeOk ? null : "Escreva seu nome, com pelo menos 2 letras.");
-    setErroEspaco(espacoOk ? null : "Escreva o nome do espaço, com pelo menos 2 letras.");
-    if (nomeOk && espacoOk) salvar.mutate();
+    if (nomeOk) salvar.mutate();
   }
 
   function aoDescartar() {
     setNome(conta.nome);
-    setEspaco(conta.espaco.nome);
     setErroNome(null);
-    setErroEspaco(null);
     setErroSalvar(null);
   }
 
@@ -180,9 +168,7 @@ function Conteudo({ conta }: { conta: DadosConta }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="m-0 truncate font-display text-titulo-m text-tinta-900">{conta.nome}</p>
-          <p className="m-0 mt-1 truncate text-corpo-m text-tinta-600">
-            {conta.email} · {conta.espaco.nome}
-          </p>
+          <p className="m-0 mt-1 truncate text-corpo-m text-tinta-600">{conta.email}</p>
         </div>
         <Link
           to="/app/plano"
@@ -233,47 +219,6 @@ function Conteudo({ conta }: { conta: DadosConta }) {
               erro={erroNome}
             />
             <BlocoEmail conta={conta} />
-          </Secao>
-
-          <Secao
-            id="espaco"
-            titulo="Espaço"
-            descricao="Seu espaço é privado: os materiais, as regras e as decisões ficam só nele."
-          >
-            {conta.espaco.pode_renomear ? (
-              <Campo
-                rotulo="Nome do espaço"
-                name="nome-espaco"
-                maxLength={120}
-                value={espaco}
-                onChange={(e) => {
-                  setSalvo(false);
-                  setEspaco(e.target.value);
-                }}
-                erro={erroEspaco}
-                ajuda="Aparece no topo das telas e nas planilhas exportadas."
-              />
-            ) : (
-              <div>
-                <p className="m-0 text-corpo-s font-medium text-tinta-600">Nome do espaço</p>
-                <p className="m-0 mt-1 text-corpo-l text-tinta-900">{conta.espaco.nome}</p>
-                <p className="m-0 mt-1 text-corpo-s text-tinta-500">
-                  Só a pessoa dona do espaço muda o nome.
-                </p>
-              </div>
-            )}
-            <dl className="m-0 grid grid-cols-2 gap-4 rounded-xl bg-verde-50 p-4">
-              <div>
-                <dt className="text-rotulo uppercase text-ouro-700">Plano</dt>
-                <dd className="m-0 mt-1 text-corpo-l text-tinta-900">
-                  {NOME_DO_PLANO[plano.estado]}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-rotulo uppercase text-ouro-700">Itens em uso</dt>
-                <dd className="m-0 mt-1 text-corpo-l tabular-nums text-tinta-900">{uso}</dd>
-              </div>
-            </dl>
           </Secao>
 
           <Secao id="senha" titulo="Senha">
@@ -347,7 +292,7 @@ function Conteudo({ conta }: { conta: DadosConta }) {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borda pt-5">
               <div className="min-w-0 flex-[1_1_320px]">
                 <p className="m-0 text-corpo-l font-semibold text-status-ruptura-texto">
-                  Excluir conta e espaço
+                  Excluir conta
                 </p>
                 <p className="m-0 mt-1 text-corpo-m text-tinta-600">
                   A conta é bloqueada na hora e tudo é apagado em {conta.exclusao.prazo_dias} dias.

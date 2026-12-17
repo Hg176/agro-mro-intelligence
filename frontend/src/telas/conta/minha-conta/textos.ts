@@ -20,15 +20,8 @@ export function codigoDoErro(erro: unknown): string | null {
 export const SENHA_MINIMO = 8;
 export const SENHA_MAXIMO = 128;
 
-export const NOME_DO_PLANO = {
-  demonstracao: "Demonstração",
-  ativo: "Intelligence",
-  somente_leitura: "Somente leitura",
-} as const;
-
 export const SECOES = [
   { id: "dados", titulo: "Dados pessoais" },
-  { id: "espaco", titulo: "Espaço" },
   { id: "senha", titulo: "Senha" },
   { id: "aparelhos", titulo: "Aparelhos conectados" },
   { id: "privacidade", titulo: "Privacidade (LGPD)" },
