@@ -119,6 +119,12 @@ def _bloqueado(exc: auth.Bloqueado) -> JSONResponse:
                         status_code=429, headers={"Retry-After": str(exc.segundos)})
 
 
+def _daqui_a(segundos: int) -> str:
+    """'daqui a 47 minutos' (arredonda para cima; menos de 1 minuto vira 1)."""
+    minutos = max(1, -(-segundos // 60))
+    return "daqui a 1 minuto" if minutos == 1 else f"daqui a {minutos} minutos"
+
+
 def _senha_atual_incorreta() -> HTTPException:
     return HTTPException(400, {"code": "senha_atual_incorreta", "message": MENSAGEM_SENHA_ATUAL})
 
@@ -205,7 +211,8 @@ def pedir_troca_email(corpo: EmailIn, request: Request, ctx: Ctx, db: Banco, ago
     except servico.MuitosPedidos as exc:
         db.rollback()
         return JSONResponse({"detail": {"code": "muitos_pedidos",
-                                        "message": "Muitos pedidos de troca. Espere um pouco e tente de novo."}},
+                                        "message": "Muitos pedidos de troca (até 3 por hora). "
+                                                   f"Tente de novo {_daqui_a(exc.segundos)}."}},
                             status_code=429, headers={"Retry-After": str(exc.segundos)})
     log.info("conta: troca de e-mail pedida user_id=%s enfileirado=%s", ctx.user_id, "sim" if enviou else "nao",
              extra={"user_id": ctx.user_id})
@@ -242,7 +249,8 @@ def exportar(ctx: Ctx, db: Banco, agora: Agora):
         if ultima is not None and agora - ultima < INTERVALO_EXPORTAR:
             espera = int((ultima + INTERVALO_EXPORTAR - agora).total_seconds()) + 1
             return JSONResponse({"detail": {"code": "muitos_pedidos",
-                                            "message": "Você acabou de baixar uma cópia. Espere alguns minutos."}},
+                                            "message": "Você acabou de baixar uma cópia. "
+                                                       f"Baixe outra {_daqui_a(espera)}."}},
                                 status_code=429, headers={"Retry-After": str(espera)})
         _ultima_copia[ctx.user_id] = agora
     try:

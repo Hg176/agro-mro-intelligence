@@ -224,6 +224,8 @@ def test_troca_de_email_erros(app_engine: Engine, monkeypatch: pytest.MonkeyPatc
                           json={"email": email_novo(), "senha_atual": a.pessoa.senha}).status_code == 202
         r = c.post("/api/v1/conta/email", json={"email": email_novo(), "senha_atual": a.pessoa.senha})
         assert r.status_code == 429 and r.json()["detail"]["code"] == "muitos_pedidos"
+        # A mensagem diz quanto falta (os 3 pedidos foram agora: libera em 60 min).
+        assert "daqui a 60 minutos" in r.json()["detail"]["message"], r.json()
     # Pedir de novo invalida o link anterior: só o último vale.
     with Session(app_engine) as db:
         assert db.scalar(select(func.count()).select_from(EmailChangeRequest)
@@ -282,6 +284,7 @@ def test_exportar_so_o_proprio_espaco(app_engine: Engine) -> None:
         assert "attachment" in r.headers["content-disposition"]
         segunda = c.get("/api/v1/conta/exportar")
         assert segunda.status_code == 429 and segunda.json()["detail"]["code"] == "muitos_pedidos"
+        assert "daqui a 5 minutos" in segunda.json()["detail"]["message"]
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert {"LEIA-ME.txt", "conta.csv", "plano.csv", *exportacao_conta.NA_COPIA} == set(z.namelist())
     materiais = _csv(z, "materiais.csv")
