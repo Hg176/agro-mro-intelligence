@@ -74,6 +74,14 @@ class MuitosPedidos(Exception):
         self.segundos = max(1, segundos)
 
 
+class SessaoNaoEncontrada(Exception):
+    """Sessão de outra pessoa, já encerrada ou inexistente (a resposta é a mesma: 404)."""
+
+
+class SessaoAtual(Exception):
+    """Tentou encerrar a própria sessão por esta rota."""
+
+
 class LinkInvalido(Exception):
     """Link vencido, usado, substituído ou inexistente (a resposta é a mesma)."""
 
@@ -86,6 +94,15 @@ class EspacoCompartilhado(Exception):
 
 
 @dataclass(frozen=True)
+class Aparelho:
+    sessao_id: int
+    rotulo: str | None  # None = "Aparelho não identificado"
+    atual: bool
+    entrou_em: datetime
+    ultimo_uso_em: datetime
+
+
+@dataclass(frozen=True)
 class DadosConta:
     nome: str
     email: str
@@ -94,14 +111,25 @@ class DadosConta:
     email_pendente: str | None
     email_pendente_expira_em: datetime | None
     espacos_com_outras_pessoas: int
+    aparelhos: list[Aparelho]
+
+
+def _sessoes_ativas(user_id: int, agora: datetime):  # noqa: ANN202 (condição do SQLAlchemy)
+    return (UserSession.user_id == user_id, UserSession.revoked_at.is_(None),
+            UserSession.idle_expires_at > agora, UserSession.absolute_expires_at > agora)
 
 
 def ler(db: Session, user_id: int, sessao_id: int, *, agora: datetime) -> DadosConta:
     usuario = db.get(User, user_id)
     assert usuario is not None
-    outras = db.scalar(select(func.count()).select_from(UserSession).where(
-        UserSession.user_id == user_id, UserSession.id != sessao_id, UserSession.revoked_at.is_(None),
-        UserSession.idle_expires_at > agora, UserSession.absolute_expires_at > agora)) or 0
+    sessoes = db.scalars(select(UserSession).where(*_sessoes_ativas(user_id, agora))
+                         .order_by(UserSession.last_seen_at.desc(), UserSession.id.desc())).all()
+    # Este aparelho primeiro; depois do uso mais recente para o mais antigo.
+    aparelhos = sorted(
+        (Aparelho(sessao_id=s.id, rotulo=s.device_label, atual=s.id == sessao_id, entrou_em=s.created_at,
+                  ultimo_uso_em=s.last_seen_at) for s in sessoes),
+        key=lambda a: not a.atual)
+    outras = sum(1 for a in aparelhos if not a.atual)
     pendente = db.scalar(select(EmailChangeRequest).where(
         EmailChangeRequest.user_id == user_id, EmailChangeRequest.used_at.is_(None),
         EmailChangeRequest.expires_at > agora).order_by(EmailChangeRequest.created_at.desc()).limit(1))
@@ -111,6 +139,7 @@ def ler(db: Session, user_id: int, sessao_id: int, *, agora: datetime) -> DadosC
         email_pendente=pendente.new_email if pendente else None,
         email_pendente_expira_em=pendente.expires_at if pendente else None,
         espacos_com_outras_pessoas=len(_espacos_compartilhados(db, user_id)),
+        aparelhos=aparelhos,
     )
 
 
@@ -135,6 +164,17 @@ def encerrar_outras_sessoes(db: Session, user_id: int, sessao_id: int, *, agora:
         UserSession.user_id == user_id, UserSession.id != sessao_id, UserSession.revoked_at.is_(None),
     ).values(revoked_at=agora))
     return resultado.rowcount or 0
+
+
+def encerrar_sessao(db: Session, user_id: int, sessao_id_atual: int, alvo: int, *, agora: datetime) -> None:
+    """Sai de UM outro aparelho. Erros: SessaoNaoEncontrada (de outra pessoa, já encerrada ou
+    inexistente: a mesma resposta), SessaoAtual (esta: use "Sair")."""
+    if alvo == sessao_id_atual:
+        raise SessaoAtual()
+    resultado = db.execute(update(UserSession).where(
+        UserSession.id == alvo, *_sessoes_ativas(user_id, agora)).values(revoked_at=agora))
+    if not resultado.rowcount:
+        raise SessaoNaoEncontrada()
 
 
 # --- senha atual ----------------------------------------------------------------------------------
