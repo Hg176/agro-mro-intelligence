@@ -405,27 +405,36 @@
       transform: scaleX(0);
     }
   }
+  /* A faixa atravessa em ~45% do ciclo e descansa no resto (referência do Hugo, 18/12). */
   @keyframes brilho-skeleton {
-    from {
-      background-position: 150% 0;
+    0% {
+      background-position: -100vw 0;
     }
-    to {
-      background-position: -50% 0;
+    45%,
+    100% {
+      background-position: 100vw 0;
     }
   }
 }
 
-/* Skeleton com brilho (faixa clara que atravessa o bloco). */
+/*
+ * Skeleton com brilho: uma faixa larga e suave atravessa a tela, desacelera e descansa antes
+ * da próxima passada. background-attachment: fixed faz todos os blocos da página brilharem como
+ * UMA onda só (a faixa passa por eles na mesma hora, da esquerda para a direita), em vez de cada
+ * bloco piscar no seu ritmo. Onde o navegador ignora o fixed (Safari do iPhone), cada bloco
+ * brilha sozinho, ainda suave. Blocos sobre fundo escuro trocam a cor em --cor-brilho.
+ */
 @utility brilho-skeleton {
   background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgb(255 255 255 / 0.65) 50%,
-    transparent 100%
+    100deg,
+    transparent 38%,
+    var(--cor-brilho, rgb(255 255 255 / 0.55)) 50%,
+    transparent 62%
   );
-  background-size: 50% 100%;
+  background-size: 100vw 100%;
   background-repeat: no-repeat;
-  animation: brilho-skeleton 1.4s linear infinite;
+  background-attachment: fixed;
+  animation: brilho-skeleton 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 /* Números grandes: sempre família display + algarismos de largura fixa. */
