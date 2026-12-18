@@ -15,6 +15,9 @@ recibo não consegue apontar para o arquivo de outro espaço.
   Estados: gravando, completed, blocked (linha inválida ou limite; nada aplicado), failed
   (exceção; nada aplicado). Até 100 erros guardados.
 - ``visao_geral_leituras``: cache da Visão geral por (workspace_id, data_version).
+- ``posicao_classes``: classes da coorte (ABC/PQR/N) de cada posição, gravadas pelo mesmo cálculo
+  da Visão geral (migração 0014), por (workspace_id, data_version, material_id). A ficha e a
+  análise de UMA posição leem daqui em vez de reclassificar o espaço inteiro.
 - ``calculo_fila``: pedido de recálculo da Visão geral (migração 0011), uma linha por espaço e
   tipo. Estados: pendente → calculando → pronto | falhou (app/services/fila_calculo.py).
 """
@@ -165,6 +168,16 @@ class VisaoGeralLeitura(WorkspaceScoped, Timestamps, Base):
     calculado_em: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
     versao_calculo: Mapped[str] = mapped_column(String(80), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class PosicaoClasses(WorkspaceScoped, Base):
+    __tablename__ = "posicao_classes"
+    __table_args__ = (UniqueConstraint("workspace_id", "data_version", "material_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    data_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    material_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    classes: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
 
 class CalculoFila(WorkspaceScoped, Timestamps, Base):

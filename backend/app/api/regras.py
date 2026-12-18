@@ -36,7 +36,7 @@ def _total(sessionmaker, workspace_id: int) -> int:
 
 @router.get("")
 async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> Any:
-    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas)
+    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas, ("resumo",))
     total = 0 if conteudo is not None else await run_in_threadpool(
         _total, request.app.state.sessionmaker, contexto.workspace_id)
     return JSONResponse(content=servico.montar(conteudo, total), background=tarefas)

@@ -130,6 +130,14 @@ sobe `workspaces.data_version` e pede o cálculo.
   próximo GET vê que ninguém está calculando (advisory lock livre) e agenda de novo; falha só gera
   log ERROR em `agro_mro.visao_geral`.
 - Leituras de versões antigas são apagadas ao gravar a nova.
+- **Formato 3 (18/12/2026):** a leitura traz também `resumo` (contagens por letra, alertas e as
+  posições abaixo do PP), e o mesmo cálculo grava a classe ABC/PQR de cada posição em
+  `posicao_classes` (migração 0014). Cada tela lê só a parte que usa (`partes` em
+  `visao_geral.obter`): Visão geral = `visao`; Materiais e busca = `posicoes` (guardadas também na
+  memória da API, até 40 mil posições); Regras e letras, Nível de serviço e Planejamento =
+  `resumo`. A ficha e a análise do material leem a classe em `posicao_classes` e só os dados da
+  própria posição; sem o cálculo da versão atual, reclassificam o espaço inteiro (mais lento, mesmo
+  resultado). Ao subir o formato, cada espaço recalcula uma vez na próxima abertura da Visão geral.
 
 ## 6. Deploy (Nginx da VPS e workers)
 

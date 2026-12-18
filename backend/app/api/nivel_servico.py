@@ -60,20 +60,20 @@ def _http(exc: Exception) -> HTTPException:
     return HTTPException(409, {"code": "versao_mudou", "message": MSG_VERSAO})
 
 
-def _ler(sessionmaker, ws: int, posicoes: list[dict[str, Any]] | None) -> dict[str, Any]:
+def _ler(sessionmaker, ws: int, resumo: dict[str, Any] | None) -> dict[str, Any]:
     with sessionmaker() as db:
         db.execute(text("SET TRANSACTION READ ONLY"))
         try:
-            return servico.ler(db, ws, posicoes)
+            return servico.ler(db, ws, resumo)
         finally:
             db.rollback()
 
 
 @router.get("")
 async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks) -> Any:
-    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas)
-    posicoes = conteudo["posicoes"] if conteudo is not None else None
-    corpo = await run_in_threadpool(_ler, request.app.state.sessionmaker, contexto.workspace_id, posicoes)
+    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas, ("resumo",))
+    resumo = conteudo["resumo"] if conteudo is not None else None
+    corpo = await run_in_threadpool(_ler, request.app.state.sessionmaker, contexto.workspace_id, resumo)
     return JSONResponse(content=corpo, background=tarefas)
 
 

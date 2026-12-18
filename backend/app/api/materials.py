@@ -76,7 +76,8 @@ def analise(
     payload: Annotated[AnaliseIn | None, Body()] = None,
 ) -> dict:
     payload = payload or AnaliseIn()
-    db.execute(text("SET TRANSACTION READ ONLY"))
+    # Um snapshot só: a versão dos dados e as linhas da posição (app.services.analise_material.carregar_posicao).
+    db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
     try:
         return analisar(db, contexto.workspace_id, material_id, service_level=payload.service_level,
                         visual_start=payload.visual_start, visual_end=payload.visual_end)
@@ -95,7 +96,8 @@ def ficha(
     contexto: Annotated[Contexto, Depends(workspace_atual)],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
-    db.execute(text("SET TRANSACTION READ ONLY"))
+    # Um snapshot só: a versão dos dados e as linhas da posição (app.services.analise_material.carregar_posicao).
+    db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
     try:
         hoje = datetime.now(ZoneInfo(request.app.state.settings.APP_DISPLAY_TIMEZONE)).date()
         return ler_ficha(db, contexto.workspace_id, material_id, hoje)

@@ -1,7 +1,9 @@
 """Ficha do material: leitura de uma posição (SKU + Local) para a ficha técnica.
 
-Só leitura (a rota abre a transação como READ ONLY). SEM fórmula nova: os números vêm do mesmo
-caminho da análise (app.services.analise_material) e das projeções portadas do protótipo:
+Só leitura (a rota abre a transação como REPEATABLE READ READ ONLY). SEM fórmula nova: os números
+vêm do mesmo caminho da análise (app.services.analise_material) e das projeções portadas do
+protótipo. A população é a da posição (``carregar_posicao``): classes da coorte gravadas pelo
+cálculo da Visão geral da versão atual, e só os dados desta posição.
 
 - um calculate_approved no PERFIL SALVO (planning_parameters.selected_scenario); sem perfil
   salvo, o Motor como padrão de leitura, com a origem dizendo isso;
@@ -40,7 +42,7 @@ from app.services.analise_material import (
     _disponivel,
     _fmt,
     _texto,
-    carregar_populacao,
+    carregar_posicao,
     com_unidade,
     numero,
 )
@@ -204,7 +206,7 @@ def ficha(db: Session, workspace_id: int, material_id: int, hoje: date | None = 
     material = db.scalar(select(Material).where(Material.id == material_id, Material.workspace_id == workspace_id))
     if material is None:
         raise MaterialNaoEncontrado(material_id)
-    pop = carregar_populacao(db, workspace_id)
+    pop = carregar_posicao(db, workspace_id, material)
     imagens = imagens_material.listar(db, workspace_id, material_id)
     pedidos = pedidos_em_aberto(db, workspace_id, material_id, hoje or date.today())
     return montar_ficha(pop, material, imagens, pedidos)

@@ -33,7 +33,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Material, MaterialMasterData, Movement, PlanningParameter
+from app.models import Material, MaterialMasterData, Movement, PlanningParameter, PosicaoClasses, Workspace
 from app.motor import lineage
 from app.motor.analysis_context import MASTER_FIELDS, MOVEMENT_FIELDS, PARAMETER_FIELDS, fields, prepare_analysis
 from app.motor.approved_classifications import classify_approved
@@ -142,8 +142,40 @@ def _populacao(db: Session, workspace_id: int) -> _Populacao:
 
 
 def carregar_populacao(db: Session, workspace_id: int) -> _Populacao:
-    """População do workspace (também usada pela ficha do material)."""
+    """População inteira do workspace, classificada agora (o cálculo da Visão geral)."""
     return _populacao(db, workspace_id)
+
+
+def carregar_posicao(db: Session, workspace_id: int, material, versao: int | None = None) -> _Populacao:
+    """População para ler UMA posição (ficha, análise, simulação no Planejamento).
+
+    A classe ABC/PQR depende da coorte inteira; ela vem de posicao_classes, gravada pelo mesmo
+    cálculo da Visão geral na versão atual dos dados (``versao``, ou workspaces.data_version lido
+    na mesma transação). Assim a ficha e a Visão geral não trocam de base (RB-LEI-03) e abrir uma
+    posição não recarrega nem reclassifica o espaço inteiro. Dados Mestres, movimentos e
+    parâmetros: só desta posição; ``materials``: as posições do mesmo SKU (o filtro de Local).
+
+    Sem as classes desta versão (cálculo ainda pendente, ou cache de formato antigo): a população
+    inteira, classificada agora, como antes (mesmo resultado, mais lento)."""
+    if versao is None:
+        versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
+    classes = None if versao is None else db.scalar(select(PosicaoClasses.classes).where(
+        PosicaoClasses.workspace_id == workspace_id, PosicaoClasses.data_version == versao,
+        PosicaoClasses.material_id == material.id))
+    if classes is None:
+        return _populacao(db, workspace_id)
+    mesmo_sku = db.scalars(select(Material).where(Material.workspace_id == workspace_id,
+                                                  Material.code == material.code).order_by(Material.id)).all()
+    master = db.scalar(select(MaterialMasterData).where(MaterialMasterData.workspace_id == workspace_id,
+                                                        MaterialMasterData.material_id == material.id))
+    movimentos = list(db.scalars(select(Movement).where(Movement.workspace_id == workspace_id,
+                                                        Movement.material_id == material.id).order_by(Movement.id)))
+    parametro = db.scalar(select(PlanningParameter).where(PlanningParameter.workspace_id == workspace_id,
+                                                          PlanningParameter.material_id == material.id))
+    grouped: dict[int, list] = defaultdict(list, {material.id: movimentos})
+    return _Populacao(list(mesmo_sku), {material.id: master} if master is not None else {}, grouped,
+                      {material.id: parametro} if parametro is not None else {}, {material.id: classes},
+                      matriz_para_o_motor(db, workspace_id))
 
 
 def _dependencias(pop: _Populacao, material) -> dict:
@@ -346,7 +378,7 @@ def analisar(db: Session, workspace_id: int, material_id: int, *, service_level:
     material = db.scalar(select(Material).where(Material.id == material_id, Material.workspace_id == workspace_id))
     if material is None:
         raise MaterialNaoEncontrado(material_id)
-    return montar_analise(_populacao(db, workspace_id), material, service_level=service_level,
+    return montar_analise(carregar_posicao(db, workspace_id, material), material, service_level=service_level,
                           visual_start=visual_start, visual_end=visual_end)
 
 

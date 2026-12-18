@@ -12,7 +12,6 @@ Nenhuma fórmula aqui: a barra e o exemplo só mostram os cortes.
 
 from __future__ import annotations
 
-from collections import Counter
 from decimal import Decimal
 from typing import Any
 
@@ -57,18 +56,16 @@ def _br(texto: str) -> str:
     return texto.replace(".", ",")
 
 
-def paineis(c: dict[str, Any], posicoes: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
+def paineis(c: dict[str, Any], resumo: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
     """PainelRegra de cada aba. Exemplos ilustrativos do design (RegrasLetras.dc.html)."""
     a, b = Decimal(c["abc_a_percentual"]), Decimal(c["abc_b_percentual"])
     q, p = Decimal(c["pqr_saidas_q"]), Decimal(c["pqr_saidas_p"])
     eq, ep = Decimal(c["pqr_entradas_q"]), Decimal(c["pqr_entradas_p"])
     abc = pqr = novo = None
-    if posicoes is not None:
-        cont_abc = Counter(r["posicao"]["abc"] for r in posicoes)
-        cont_pqr = Counter(r["pqr"] for r in posicoes)
-        abc = {letra: cont_abc[letra] for letra in ("A", "B", "C", "D", "N")}
-        pqr = {letra: cont_pqr[letra] for letra in ("P", "Q", "R", "S", "N")}
-        novo = {"N": cont_pqr["N"]}
+    if resumo is not None:  # contagens da leitura da Visão geral (visao_geral.resumo)
+        abc = {letra: resumo["abc"].get(letra, 0) for letra in ("A", "B", "C", "D", "N")}
+        pqr = {letra: resumo["pqr"].get(letra, 0) for letra in ("P", "Q", "R", "S", "N")}
+        novo = {"N": resumo["pqr"].get("N", 0)}
     doze = Decimal(12)
     classe_saidas = "P (popular)." if doze >= p else "Q (quase popular)." if doze >= q else "R (rara)."
     tres = Decimal(3)
@@ -109,8 +106,8 @@ def paineis(c: dict[str, Any], posicoes: list[dict[str, Any]] | None) -> dict[st
 def montar(conteudo: dict[str, Any] | None, total_posicoes: int) -> dict[str, Any]:
     """RegrasLetras. conteudo = leitura em cache da Visão geral (None = ainda calculando)."""
     cortes = cortes_padrao()
-    posicoes = conteudo["posicoes"] if conteudo is not None else None
-    alertas = sum(len(r["sinais"]) for r in posicoes) if posicoes is not None else 0
+    resumo = conteudo["resumo"] if conteudo is not None else None
+    alertas = resumo["alertas"] if resumo is not None else 0
     return {
         "conclusao": {"tipo": "padrao_agro_mro", "valores": {
             "corte_a_percentual": cortes["abc_a_percentual"],
@@ -120,8 +117,8 @@ def montar(conteudo: dict[str, Any] | None, total_posicoes: int) -> dict[str, An
         "versao": 0,
         "cortes": cortes,
         "padrao": cortes,
-        "posicoes": len(posicoes) if posicoes is not None else total_posicoes,
-        "paineis": paineis(cortes, posicoes),
+        "posicoes": resumo["posicoes"] if resumo is not None else total_posicoes,
+        "paineis": paineis(cortes, resumo),
         "versao_classificacoes": VERSAO_CLASSIFICACAO.removeprefix("agro-mro-approved-classification-"),
         "versao_alertas": VERSAO_LEITURA.removeprefix("agro-mro-leitura-posicoes-"),
         "alertas_ativos": alertas,

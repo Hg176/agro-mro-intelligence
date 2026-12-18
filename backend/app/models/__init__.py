@@ -12,6 +12,7 @@ from app.models.conta import (
 )
 from app.models.importacao import (
     CalculoFila,
+    PosicaoClasses,
     ImportColumnMapping,
     ImportFile,
     ImportFileCorrection,
@@ -57,6 +58,7 @@ __all__ = [
     "ImportLoad",
     "VisaoGeralLeitura",
     "CalculoFila",
+    "PosicaoClasses",
     "EmailOutbox",
     "PasswordResetToken",
     "PasswordResetRequest",

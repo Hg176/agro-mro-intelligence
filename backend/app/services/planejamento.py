@@ -33,7 +33,7 @@ from app.services.analise_material import (
     NOME_CENARIO,
     AnaliseIndisponivel,
     MaterialNaoEncontrado,
-    carregar_populacao,
+    carregar_posicao,
     montar_analise,
     numero,
 )
@@ -124,8 +124,8 @@ def _pct(parte: int, todo: int) -> str | None:
     return None if todo == 0 else str(round(Decimal(100 * parte) / todo))
 
 
-def ler(db: Session, ws: int, filtro: str, posicoes: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """posicoes = leitura da Visão geral (None enquanto calcula: sem sugestões e sem contagem)."""
+def ler(db: Session, ws: int, filtro: str, resumo: dict[str, Any] | None) -> dict[str, Any]:
+    """resumo = visao_geral.resumo da leitura atual (None enquanto calcula: sem sugestões e sem contagem)."""
     versao = _versao_dados(db, ws)
     lotes = _lotes(db, ws)
     linhas = _casos(db, ws)
@@ -138,12 +138,10 @@ def ler(db: Session, ws: int, filtro: str, posicoes: list[dict[str, Any]] | None
 
     abaixo_pp = None
     sugestoes: list[dict[str, Any]] = []
-    if posicoes is not None:
-        abaixo = [r["posicao"] for r in posicoes if "AM-REP-001" in r["sinais"]]
+    if resumo is not None:
+        abaixo = resumo["abaixo_pp"]
         abaixo_pp = len(abaixo)
-        sugestoes = [{k: p[k] for k in ("material_id", "code", "location", "location_name", "short_description",
-                                        "stock_quantity", "reorder_point")}
-                     for p in abaixo if p["material_id"] not in com_caso][:LIMITE_SUGESTOES]
+        sugestoes = [dict(p) for p in abaixo if p["material_id"] not in com_caso][:LIMITE_SUGESTOES]
         for s in sugestoes:
             s["short_description"] = s["short_description"] or s["code"]
 
@@ -226,7 +224,7 @@ def simular(db: Session, ws: int, user_id: int, material_id: int, perfil: str, s
         raise Conflito("Este caso já foi exportado. Confirme a aplicação no ERP antes de simular de novo."
                        if caso.status == "exported" else "Este caso já foi aplicado.")
 
-    pop = carregar_populacao(db, ws)
+    pop = carregar_posicao(db, ws, material, versao)
     analise = montar_analise(pop, material, service_level=service_level)  # AnaliseIndisponivel → 422
     atual = ler_posicao(pop, material)
     depois_cenario = analise["scenarios"][perfil]
