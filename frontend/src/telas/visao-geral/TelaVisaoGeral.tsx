@@ -153,12 +153,19 @@ function Conteudo({ dados }: { dados: VisaoGeral }) {
       <Implantacao implantacao={dados.implantacao} />
       <Kpis kpis={dados.kpis} />
 
-      <div className="flex flex-wrap items-stretch gap-5">
+      {/* Entrada em cascata dos blocos de baixo, depois dos números (ESPECIFICACAO-TELAS.md). */}
+      <div
+        className="flex flex-wrap items-stretch gap-5 motion-safe:animate-entrada"
+        style={{ animationDelay: "120ms" }}
+      >
         <Prioridades prioridades={dados.prioridades} />
         <Sinais sinais={dados.sinais} />
       </div>
 
-      <div className="flex flex-wrap gap-5">
+      <div
+        className="flex flex-wrap gap-5 motion-safe:animate-entrada"
+        style={{ animationDelay: "220ms" }}
+      >
         <MatrizConsumo matriz={dados.matriz_abc_pqr} />
         <Composicao composicao={dados.composicao} />
       </div>

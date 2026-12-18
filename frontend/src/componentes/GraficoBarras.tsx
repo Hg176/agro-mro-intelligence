@@ -17,6 +17,7 @@ import {
 import type { Decimal } from "@/api/tipos";
 import { decimal } from "@/lib/formato";
 import { alturaNoGrafico } from "@/lib/grafico";
+import { useAnimacaoGrafico } from "@/lib/movimento";
 
 export type PontoGrafico = {
   rotulo: string;
@@ -34,6 +35,8 @@ type Props = {
 };
 
 export function GraficoBarras({ titulo, pontos, formatar = decimal, altura = 220 }: Props) {
+  // Linha que se desenha e barras que sobem na entrada (desligado com "reduzir movimento").
+  const animacao = useAnimacaoGrafico();
   const dados = pontos.map((p) => ({
     rotulo: p.rotulo,
     altura: alturaNoGrafico(p.valor),
@@ -68,7 +71,7 @@ export function GraficoBarras({ titulo, pontos, formatar = decimal, altura = 220
               labelStyle={{ color: "var(--ouro-300)" }}
               isAnimationActive={false}
             />
-            <Bar dataKey="altura" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+            <Bar dataKey="altura" radius={[6, 6, 0, 0]} {...animacao}>
               {dados.map((d) => (
                 <Cell key={d.rotulo} fill={d.cor} />
               ))}

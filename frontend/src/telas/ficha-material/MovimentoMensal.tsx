@@ -26,6 +26,7 @@ import { abaixoDoEixo, alturaNoGrafico } from "@/lib/grafico";
 import { textoDoMotivo } from "../analise-material/textos";
 
 import { rotuloDoMes } from "./textos";
+import { useAnimacaoGrafico } from "@/lib/movimento";
 
 const COR = {
   entrada: "var(--verde-300)",
@@ -55,6 +56,8 @@ function PontoSaldo({ cx, cy, payload }: PontoDoSaldo) {
 }
 
 export function MovimentoMensal({ ficha }: { ficha: FichaMaterial }) {
+  // Linha que se desenha e barras que sobem na entrada (desligado com "reduzir movimento").
+  const animacao = useAnimacaoGrafico();
   const [tabelaAberta, setTabelaAberta] = useState(false);
   const idTabela = useId();
   const unidade = ficha.identity.unit ?? "";
@@ -171,14 +174,14 @@ export function MovimentoMensal({ ficha }: { ficha: FichaMaterial }) {
                 stackId="fluxo"
                 fill={COR.entrada}
                 radius={[3, 3, 0, 0]}
-                isAnimationActive={false}
+                {...animacao}
               />
               <Bar
                 dataKey="saida"
                 stackId="fluxo"
                 fill={COR.saida}
                 radius={[0, 0, 3, 3]}
-                isAnimationActive={false}
+                {...animacao}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -208,7 +211,7 @@ export function MovimentoMensal({ ficha }: { ficha: FichaMaterial }) {
                 dataKey="saldo"
                 stroke={COR.saldo}
                 strokeWidth={2}
-                isAnimationActive={false}
+                {...animacao}
                 dot={(props: PontoDoSaldo) => <PontoSaldo key={props.index} {...props} />}
               />
             </LineChart>
