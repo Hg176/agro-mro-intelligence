@@ -1384,6 +1384,8 @@ export type FichaMaterial = {
    * espaço ainda não importou pedidos (pending_orders_reason = "not_imported"). */
   pending_orders: PedidosEmAbertoFicha | null;
   pending_orders_reason: string | null;
+  /** O que falta nos dados desta posição (as mesmas causas da Saúde dos dados). */
+  data_health: SaudeDaPosicao;
   availability: {
     state: "available" | "partial" | "unavailable";
     reason: string | null;
@@ -1456,4 +1458,50 @@ export type UsoArmazenamento = {
   estado: "ok" | "aviso" | "cheio";
   usado_texto: string;
   limite_texto: string;
+};
+
+/* ------------------------------------------------------------------ Saúde dos dados */
+
+/** Causas de app/services/saude_dados.py (CAUSAS), na ordem de gravidade. */
+export type CausaSaude =
+  | "sem_dados_mestres"
+  | "periodo_invalido"
+  | "movimento_invalido"
+  | "sem_preco"
+  | "sem_movimento"
+  | "sem_saldo_final"
+  | "sem_unidade"
+  | "sem_lead_time"
+  | "historico_curto"
+  | "nivel_servico_zero";
+
+export type PendenciaSaude = {
+  causa: CausaSaude;
+  /** "informativa": não é erro (ex.: nível de serviço zero); não tem planilha. */
+  tipo: "corrigir" | "informativa";
+  posicoes: number;
+  /** Sem preço / sem movimento: quantas OUTRAS posições do mesmo período ficam com a ABC travada. */
+  travam_abc: number | null;
+  exemplos: { code: string; location: string; material_id: number }[];
+  /** Tem planilha para baixar e corrigir (GET /saude-dados/planilha/{causa}). */
+  planilha: boolean;
+};
+
+/** Resposta 200 de GET /api/v1/saude-dados (app/api/saude_dados.py). */
+export type SaudeDados = {
+  posicoes: number;
+  /** Posições com saldo, PP e EM calculados (a situação do saldo foi avaliada). */
+  completas: number;
+  /** completas / posicoes em %, texto decimal exato (null sem posições). */
+  percentual_completas: Decimal | null;
+  /** Posições com a ABC travada por outra posição do mesmo período. */
+  travadas_abc: number;
+  calculado_em: DataHoraIso;
+  pendencias: PendenciaSaude[];
+};
+
+/** data_health da ficha: causas desta posição e se a ABC dela está travada por outra. */
+export type SaudeDaPosicao = {
+  causas: CausaSaude[];
+  abc_travada: boolean;
 };

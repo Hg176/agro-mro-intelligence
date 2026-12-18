@@ -12,6 +12,7 @@ import { criarMaterial, listarMateriais, type ParametrosMateriais } from "@/api/
 import { obterImpacto, obterNivelServico, obterPreviaAdocao } from "@/api/nivelServico";
 import { obterPlanejamento } from "@/api/planejamento";
 import { obterRegras } from "@/api/regras";
+import { obterSaudeDados } from "@/api/saudeDados";
 import { obterOpcoesEntrar, obterSessao } from "@/api/sessao";
 import type { Decimal, FiltroPlanejamento, NovoMaterial, OpcoesAnalise } from "@/api/tipos";
 import { calculando, obterVisaoGeral } from "@/api/visaoGeral";
@@ -162,6 +163,21 @@ export function usePlanejamento(filtro: FiltroPlanejamento) {
 /** Regras e letras: cortes do espaço, padrão e o que a API calcula com eles. */
 export function useRegras() {
   return useQuery({ queryKey: chaves.regras, queryFn: ({ signal }) => obterRegras(signal) });
+}
+
+/**
+ * Saúde dos dados. Lê a mesma leitura da Visão geral: enquanto ela é calculada (202), consulta
+ * de novo sozinha.
+ */
+export function useSaudeDados() {
+  return useQuery({
+    queryKey: chaves.saudeDados,
+    queryFn: ({ signal }) => obterSaudeDados(signal),
+    refetchInterval: (consulta) =>
+      consulta.state.data && calculando(consulta.state.data)
+        ? INTERVALO_VISAO_CALCULANDO_MS
+        : false,
+  });
 }
 
 /** Nível de serviço: os 75 casos e a origem da matriz. */

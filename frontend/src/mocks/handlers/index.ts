@@ -11,6 +11,7 @@ import { handlersMateriais } from "./materiais";
 import { handlersNivelServico } from "./nivelServico";
 import { handlersPlanejamento } from "./planejamento";
 import { handlersRegras } from "./regras";
+import { handlersSaudeDados } from "./saudeDados";
 import { handlersSessao } from "./sessao";
 import { handlersVisaoGeral } from "./visaoGeral";
 
@@ -32,6 +33,7 @@ export const handlers = [
   ...handlersImportacao,
   ...handlersPlanejamento,
   ...handlersRegras,
+  ...handlersSaudeDados,
   ...handlersNivelServico,
   ...handlersAnaliseMaterial,
   ...handlersFichaMaterial,

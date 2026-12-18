@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { textoDoMotivo } from "../analise-material/textos";
 import { SeloSituacao } from "../analise-material/SeloSituacao";
 
+import { PorQueSemCalculo } from "./PorQueSemCalculo";
 import { FAIXA, NOTA_TERMOMETRO, SIGLA_LIMITE } from "./textos";
 
 export function Termometro({ ficha }: { ficha: FichaMaterial }) {
@@ -117,6 +118,7 @@ export function Termometro({ ficha }: { ficha: FichaMaterial }) {
                   ) : (
                     <span className="text-corpo-s font-semibold text-tinta-600">
                       {textoDoMotivo(campo?.reason ?? t.reason)}
+                      <PorQueSemCalculo saude={ficha.data_health} rotulo={SIGLA_LIMITE[k] ?? k} />
                     </span>
                   )}
                 </dd>

@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ImportLoad, Material, PipelineOrder
 from app.motor.approved_temporal import build_temporal
-from app.services import imagens_material
+from app.services import imagens_material, saude_dados
 from app.services.analise_material import (
     MaterialNaoEncontrado,
     _campo,
@@ -250,6 +250,8 @@ def montar_ficha(pop, material, imagens: list[dict], pedidos: tuple[dict | None,
         "images": imagens,
         "pending_orders": pedidos[0],
         "pending_orders_reason": pedidos[1],
+        # Saúde dos dados da posição: o que falta para o cálculo sair (tooltip do NC na ficha).
+        "data_health": saude_dados.da_posicao(leitura),
     }
 
     if not context.available:

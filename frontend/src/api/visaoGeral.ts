@@ -9,7 +9,9 @@ export function obterVisaoGeral(sinal?: AbortSignal): Promise<VisaoGeral | Visao
   return request<VisaoGeral | VisaoGeralCalculando>("/visao-geral", { sinal });
 }
 
-export function calculando(v: VisaoGeral | VisaoGeralCalculando): v is VisaoGeralCalculando {
+export function calculando<T extends object = VisaoGeral>(
+  v: T | VisaoGeralCalculando,
+): v is VisaoGeralCalculando {
   return "estado" in v && v.estado === "calculando";
 }
 

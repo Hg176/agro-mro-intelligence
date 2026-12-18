@@ -8,6 +8,15 @@ import { reiniciarContaMock } from "@/mocks/handlers/conta";
 import { reiniciarSessaoMock } from "@/mocks/handlers/sessao";
 import { servidorMock } from "@/mocks/servidor";
 
+// O jsdom não tem ResizeObserver; o posicionamento dos balões do Radix (Popover) usa.
+if (!("ResizeObserver" in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // findBy*/waitFor esperam até 4 s: a suíte roda em paralelo e a busca tem debounce.
 configure({ asyncUtilTimeout: 4000 });
 

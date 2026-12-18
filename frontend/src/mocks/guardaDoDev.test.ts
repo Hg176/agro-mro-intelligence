@@ -55,6 +55,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/busca",
       "/planejamento",
       "/nivel-servico",
+      "/saude-dados",
     ]);
     expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
       "/sessao",
@@ -69,6 +70,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/busca",
       "/planejamento",
       "/nivel-servico",
+      "/saude-dados",
     ]);
     expect(rotasReaisDoModo("mock", ["/busca"])).toEqual(["/busca"]);
   });
@@ -103,6 +105,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/busca",
       "/planejamento",
       "/nivel-servico",
+      "/saude-dados",
     ]);
   });
 });

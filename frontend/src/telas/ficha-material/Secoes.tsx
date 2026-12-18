@@ -22,6 +22,7 @@ import {
 
 import { textoDoMotivo } from "../analise-material/textos";
 
+import { PorQueSemCalculo } from "./PorQueSemCalculo";
 import {
   CADASTRO_VAZIO,
   COMPRABILIDADE_TEXTO,
@@ -252,7 +253,10 @@ export function DadosMestres({ ficha }: { ficha: FichaMaterial }) {
           {md.stock_value.value !== null ? (
             moeda(md.stock_value.value)
           ) : (
-            <span className="text-tinta-600">{textoDoMotivo(md.stock_value.reason)}</span>
+            <span className="text-tinta-600">
+              {textoDoMotivo(md.stock_value.reason)}
+              <PorQueSemCalculo saude={ficha.data_health} rotulo="o valor do estoque" />
+            </span>
           )}
         </Fato>
         <Fato rotulo="Prazo de reposição (LT)" origem={origemDe(md.lead_time_days)}>
