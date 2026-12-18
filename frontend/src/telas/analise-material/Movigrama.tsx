@@ -26,6 +26,7 @@ import { abaixoDoEixo, alturaNoGrafico } from "@/lib/grafico";
 
 import { SeloSituacao } from "./SeloSituacao";
 import { NOTA_LINHAS } from "./textos";
+import { useAnimacaoGrafico } from "@/lib/movimento";
 
 const COR = {
   saldo: "var(--verde-800)",
@@ -49,6 +50,8 @@ type Props = {
 };
 
 export function Movigrama({ analise, perfil }: Props) {
+  // Linha que se desenha e barras que sobem na entrada (desligado com "reduzir movimento").
+  const animacao = useAnimacaoGrafico();
   const [tabelaAberta, setTabelaAberta] = useState(false);
   const idTabela = useId();
   const unidade = analise.identity.unit ?? "";
@@ -206,13 +209,13 @@ export function Movigrama({ analise, perfil }: Props) {
                 stroke={COR.saldo}
                 strokeWidth={2.5}
                 dot={false}
-                isAnimationActive={false}
+                {...animacao}
               />
               <Line
                 dataKey="oficial"
                 stroke="none"
                 dot={{ r: 5, fill: "var(--tinta-900)", stroke: "var(--branco)", strokeWidth: 2 }}
-                isAnimationActive={false}
+                {...animacao}
               />
             </ComposedChart>
           </ResponsiveContainer>
@@ -228,8 +231,8 @@ export function Movigrama({ analise, perfil }: Props) {
               {/* Mesma largura do eixo Y de cima: as barras ficam alinhadas às datas do saldo. */}
               <YAxis width={40} tick={false} tickLine={false} axisLine={false} />
               <ReferenceLine y={0} stroke={COR.eixo} />
-              <Bar dataKey="entrada" stackId="fluxo" fill={COR.entrada} isAnimationActive={false} />
-              <Bar dataKey="saida" stackId="fluxo" fill={COR.saida} isAnimationActive={false} />
+              <Bar dataKey="entrada" stackId="fluxo" fill={COR.entrada} {...animacao} />
+              <Bar dataKey="saida" stackId="fluxo" fill={COR.saida} {...animacao} />
             </BarChart>
           </ResponsiveContainer>
         </div>

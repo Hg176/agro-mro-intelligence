@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { NumeroAnimado } from "@/componentes/NumeroAnimado";
 import { cn } from "@/lib/utils";
 
 export type TomKpi = "neutro" | "ruptura" | "alerta" | "parado";
@@ -47,7 +48,9 @@ export function CartaoKpi({ rotulo, valor, motivo, apoio, link, emBreve, tom = "
           {motivo ?? "Sem cálculo"}
         </p>
       ) : (
-        <p className={cn("numero mt-1.5 font-display text-numero-kpi", TOM[tom])}>{valor}</p>
+        <p className={cn("numero mt-1.5 font-display text-numero-kpi", TOM[tom])}>
+          <NumeroAnimado texto={valor} />
+        </p>
       )}
       {apoio && <p className="mt-1 text-corpo-s text-tinta-500">{apoio}</p>}
       {link &&
