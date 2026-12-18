@@ -50,7 +50,7 @@ Opcional = Annotated[str | None, Query()]
 async def listar(request: Request, contexto: Membro, tarefas: BackgroundTasks, q: Texto = "",
                  filtro: Opcional = None, abc: Opcional = None, pqr: Opcional = None, sinal: Opcional = None,
                  pagina: Annotated[int, Query(ge=1, le=100_000)] = 1) -> Any:
-    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas)
+    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas, ("posicoes",))
     resposta = await run_in_threadpool(
         servico.pagina, request.app.state.sessionmaker, contexto.workspace_id, conteudo,
         numero_pagina=pagina, **_consulta(q, filtro, abc, pqr, sinal))
@@ -61,7 +61,8 @@ async def listar(request: Request, contexto: Membro, tarefas: BackgroundTasks, q
 async def excel(request: Request, contexto: Exporta, tarefas: BackgroundTasks, q: Texto = "",
                 filtro: Opcional = None, abc: Opcional = None, pqr: Opcional = None,
                 sinal: Opcional = None) -> Response:
-    conteudo, mensagem = await conteudo_ou_agendar(request, contexto, tarefas)
+    conteudo, mensagem = await conteudo_ou_agendar(request, contexto, tarefas,
+                                                   ("visao", "linhas", "posicoes", "calculado_em"))
     if conteudo is None:
         return JSONResponse(status_code=409, content={"detail": {"code": "visao_calculando", "message": mensagem}},
                             background=tarefas)
@@ -86,7 +87,7 @@ def _registros_busca(sessionmaker, workspace_id: int, conteudo: dict[str, Any] |
 
 @router.get("/busca")
 async def busca(request: Request, contexto: Membro, tarefas: BackgroundTasks, q: Texto = "") -> Any:
-    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas)
+    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas, ("posicoes",))
     registros = await run_in_threadpool(_registros_busca, request.app.state.sessionmaker,
                                         contexto.workspace_id, conteudo)
     return JSONResponse(content=servico.buscar(registros, q[:200], conteudo is not None), background=tarefas)

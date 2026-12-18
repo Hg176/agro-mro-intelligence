@@ -33,7 +33,8 @@ from __future__ import annotations
 
 import logging
 import statistics
-from collections import Counter
+import threading
+from collections import Counter, OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -44,7 +45,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Material, MaterialImage, PipelineOrder, VisaoGeralLeitura, Workspace
+from app.models import Material, MaterialImage, PipelineOrder, PosicaoClasses, VisaoGeralLeitura, Workspace
 from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
 from app.services import fila_calculo
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
@@ -80,8 +81,19 @@ MOTIVOS = {
 }
 SEM_DADOS = "Nenhum dado importado ainda"
 # Formato do conteúdo guardado no cache. Conteúdo de outro formato é recalculado (a 2 trouxe
-# "posicoes", a base de Materiais e da busca).
-FORMATO = 2
+# "posicoes", a base de Materiais e da busca; a 3 trouxe "resumo" e as classes por posição na
+# tabela posicao_classes, que a ficha e a análise leem).
+FORMATO = 3
+# Partes do conteúdo (cada tela lê só as que usa: o conteúdo inteiro passa de 10 MB num espaço
+# de 15 mil posições, e ler tudo a cada tela custava segundos na VPS).
+PARTES = ("visao", "linhas", "posicoes", "resumo", "calculado_em")
+# Campos da posição guardados no resumo para as sugestões do Planejamento.
+CAMPOS_SUGESTAO = ("material_id", "code", "location", "location_name", "short_description", "stock_quantity",
+                   "reorder_point")
+# Chaves das classes que NÃO vão para posicao_classes: a lista de todos os membros da coorte
+# (15 mil ids em cada posição) e o contexto da análise repetido. Nenhuma das duas sai na ficha
+# nem na análise (só o cohort_version entra na impressão digital das dependências).
+CLASSES_FORA = ("cohort_members", "analysis_context")
 
 
 # --- números ------------------------------------------------------------------------------------
@@ -367,8 +379,32 @@ def ler_posicoes(pop) -> list[LeituraPosicao]:
     return [_enxuta(ler_posicao(pop, m)) for m in pop.materials]
 
 
+def resumo(posicoes: list[dict[str, Any]]) -> dict[str, Any]:
+    """O pouco que Regras e letras, Nível de serviço e Planejamento usam da leitura, contado uma
+    vez no cálculo (antes cada tela relia as 15 mil posições a cada abertura)."""
+    abc = Counter(r["posicao"]["abc"] for r in posicoes if r["posicao"].get("abc") is not None)
+    pqr = Counter(r["pqr"] for r in posicoes if r.get("pqr") is not None)
+    pqr_abc = Counter(f"{r['pqr']}{r['posicao']['abc']}" for r in posicoes
+                      if r.get("pqr") and r["posicao"].get("abc"))
+    return {
+        "posicoes": len(posicoes),
+        "alertas": sum(len(r["sinais"]) for r in posicoes),
+        "abc": dict(sorted(abc.items())),
+        "pqr": dict(sorted(pqr.items())),
+        "pqr_abc": dict(sorted(pqr_abc.items())),
+        # Na ordem das posições (SKU, Local), como a lista completa dava.
+        "abaixo_pp": [{k: r["posicao"][k] for k in CAMPOS_SUGESTAO} for r in posicoes if "AM-REP-001" in r["sinais"]],
+    }
+
+
+def classes_enxutas(classes: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in classes.items() if k not in CLASSES_FORA}
+
+
 def calcular(db: Session, workspace_id: int) -> tuple[int, dict[str, Any]]:
-    """Lê a população num snapshot só leitura e monta a leitura. Devolve (data_version, conteúdo)."""
+    """Lê a população num snapshot só leitura e monta a leitura. Devolve (data_version, conteúdo).
+    As classes de cada posição saem em ``conteudo["_classes"]`` (material_id → classes enxutas),
+    que ``obter`` grava em posicao_classes e tira do conteúdo antes de guardar."""
     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
     versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
     leituras = ler_posicoes(carregar_populacao(db, workspace_id))
@@ -380,28 +416,33 @@ def calcular(db: Session, workspace_id: int) -> tuple[int, dict[str, Any]]:
     ordem = sorted(leituras, key=lambda lp: (lp.material.code, lp.material.location))
     linhas = [linha_excel(lp) for lp in ordem]
     posicoes = [registro(lp) for lp in ordem]
+    classes = {lp.material.id: classes_enxutas(lp.classes) for lp in leituras}
     return versao, {"formato": FORMATO, "visao": visao, "linhas": linhas, "posicoes": posicoes,
-                    "calculado_em": iso_utc(calculado_em)}
+                    "resumo": resumo(posicoes), "calculado_em": iso_utc(calculado_em), "_classes": classes}
 
 
-def obter(novo_db: Callable[[], Session], workspace_id: int) -> dict[str, Any]:
-    """Conteúdo da leitura da versão atual dos dados ({visao, linhas, calculado_em}), do cache ou novo."""
+def obter(novo_db: Callable[[], Session], workspace_id: int, partes: tuple[str, ...] | None = None
+          ) -> dict[str, Any]:
+    """Conteúdo da leitura da versão atual dos dados ({visao, linhas, posicoes, resumo,
+    calculado_em}), do cache ou novo. ``partes``: só essas chaves do cache (None = todas)."""
     with novo_db() as db:
         versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
-        guardada = _guardada(db, workspace_id, versao)
+        guardada = _guardada(db, workspace_id, versao, partes)
         db.rollback()
     if guardada is not None:
         return guardada
     with novo_db() as escrita:
         escrita.execute(text("SELECT pg_advisory_xact_lock(:c, :w)"), {"c": TRAVA_VISAO_GERAL, "w": workspace_id})
         versao = escrita.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
-        guardada = _guardada(escrita, workspace_id, versao)
+        guardada = _guardada(escrita, workspace_id, versao, partes)
         if guardada is not None:
             escrita.rollback()
             return guardada
         with novo_db() as leitura:
             versao_lida, conteudo = calcular(leitura, workspace_id)
             leitura.rollback()
+        classes = conteudo.pop("_classes")
+        gravar_classes(escrita, workspace_id, versao_lida, classes)
         calculado_em = datetime.fromisoformat(conteudo["calculado_em"].replace("Z", "+00:00"))
         # Atualiza a linha da mesma versão: ela pode estar num formato antigo (FORMATO).
         escrita.execute(insert(VisaoGeralLeitura).values(
@@ -429,12 +470,97 @@ def com_pedidos(novo_db: Callable[[], Session], workspace_id: int, visao: dict[s
                                      "concluidas": sum(1 for e in etapas if e["concluida"])}}
 
 
-def _guardada(db: Session, workspace_id: int, versao: int | None) -> dict[str, Any] | None:
+def gravar_classes(db: Session, workspace_id: int, versao: int, classes: dict[int, dict[str, Any]]) -> None:
+    """Classes de cada posição da versão calculada (posicao_classes); as de versões anteriores saem."""
+    db.execute(delete(PosicaoClasses).where(PosicaoClasses.workspace_id == workspace_id,
+                                            PosicaoClasses.data_version <= versao))
+    if classes:
+        db.execute(insert(PosicaoClasses), [{"workspace_id": workspace_id, "data_version": versao,
+                                             "material_id": mid, "classes": c} for mid, c in classes.items()])
+
+
+class _CachePosicoes:
+    """As posições da leitura (Materiais e a busca, que roda a cada letra digitada), já convertidas,
+    por (workspace_id, data_version, id da linha, xmin). O xmin muda a cada gravação da linha: a
+    leitura recalculada nunca usa a lista velha. Ninguém altera a lista devolvida (só leitura).
+
+    Teto por posições somadas (~2,4 KB por posição em memória; 40 mil ≈ 100 MB): a API tem um
+    processo só, com memória limitada. Espaço maior que o teto não entra; os mais antigos saem."""
+
+    def __init__(self, teto_posicoes: int = 40_000) -> None:
+        self.teto = teto_posicoes
+        self._itens: OrderedDict[tuple[int, int, int, str], list[dict[str, Any]]] = OrderedDict()
+        self._trava = threading.Lock()
+
+    def obter(self, chave: tuple[int, int, int, str]) -> list[dict[str, Any]] | None:
+        with self._trava:
+            item = self._itens.get(chave)
+            if item is not None:
+                self._itens.move_to_end(chave)
+            return item
+
+    def guardar(self, chave: tuple[int, int, int, str], posicoes: list[dict[str, Any]]) -> None:
+        if len(posicoes) > self.teto:
+            return
+        with self._trava:
+            for antiga in [k for k in self._itens if k[0] == chave[0]]:
+                del self._itens[antiga]  # versões anteriores do mesmo espaço não voltam
+            self._itens[chave] = posicoes
+            while sum(len(v) for v in self._itens.values()) > self.teto:
+                self._itens.popitem(last=False)
+
+    def limpar(self) -> None:
+        with self._trava:
+            self._itens.clear()
+
+
+CACHE_POSICOES = _CachePosicoes()
+
+
+def _guardada(db: Session, workspace_id: int, versao: int | None, partes: tuple[str, ...] | None = None
+              ) -> dict[str, Any] | None:
+    """Leitura guardada da versão, no formato atual. Com ``partes``, o banco devolve só essas chaves
+    do JSON (o resto do conteúdo nem é convertido nem trafega); "posicoes" sai da memória do
+    processo quando a linha não mudou desde a última leitura (CACHE_POSICOES)."""
     if versao is None:
         return None
-    payload = db.scalar(select(VisaoGeralLeitura.payload).where(VisaoGeralLeitura.workspace_id == workspace_id,
-                                                                VisaoGeralLeitura.data_version == versao))
-    return payload if payload is not None and payload.get("formato") == FORMATO else None
+    if partes is not None and "posicoes" in partes:
+        return _guardada_com_posicoes(db, workspace_id, versao, partes)
+    return _guardada_do_banco(db, workspace_id, versao, partes)
+
+
+def _guardada_do_banco(db: Session, workspace_id: int, versao: int, partes: tuple[str, ...] | None
+                       ) -> dict[str, Any] | None:
+    onde = (VisaoGeralLeitura.workspace_id == workspace_id, VisaoGeralLeitura.data_version == versao)
+    if partes is None:
+        payload = db.scalar(select(VisaoGeralLeitura.payload).where(*onde))
+        return payload if payload is not None and payload.get("formato") == FORMATO else None
+    desconhecidas = set(partes) - set(PARTES)
+    if desconhecidas:
+        raise ValueError(f"partes desconhecidas: {sorted(desconhecidas)}")
+    colunas = [VisaoGeralLeitura.payload["formato"], *(VisaoGeralLeitura.payload[p] for p in partes)]
+    linha = db.execute(select(*colunas).where(*onde)).first()
+    if linha is None or linha[0] != FORMATO:
+        return None
+    return {"formato": FORMATO, **dict(zip(partes, linha[1:], strict=True))}
+
+
+def _guardada_com_posicoes(db: Session, workspace_id: int, versao: int, partes: tuple[str, ...]
+                           ) -> dict[str, Any] | None:
+    linha = db.execute(text("SELECT id, xmin::text FROM visao_geral_leituras "
+                            "WHERE workspace_id = :w AND data_version = :v"), {"w": workspace_id, "v": versao}).first()
+    if linha is None:
+        return None
+    chave = (workspace_id, versao, linha[0], linha[1])
+    outras = tuple(p for p in partes if p != "posicoes")
+    posicoes = CACHE_POSICOES.obter(chave)
+    if posicoes is None:
+        conteudo = _guardada_do_banco(db, workspace_id, versao, (*outras, "posicoes"))
+        if conteudo is not None:
+            CACHE_POSICOES.guardar(chave, conteudo["posicoes"])
+        return conteudo
+    conteudo = _guardada_do_banco(db, workspace_id, versao, outras)
+    return None if conteudo is None else {**conteudo, "posicoes": posicoes}
 
 
 # Tempo do cálculo por posição, medido no dev em 04/12/2026 (3.344 posições em 21,5–22,0 s;
@@ -499,14 +625,14 @@ def aviso_calculando(posicoes: int, sit: fila_calculo.Situacao | None, *, agora_
             "estimativa_s": segundos_estimados(posicoes), "decorrido_s": decorrido}
 
 
-def ler_ou_enfileirar(novo_db: Callable[[], Session], workspace_id: int
+def ler_ou_enfileirar(novo_db: Callable[[], Session], workspace_id: int, partes: tuple[str, ...] | None = None
                       ) -> tuple[dict[str, Any] | None, int, fila_calculo.Situacao]:
     """Modo fila (CALCULO_NA_FILA): (conteúdo, posições, situação do pedido). Sem leitura da
     versão atual, pede o recálculo (idempotente) e diz em que pé está. Espaço vazio: calcula na
     hora (sem posição não há cálculo pesado)."""
     with novo_db() as db:
         versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
-        guardada = _guardada(db, workspace_id, versao)
+        guardada = _guardada(db, workspace_id, versao, partes)
         if guardada is not None:
             db.rollback()
             return guardada, 0, fila_calculo.Situacao("pronto")
@@ -514,7 +640,7 @@ def ler_ou_enfileirar(novo_db: Callable[[], Session], workspace_id: int
                              .where(Material.workspace_id == workspace_id)) or 0
         if not posicoes:
             db.rollback()
-            return obter(novo_db, workspace_id), 0, fila_calculo.Situacao(None)
+            return obter(novo_db, workspace_id, partes), 0, fila_calculo.Situacao(None)
         fila_calculo.enfileirar(db, workspace_id, versao, agora=agora())
         db.commit()
         sit = fila_calculo.situacao(db, workspace_id)
@@ -526,20 +652,20 @@ def enfileirar_versao_atual(novo_db: Callable[[], Session], workspace_id: int) -
     """Modo fila: pede o recálculo depois de uma carga ou mudança de regra (a resposta não espera)."""
     with novo_db() as db:
         versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
-        if versao is None or _guardada(db, workspace_id, versao) is not None:
+        if versao is None or _guardada(db, workspace_id, versao, ()) is not None:
             db.rollback()
             return
         fila_calculo.enfileirar(db, workspace_id, versao, agora=agora())
         db.commit()
 
 
-def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int
+def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int, partes: tuple[str, ...] | None = None
                    ) -> tuple[dict[str, Any] | None, bool, int]:
     """(conteúdo, agendar, posições). Conteúdo None = ainda calculando; agendar = ninguém está
     calculando; posições = tamanho do espaço (para a estimativa de tempo)."""
     with novo_db() as db:
         versao = db.scalar(select(Workspace.data_version).where(Workspace.id == workspace_id))
-        guardada = _guardada(db, workspace_id, versao)
+        guardada = _guardada(db, workspace_id, versao, partes)
         if guardada is not None:
             db.rollback()
             return guardada, False, 0
@@ -548,7 +674,7 @@ def ler_ou_agendar(novo_db: Callable[[], Session], workspace_id: int
         livre = bool(db.scalar(select(func.pg_try_advisory_xact_lock(TRAVA_VISAO_GERAL, workspace_id))))
         db.rollback()  # solta a trava de teste
     if not tem_posicao:
-        return obter(novo_db, workspace_id), False, 0
+        return obter(novo_db, workspace_id, partes), False, 0
     return None, livre, tem_posicao
 
 

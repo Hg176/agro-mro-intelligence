@@ -21,7 +21,6 @@ ES proporcional a z), não um recálculo do motor.
 from __future__ import annotations
 
 import re
-from collections import Counter
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from statistics import NormalDist
@@ -162,22 +161,16 @@ def _conclusao(propria: bool, casos: list[dict[str, Any]], declarados: int) -> d
     return {"tipo": "matriz_propria_completa", "valores": {"casos_declarados": declarados}}
 
 
-def posicoes_por_linha(posicoes: list[dict[str, Any]] | None) -> dict[str, int]:
-    """Posições por PQR de saídas + ABC (chave "PA"), da mesma leitura da Visão geral. Sem leitura: {}."""
-    if posicoes is None:
-        return {}
-    cont = Counter(f"{r['pqr']}{r['posicao']['abc']}" for r in posicoes if r.get("pqr") and r["posicao"].get("abc"))
-    return dict(sorted(cont.items()))
-
-
-def ler(db: Session, ws: int, posicoes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def ler(db: Session, ws: int, resumo: dict[str, Any] | None = None) -> dict[str, Any]:
+    """resumo = visao_geral.resumo da leitura atual (None enquanto calcula). ``posicoes_por_linha``:
+    posições por PQR de saídas + ABC (chave "PA"), da mesma leitura da Visão geral; sem leitura, {}."""
     m, casos = _casos(db, ws)
     propria = m is not None and m.origem == "propria"
     declarados = sum(c["origem"] in ("cliente", "v3_adotada") for c in casos) if propria else 0
     referencia, _ = _v3()
     return {"conclusao": _conclusao(propria, casos, declarados), "origem": "propria" if propria else "v3",
             "versao": m.versao if m is not None else 0, "referencia": m.referencia if m is not None else referencia,
-            "casos_declarados": declarados, "casos": casos, "posicoes_por_linha": posicoes_por_linha(posicoes)}
+            "casos_declarados": declarados, "casos": casos, "posicoes_por_linha": dict(resumo["pqr_abc"]) if resumo is not None else {}}
 
 
 def impacto(db: Session, ws: int, caso: str, meta: str) -> dict[str, Any]:

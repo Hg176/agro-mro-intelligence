@@ -46,7 +46,7 @@ from app.services.autenticacao import agora_utc, criar_sessao  # noqa: E402
 from tools.sintetico.gerar_planilhas import gerar  # noqa: E402
 
 API = "/api/v1/importacao"
-TABELAS = ("calculo_fila", "visao_geral_leituras", "movements", "import_file_corrections", "planning_parameters",
+TABELAS = ("calculo_fila", "visao_geral_leituras", "posicao_classes", "movements", "import_file_corrections", "planning_parameters",
            "material_master_data", "material_images", "materials", "import_loads", "import_column_mappings",
            "import_files", "workspace_members")
 

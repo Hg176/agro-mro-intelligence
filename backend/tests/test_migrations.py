@@ -51,7 +51,7 @@ def test_alembic_check_sem_diferenca_entre_metadata_e_banco() -> None:
 
 
 def test_um_unico_head() -> None:
-    assert code_head() == "0013"
+    assert code_head() == "0014"
 
 
 def test_migracoes_nao_fazem_grant() -> None:
@@ -77,5 +77,18 @@ def test_0005_ida_e_volta(owner_engine: Engine) -> None:
         assert ws["data_version"]["nullable"] is False
         indices = {i["name"]: i for i in insp.get_indexes("movements")}
         assert indices["uq_movements_workspace_id_fingerprint"]["unique"]
+    finally:
+        alembic_upgrade("head")
+
+
+def test_0014_ida_e_volta(owner_engine: Engine) -> None:
+    """posicao_classes é cache de cálculo: descer apaga a tabela, subir recria vazia."""
+    try:
+        alembic_downgrade("0013")
+        assert "posicao_classes" not in _tabelas(owner_engine)
+        alembic_upgrade("0014")
+        assert "posicao_classes" in _tabelas(owner_engine)
+        unicos = {tuple(u["column_names"]) for u in inspect(owner_engine).get_unique_constraints("posicao_classes")}
+        assert ("workspace_id", "data_version", "material_id") in unicos
     finally:
         alembic_upgrade("head")

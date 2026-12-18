@@ -95,11 +95,11 @@ ERROS = (servico.MaterialNaoEncontrado, servico.CasoNaoEncontrado, servico.Confl
          servico.AnaliseIndisponivel)
 
 
-def _ler(sessionmaker, ws: int, filtro: str, posicoes: list[dict[str, Any]] | None) -> dict[str, Any]:
+def _ler(sessionmaker, ws: int, filtro: str, resumo: dict[str, Any] | None) -> dict[str, Any]:
     with sessionmaker() as db:
         db.execute(text("SET TRANSACTION READ ONLY"))
         try:
-            return servico.ler(db, ws, filtro, posicoes)
+            return servico.ler(db, ws, filtro, resumo)
         finally:
             db.rollback()
 
@@ -107,9 +107,9 @@ def _ler(sessionmaker, ws: int, filtro: str, posicoes: list[dict[str, Any]] | No
 @router.get("")
 async def ler(request: Request, contexto: Membro, tarefas: BackgroundTasks, filtro: Filtro = "active") -> Any:
     filtro = filtro if filtro in servico.FILTROS else "active"
-    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas)
-    posicoes = conteudo["posicoes"] if conteudo is not None else None
-    corpo = await run_in_threadpool(_ler, request.app.state.sessionmaker, contexto.workspace_id, filtro, posicoes)
+    conteudo, _ = await conteudo_ou_agendar(request, contexto, tarefas, ("resumo",))
+    resumo = conteudo["resumo"] if conteudo is not None else None
+    corpo = await run_in_threadpool(_ler, request.app.state.sessionmaker, contexto.workspace_id, filtro, resumo)
     return JSONResponse(content=corpo, background=tarefas)
 
 

@@ -52,6 +52,7 @@ NA_COPIA: dict[str, str] = {
 FORA_DA_COPIA: dict[str, str] = {
     "calculo_fila": "controle interno da fila de cálculo",
     "visao_geral_leituras": "resultado de cálculo, refeito a partir dos dados exportados",
+    "posicao_classes": "resultado de cálculo (classes por posição), refeito a partir dos dados exportados",
     "user_sessions": "sessões de login (controle de segurança)",
     "workspace_members": "vínculo interno de papel; o papel vai em conta.csv",
 }
