@@ -20,7 +20,7 @@ from tests.sessao_teste import cabecalhos
 from tests.test_analise_material_api import _master, _material, _workspace, semear_lab
 
 CHAVES = {"version", "mode", "identity", "catalog", "catalog_reason", "saved_profile", "images", "pending_orders",
-          "pending_orders_reason", "availability", "period", "classes", "service_level", "master_data",
+          "pending_orders_reason", "data_health", "availability", "period", "classes", "service_level", "master_data",
           "thermometer", "monthly", "physical", "situation", "summary_sentence"}
 
 

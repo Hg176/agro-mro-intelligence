@@ -268,6 +268,26 @@ describe("Ficha do material", () => {
     expect(termometro).toHaveTextContent("NC · falta o prazo de reposição (LT)");
   });
 
+  it("NC com o porquê: o balão diz o que falta nos dados e leva à Saúde dos dados", async () => {
+    const usuario = userEvent.setup();
+    await abrir("/app/materiais/1", "?ficha=sem_lt");
+    const termometro = screen.getByRole("region", { name: "Onde o saldo está hoje" });
+    await usuario.click(
+      within(termometro).getByRole("button", { name: "Por que PP está sem cálculo?" }),
+    );
+    const balao = await screen.findByRole("dialog");
+    expect(balao).toHaveTextContent("Falta o lead time (prazo de reposição).");
+    expect(within(balao).getByRole("link", { name: "Ver em Saúde dos dados" })).toHaveAttribute(
+      "href",
+      "/app/saude-dados",
+    );
+  });
+
+  it("sem pendência nos dados, o NC não ganha o porquê", async () => {
+    await abrir("/app/materiais/1");
+    expect(screen.queryByRole("button", { name: /está sem cálculo\?/ })).not.toBeInTheDocument();
+  });
+
   it("material que não existe no espaço: estado vazio com volta a Materiais", async () => {
     renderizarApp("/app/materiais/9999");
     expect(

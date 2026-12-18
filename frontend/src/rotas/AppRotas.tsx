@@ -26,6 +26,7 @@ const TELAS: Record<string, ComponentType> = {
   "/app/importar": lazy(() => import("@/telas/importar/TelaImportar")),
   "/app/planejamento": lazy(() => import("@/telas/planejamento/TelaPlanejamento")),
   "/app/regras": lazy(() => import("@/telas/regras/TelaRegras")),
+  "/app/saude-dados": lazy(() => import("@/telas/saude-dados/TelaSaudeDados")),
   "/app/nivel-servico": lazy(() => import("@/telas/nivel-servico/TelaNivelServico")),
 };
 

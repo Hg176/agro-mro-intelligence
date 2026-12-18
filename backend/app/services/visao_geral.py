@@ -47,7 +47,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Material, MaterialImage, PipelineOrder, PosicaoClasses, VisaoGeralLeitura, Workspace
 from app.motor.approved_inventory import VERSION as VERSAO_MOTOR
-from app.services import fila_calculo
+from app.services import fila_calculo, saude_dados
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
 from app.services.imagens_material import para_api
 from app.services.importacao import agora, iso_utc
@@ -82,11 +82,11 @@ MOTIVOS = {
 SEM_DADOS = "Nenhum dado importado ainda"
 # Formato do conteúdo guardado no cache. Conteúdo de outro formato é recalculado (a 2 trouxe
 # "posicoes", a base de Materiais e da busca; a 3 trouxe "resumo" e as classes por posição na
-# tabela posicao_classes, que a ficha e a análise leem).
-FORMATO = 3
+# tabela posicao_classes, que a ficha e a análise leem; a 4 trouxe "saude", da tela Saúde dos dados).
+FORMATO = 4
 # Partes do conteúdo (cada tela lê só as que usa: o conteúdo inteiro passa de 10 MB num espaço
 # de 15 mil posições, e ler tudo a cada tela custava segundos na VPS).
-PARTES = ("visao", "linhas", "posicoes", "resumo", "calculado_em")
+PARTES = ("visao", "linhas", "posicoes", "resumo", "saude", "calculado_em")
 # Campos da posição guardados no resumo para as sugestões do Planejamento.
 CAMPOS_SUGESTAO = ("material_id", "code", "location", "location_name", "short_description", "stock_quantity",
                    "reorder_point")
@@ -373,10 +373,16 @@ def _enxuta(lp: LeituraPosicao) -> LeituraPosicao:
     return lp
 
 
+def _com_causas(lp: LeituraPosicao) -> LeituraPosicao:
+    """As causas da Saúde dos dados leem a leitura completa: são anotadas antes de enxugar."""
+    lp.causas = saude_dados.causas(lp)
+    return lp
+
+
 def ler_posicoes(pop) -> list[LeituraPosicao]:
     """Uma leitura enxuta por posição, uma de cada vez: a ficha completa de uma posição
     é solta antes de ler a próxima."""
-    return [_enxuta(ler_posicao(pop, m)) for m in pop.materials]
+    return [_enxuta(_com_causas(ler_posicao(pop, m))) for m in pop.materials]
 
 
 def resumo(posicoes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -418,7 +424,8 @@ def calcular(db: Session, workspace_id: int) -> tuple[int, dict[str, Any]]:
     posicoes = [registro(lp) for lp in ordem]
     classes = {lp.material.id: classes_enxutas(lp.classes) for lp in leituras}
     return versao, {"formato": FORMATO, "visao": visao, "linhas": linhas, "posicoes": posicoes,
-                    "resumo": resumo(posicoes), "calculado_em": iso_utc(calculado_em), "_classes": classes}
+                    "resumo": resumo(posicoes), "saude": saude_dados.montar(ordem),
+                    "calculado_em": iso_utc(calculado_em), "_classes": classes}
 
 
 def obter(novo_db: Callable[[], Session], workspace_id: int, partes: tuple[str, ...] | None = None

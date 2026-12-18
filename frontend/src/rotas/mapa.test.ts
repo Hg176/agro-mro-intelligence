@@ -16,6 +16,7 @@ describe("mapa das telas", () => {
       "Materiais",
       "Planejamento",
       "Importar dados",
+      "Saúde dos dados",
       "Regras e letras",
       "Tipos de movimento",
       "Nível de serviço",

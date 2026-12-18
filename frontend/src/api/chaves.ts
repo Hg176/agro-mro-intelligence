@@ -17,6 +17,7 @@ export const chaves = {
   planejamento: (filtro: FiltroPlanejamento) => ["planejamento", filtro] as const,
   todoPlanejamento: ["planejamento"] as const,
   regras: ["regras"] as const,
+  saudeDados: ["saude-dados"] as const,
   nivelServico: ["nivel-servico"] as const,
   impactoMeta: (caso: string, meta: string) => ["nivel-servico", "impacto", caso, meta] as const,
   adocaoV3: ["nivel-servico", "adocao-v3"] as const,

@@ -65,6 +65,8 @@ class LeituraPosicao:
     read: Any = None
     sheet: dict | None = None
     physical_only: bool = False
+    # Causas da Saúde dos dados (app.services.saude_dados), preenchidas no cálculo da Visão geral.
+    causas: list[str] = field(default_factory=list)
 
     @property
     def material_id(self) -> int:

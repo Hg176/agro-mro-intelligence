@@ -25,6 +25,7 @@ export const ROTAS_NO_BACKEND: readonly string[] = [
   "/busca",
   "/planejamento",
   "/nivel-servico",
+  "/saude-dados",
 ];
 
 /**

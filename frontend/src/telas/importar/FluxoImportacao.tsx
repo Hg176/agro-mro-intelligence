@@ -145,7 +145,12 @@ export function FluxoImportacao({
     if (estadoCarga === "concluida") {
       // Os dados do espaço mudaram: a barra superior (locais, período, "Atualizado há"), a Visão
       // geral e Materiais leem de novo da API.
-      for (const chave of [chaves.sessao, chaves.visaoGeral, chaves.todosMateriais]) {
+      for (const chave of [
+        chaves.sessao,
+        chaves.visaoGeral,
+        chaves.todosMateriais,
+        chaves.saudeDados,
+      ]) {
         void cliente.invalidateQueries({ queryKey: chave });
       }
     }
