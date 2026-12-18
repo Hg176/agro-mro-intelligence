@@ -7,6 +7,7 @@ import { encerrarSessao, encerrarTodasAsSessoes } from "@/api/sessao";
 import { limparBuscasRecentes } from "@/componentes/busca/recentes";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { AvatarConta } from "@/layout/BarraSuperior";
+import { BuscaCelular } from "@/layout/BuscaCelular";
 import { CartaoPlano } from "@/layout/CartaoPlano";
 import { cn } from "@/lib/utils";
 import { GRUPOS_MENU, telasDoMenu } from "@/rotas/mapa";
@@ -55,7 +56,7 @@ export function MenuLateral() {
  * Barra do topo abaixo de 1024 px: botão Menu (44 px, Fitts) e a marca. A gaveta fecha sozinha
  * quando a rota muda (o usuário tocou num item).
  */
-export function BarraMenuCelular() {
+export function BarraMenuCelular({ busca }: { busca?: ReactNode }) {
   // Guarda a rota em que a gaveta abriu: se a rota muda, ela conta como fechada, sem efeito.
   const local = useLocation();
   const rota = `${local.pathname}${local.search}`;
@@ -75,7 +76,8 @@ export function BarraMenuCelular() {
         <Menu aria-hidden="true" className="size-6" />
       </button>
       <Marca />
-      <AvatarConta className="mr-1 ml-auto" />
+      {busca ? <BuscaCelular busca={busca} /> : <span className="ml-auto" />}
+      <AvatarConta className="mr-1" />
       <Sheet open={aberto} onOpenChange={setAberto}>
         <SheetContent
           side="left"

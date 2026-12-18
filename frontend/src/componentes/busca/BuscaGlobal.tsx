@@ -293,7 +293,7 @@ export function BuscaGlobal() {
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions
         <div
           className={cn(
-            "absolute top-14 left-0 z-40 max-h-[480px] w-[max(100%,520px)] overflow-auto rounded-[14px] border border-borda bg-branco",
+            "absolute top-14 left-0 z-40 max-h-[min(480px,70vh)] w-full overflow-auto sm:w-[max(100%,520px)] rounded-[14px] border border-borda bg-branco",
             "origin-top-left motion-safe:animate-entrada",
           )}
           onMouseDown={(e) => {

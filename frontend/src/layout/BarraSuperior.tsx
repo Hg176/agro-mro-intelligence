@@ -20,9 +20,11 @@ export function BarraSuperior({ busca }: { busca?: ReactNode }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-      <div className="relative z-20 min-w-0 basis-full sm:flex-[1_1_320px] md:max-w-[460px] lg:basis-[200px]">
-        {busca}
-      </div>
+      {busca && (
+        <div className="relative z-20 min-w-0 basis-full sm:flex-[1_1_320px] md:max-w-[460px] lg:basis-[200px]">
+          {busca}
+        </div>
+      )}
       <span className={CHIP}>
         <MapPin aria-hidden="true" className="size-4 text-tinta-500" />
         Todos os locais ({inteiro(espaco.locais)})
