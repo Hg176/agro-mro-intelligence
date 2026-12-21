@@ -1,6 +1,6 @@
 /**
- * "Conheça a Trilha do seu Estoque" (print do Sander, 19/12/2026): o gráfico de degraus é um
- * desenho fixo (sem dados), as contagens de métodos e a lista de cálculos são do Sander.
+ * "Conheça a Trilha do seu Estoque" (print de 19/12 e HTML do Sander de 21/12/2026): o gráfico
+ * desenha o exemplo fixo de setembro dele; contagens de métodos e cálculos também são do Sander.
  * Leis de UX: Proximidade (recursos agrupados), Von Restorff (o cartão dos 12 cálculos em
  * ouro), Prägnanz (gráfico só com a linha e os recebimentos).
  */
@@ -8,6 +8,8 @@ import { Calculator, ChartColumn, History, Package, SlidersHorizontal } from "lu
 
 import { variantesBotao } from "@/componentes/Botao";
 import { cn } from "@/lib/utils";
+
+import { NumeroAoAparecer, Revelar, useAoAparecer } from "./Revelar";
 
 const RECURSOS = [
   {
@@ -51,61 +53,156 @@ const CALCULOS: { nome: string; etiqueta?: Etiqueta }[] = [
   { nome: "Contagem de transações" },
 ];
 
-/** Degraus da posição do estoque (viewBox 400×260): só desenho, sem dado de ninguém. */
-const DEGRAUS =
-  "M0 100 H40 V108 H80 V116 H120 V128 H160 V140 H200 V60 H240 V74 H290 V100 H330 V136 H360 V150 H390 V112 H400";
-const AREA = `${DEGRAUS} V236 H0 Z`;
+/**
+ * Exemplo do Sander (HTML de 21/12/2026): setembro, abertura de 40 un, um SKU + Local.
+ * Valores fixos de apresentação: o front só desenha, não calcula saldo.
+ */
+const DIAS = [
+  { dia: "01/09", entrada: 0, saida: 0, saldo: 40 },
+  { dia: "02/09", entrada: 0, saida: 0, saldo: 40 },
+  { dia: "03/09", entrada: 0, saida: 2, saldo: 38 },
+  { dia: "04/09", entrada: 0, saida: 0, saldo: 38 },
+  { dia: "05/09", entrada: 0, saida: 4, saldo: 34 },
+  { dia: "06/09", entrada: 0, saida: 0, saldo: 34 },
+  { dia: "07/09", entrada: 0, saida: 0, saldo: 34 },
+  { dia: "08/09", entrada: 0, saida: 5, saldo: 29 },
+  { dia: "09/09", entrada: 0, saida: 0, saldo: 29 },
+  { dia: "10/09", entrada: 0, saida: 3, saldo: 26 },
+  { dia: "11/09", entrada: 0, saida: 0, saldo: 26 },
+  { dia: "12/09", entrada: 20, saida: 0, saldo: 46 },
+  { dia: "13/09", entrada: 0, saida: 0, saldo: 46 },
+  { dia: "14/09", entrada: 0, saida: 0, saldo: 46 },
+  { dia: "15/09", entrada: 0, saida: 6, saldo: 40 },
+  { dia: "16/09", entrada: 0, saida: 0, saldo: 40 },
+  { dia: "17/09", entrada: 0, saida: 0, saldo: 40 },
+  { dia: "18/09", entrada: 0, saida: 7, saldo: 33 },
+  { dia: "19/09", entrada: 0, saida: 0, saldo: 33 },
+  { dia: "20/09", entrada: 0, saida: 3, saldo: 30 },
+  { dia: "21/09", entrada: 0, saida: 0, saldo: 30 },
+  { dia: "22/09", entrada: 0, saida: 0, saldo: 30 },
+  { dia: "23/09", entrada: 0, saida: 6, saldo: 24 },
+  { dia: "24/09", entrada: 0, saida: 0, saldo: 24 },
+  { dia: "25/09", entrada: 0, saida: 0, saldo: 24 },
+  { dia: "26/09", entrada: 0, saida: 8, saldo: 16 },
+  { dia: "27/09", entrada: 0, saida: 0, saldo: 16 },
+  { dia: "28/09", entrada: 0, saida: 4, saldo: 12 },
+  { dia: "29/09", entrada: 20, saida: 0, saldo: 32 },
+  { dia: "30/09", entrada: 0, saida: 2, saldo: 30 },
+] as const;
+
+/** Posição de desenho (viewBox 400×260): x pelo dia, y pelo saldo. */
+const LARGURA_DIA = 400 / DIAS.length;
+const yDo = (saldo: number) => 226 - saldo * 3.6;
+const DEGRAUS = DIAS.reduce(
+  (d, ponto, i) => `${d} H${(i * LARGURA_DIA).toFixed(1)} V${yDo(ponto.saldo).toFixed(1)}`,
+  `M0 ${yDo(DIAS[0].saldo)}`,
+).concat(" H400");
+const AREA = `${DEGRAUS} V226 H0 Z`;
+const RECEBIMENTOS = DIAS.flatMap((p, i) =>
+  p.entrada > 0 ? [{ x: i * LARGURA_DIA, y: yDo(p.saldo), dia: p.dia }] : [],
+);
 
 function GraficoTrilha() {
+  const { ref, visivel } = useAoAparecer<SVGSVGElement>();
+  const suave = "transition-all ease-out motion-reduce:transition-none";
   return (
-    <svg
-      viewBox="0 0 400 260"
-      role="img"
-      aria-label="Exemplo de trilha: a posição do estoque desce com as saídas e sobe a cada recebimento"
-      className="h-auto w-full"
-    >
-      {[60, 118, 176, 236].map((y) => (
-        <line key={y} x1="0" x2="400" y1={y} y2={y} className="stroke-verde-100/10" />
-      ))}
-      <path d={AREA} className="fill-verde-100/15" />
-      <path d={DEGRAUS} fill="none" strokeWidth="2" className="stroke-ouro-300" />
-      <line
-        x1="200"
-        x2="200"
-        y1="26"
-        y2="60"
-        strokeDasharray="2 3"
-        className="stroke-ouro-300/60"
-      />
-      <circle cx="200" cy="60" r="4" className="fill-ouro-300" />
-      <text x="200" y="20" textAnchor="middle" className="fill-ouro-300 text-[9px]">
-        Recebimento
-      </text>
-      <line
-        x1="390"
-        x2="390"
-        y1="78"
-        y2="112"
-        strokeDasharray="2 3"
-        className="stroke-ouro-300/60"
-      />
-      <circle cx="390" cy="112" r="4" className="fill-ouro-300" />
-      <text x="390" y="72" textAnchor="end" className="fill-ouro-300 text-[9px]">
-        Recebimento
-      </text>
-      <text x="0" y="256" className="fill-verde-100 text-[9px]">
-        Início do período
-      </text>
-      <text x="400" y="256" textAnchor="end" className="fill-verde-100 text-[9px]">
-        Fim do período
-      </text>
-    </svg>
+    <figure className="m-0">
+      <svg
+        ref={ref}
+        viewBox="0 0 400 260"
+        role="img"
+        aria-label="Exemplo de trilha em setembro: o saldo começa em 40 un, desce com as saídas e sobe nos recebimentos de 12/09 e 29/09"
+        className="h-auto w-full overflow-visible"
+      >
+        {[46, 106, 166, 226].map((y) => (
+          <line key={y} x1="0" x2="400" y1={y} y2={y} className="stroke-verde-100/10" />
+        ))}
+        <path
+          d={AREA}
+          className={cn(
+            "fill-verde-100/15 duration-1000",
+            suave,
+            visivel ? "opacity-100" : "opacity-0",
+          )}
+        />
+        <path
+          d={DEGRAUS}
+          fill="none"
+          strokeWidth="2"
+          pathLength={1}
+          strokeDasharray="1"
+          strokeDashoffset={visivel ? 0 : 1}
+          className={cn("stroke-ouro-300 duration-[1600ms]", suave)}
+        />
+        {RECEBIMENTOS.map((r, i) => (
+          <g
+            key={r.dia}
+            style={{ transitionDelay: `${900 + i * 400}ms` }}
+            className={cn("duration-500", suave, visivel ? "opacity-100" : "opacity-0")}
+          >
+            <line
+              x1={r.x}
+              x2={r.x}
+              y1={r.y - 30}
+              y2={r.y}
+              strokeDasharray="2 3"
+              className="stroke-ouro-300/60"
+            />
+            <circle cx={r.x} cy={r.y} r="4" className="fill-ouro-300" />
+            <circle
+              cx={r.x}
+              cy={r.y}
+              r="9"
+              className="fill-ouro-300/20 motion-safe:animate-pulso-lento"
+            />
+            <text
+              x={r.x}
+              y={r.y - 36}
+              textAnchor={i === RECEBIMENTOS.length - 1 ? "end" : "middle"}
+              className="fill-ouro-300 text-[9px]"
+            >
+              Recebimento · {r.dia}
+            </text>
+          </g>
+        ))}
+        <text x="0" y="250" className="fill-verde-100 text-[9px]">
+          01/09 · abertura de 40 un
+        </text>
+        <text x="400" y="250" textAnchor="end" className="fill-verde-100 text-[9px]">
+          30/09
+        </text>
+      </svg>
+      <table className="sr-only">
+        <caption>Setembro · abertura de 40 un · um SKU + Local</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dia</th>
+            <th scope="col">Entradas</th>
+            <th scope="col">Saídas</th>
+            <th scope="col">Saldo (un)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {DIAS.map((d) => (
+            <tr key={d.dia}>
+              <th scope="row">{d.dia}</th>
+              <td>{d.entrada}</td>
+              <td>{d.saida}</td>
+              <td>{d.saldo}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <figcaption className="mt-2 text-xs text-verde-100">
+        Setembro · abertura de 40 un · um SKU + Local · exemplo ilustrativo
+      </figcaption>
+    </figure>
   );
 }
 
 export function SecaoTrilha() {
   return (
-    <section aria-labelledby="trilha-t" className="bg-creme-100">
+    <section id="trilha-estoque" aria-labelledby="trilha-t" className="scroll-mt-4 bg-creme-100">
       <div className="mx-auto max-w-[1280px] px-6 py-20 lg:px-20">
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
           <div className="flex min-w-0 flex-col gap-6">
@@ -140,13 +237,18 @@ export function SecaoTrilha() {
 
           <div className="flex min-w-0 flex-col gap-6">
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3">
-              {RECURSOS.map(({ icone: Icone, titulo, texto }) => (
-                <li key={titulo} className="rounded-xl border border-verde-100 bg-verde-50 p-4">
-                  <span className="grid size-8 place-items-center rounded-sm bg-verde-100">
-                    <Icone aria-hidden="true" className="size-4 text-verde-700" />
-                  </span>
-                  <h3 className="m-0 mt-3 text-[14px] leading-5 font-semibold">{titulo}</h3>
-                  <p className="m-0 mt-1 text-xs leading-[18px] text-tinta-600">{texto}</p>
+              {RECURSOS.map(({ icone: Icone, titulo, texto }, i) => (
+                <li key={titulo}>
+                  <Revelar
+                    atraso={i * 120}
+                    className="h-full rounded-xl border border-verde-100 bg-verde-50 p-4"
+                  >
+                    <span className="grid size-8 place-items-center rounded-sm bg-verde-100">
+                      <Icone aria-hidden="true" className="size-4 text-verde-700" />
+                    </span>
+                    <h3 className="m-0 mt-3 text-[14px] leading-5 font-semibold">{titulo}</h3>
+                    <p className="m-0 mt-1 text-xs leading-[18px] text-tinta-600">{texto}</p>
+                  </Revelar>
                 </li>
               ))}
             </ul>
@@ -157,10 +259,10 @@ export function SecaoTrilha() {
                 {METODOS.map(({ n, texto, icone: Icone }) => (
                   <li
                     key={texto}
-                    className="flex items-center gap-4 rounded-xl border border-borda bg-branco px-4 py-4"
+                    className="flex items-center gap-4 rounded-xl border border-borda bg-branco px-4 py-4 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-verde-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
                     <span className="font-display text-numero-l text-verde-900 tabular-nums">
-                      {n}
+                      <NumeroAoAparecer texto={n} />
                     </span>
                     <span className="flex-1 text-[14px] leading-5 font-semibold">{texto}</span>
                     <Icone aria-hidden="true" className="size-4 self-start text-tinta-500" />
@@ -171,7 +273,9 @@ export function SecaoTrilha() {
 
             <div className="rounded-xl border border-ouro-100 bg-ouro-100 px-4 py-4">
               <div className="flex items-center gap-4">
-                <span className="font-display text-numero-l text-ouro-700 tabular-nums">12</span>
+                <span className="font-display text-numero-l text-ouro-700 tabular-nums">
+                  <NumeroAoAparecer texto="12" />
+                </span>
                 <span className="flex-1">
                   <span className="block text-[15px] font-semibold">Cálculos matemáticos</span>
                   <span className="block text-corpo-s text-tinta-600">
