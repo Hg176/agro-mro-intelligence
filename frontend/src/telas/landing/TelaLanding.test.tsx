@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
@@ -73,6 +73,29 @@ describe("Landing (/)", () => {
     expect(screen.getByRole("region", { name: "Como o motor chegou aos números" })).toBeVisible();
     await usuario.click(screen.getByRole("button", { name: /Ficha por material/ }));
     expect(screen.getByRole("region", { name: "Ficha por material" })).toBeVisible();
+  });
+
+  it("barra some ao rolar para baixo, volta ao subir, e o menu do celular abre", async () => {
+    const usuario = userEvent.setup();
+    await abrir();
+    const barra = screen.getByRole("navigation", { name: "Principal" }).parentElement!;
+    const rolarPara = async (y: number) => {
+      Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    };
+    await rolarPara(600);
+    await waitFor(() => expect(barra).toHaveClass("-translate-y-full"));
+    await rolarPara(300);
+    await waitFor(() => expect(barra).toHaveClass("translate-y-0"));
+    await rolarPara(0);
+
+    const botao = screen.getByRole("button", { name: "Abrir menu" });
+    await usuario.click(botao);
+    expect(screen.getByRole("button", { name: "Fechar menu" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
   });
 
   it("não tem violação séria de acessibilidade", async () => {

@@ -67,7 +67,7 @@ export function SecaoPerfis() {
     <section
       id="oportunidades"
       aria-labelledby="perfis-t"
-      className="scroll-mt-4 border-y border-borda bg-verde-50"
+      className="scroll-mt-20 border-y border-borda bg-verde-50"
     >
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center gap-12 px-6 py-20 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:px-20">
         <Revelar>

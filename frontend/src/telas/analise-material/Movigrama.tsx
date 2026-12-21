@@ -256,7 +256,11 @@ export function Movigrama({ analise, perfil }: Props) {
       >
         {tabelaAberta ? "Esconder a tabela" : "Ver os fechamentos diários em tabela"}
       </Botao>
-      <div id={idTabela} hidden={!tabelaAberta} className="mt-3 max-h-96 overflow-auto">
+      <div
+        id={idTabela}
+        hidden={!tabelaAberta}
+        className="mt-3 max-h-96 overflow-auto motion-safe:animate-entrada"
+      >
         <table className="w-full text-corpo-s tabular-nums">
           <caption className="sr-only">Fechamentos diários</caption>
           <thead className="sticky top-0 bg-branco text-left text-tinta-600">

@@ -183,7 +183,7 @@ export function SecaoJornada() {
     <section
       id="como-funciona"
       aria-labelledby="como-t"
-      className="mx-auto max-w-[1280px] scroll-mt-4 px-6 py-20 lg:px-20"
+      className="mx-auto max-w-[1280px] scroll-mt-20 px-6 py-20 lg:px-20"
     >
       <Revelar className="grid items-end gap-6 lg:grid-cols-2">
         <div>

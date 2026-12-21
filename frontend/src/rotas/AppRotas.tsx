@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentType } from "react";
 import { Navigate, Route, Routes } from "react-router";
 
+import { CarregandoPagina } from "@/componentes/CarregandoPagina";
 import { Esqueleto } from "@/componentes/Esqueleto";
 import { telaDisponivel } from "@/config/telasSemBackend";
 import { LayoutApp } from "@/layout/LayoutApp";
@@ -86,7 +87,7 @@ export function AppRotas() {
         path="/"
         element={
           <ComTitulo titulo="Planejamento de estoques MRO">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina escuro />}>
               <TelaLanding />
             </Suspense>
           </ComTitulo>
@@ -96,7 +97,7 @@ export function AppRotas() {
         path="/entrar"
         element={
           <ComTitulo titulo="Entrar">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaEntrar />
             </Suspense>
           </ComTitulo>
@@ -107,7 +108,7 @@ export function AppRotas() {
         path="/esqueci-senha"
         element={
           <ComTitulo titulo="Esqueci a senha">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaEsqueciSenha />
             </Suspense>
           </ComTitulo>
@@ -117,7 +118,7 @@ export function AppRotas() {
         path="/redefinir-senha"
         element={
           <ComTitulo titulo="Criar senha nova">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaRedefinirSenha />
             </Suspense>
           </ComTitulo>
@@ -128,7 +129,7 @@ export function AppRotas() {
         path="/criar-conta"
         element={
           <ComTitulo titulo="Criar conta">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaCriarConta />
             </Suspense>
           </ComTitulo>
@@ -138,7 +139,7 @@ export function AppRotas() {
         path="/confirmar-cadastro"
         element={
           <ComTitulo titulo="Confirmar cadastro">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaConfirmarCadastro />
             </Suspense>
           </ComTitulo>
@@ -148,7 +149,7 @@ export function AppRotas() {
         path="/confirmar-email"
         element={
           <ComTitulo titulo="Confirmar e-mail novo">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaConfirmarEmail />
             </Suspense>
           </ComTitulo>
@@ -158,7 +159,7 @@ export function AppRotas() {
         path="/termos"
         element={
           <ComTitulo titulo="Termos de uso">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaDocumentoLegal tipo="termos" />
             </Suspense>
           </ComTitulo>
@@ -168,7 +169,7 @@ export function AppRotas() {
         path="/privacidade"
         element={
           <ComTitulo titulo="Política de privacidade">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaDocumentoLegal tipo="privacidade" />
             </Suspense>
           </ComTitulo>
@@ -179,7 +180,7 @@ export function AppRotas() {
         path="/escolher-espaco"
         element={
           <ComTitulo titulo="Escolher espaço">
-            <Suspense fallback={<p role="status">Carregando…</p>}>
+            <Suspense fallback={<CarregandoPagina />}>
               <TelaEscolherEspaco />
             </Suspense>
           </ComTitulo>

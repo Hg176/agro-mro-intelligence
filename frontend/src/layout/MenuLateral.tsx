@@ -17,7 +17,8 @@ import { caminhoEscolherEspaco } from "@/sessao/RotaProtegida";
 const ITEM =
   "flex h-11 items-center gap-3 rounded-md px-3 text-corpo-m no-underline transition-colors motion-reduce:transition-none";
 
-const NAV = "flex flex-col overflow-y-auto bg-verde-900 px-esp-16 pt-7 pb-esp-24 text-verde-100";
+const NAV =
+  "rolagem-escura flex flex-col overflow-y-auto bg-verde-900 px-esp-16 pt-7 pb-esp-24 text-verde-100";
 
 /** Marca do topo do menu (folha + Agro MRO INTELLIGENCE). */
 function Marca() {
