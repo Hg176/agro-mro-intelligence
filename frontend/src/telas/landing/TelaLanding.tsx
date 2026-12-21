@@ -1,31 +1,16 @@
 /**
- * Landing comercial (/), F1-18. Base: docs/design/telas/Main.dc.html (aprovada no Figma em
- * 18/11/2026). Hero e "Trilha do seu Estoque" seguem os prints que o Sander mandou em
- * 19/12/2026 (texto do hero, prévia com números fictícios, contagem de métodos e cálculos).
+ * Landing comercial (/), F1-18. Base: HTML de apresentação do Sander (21/12/2026), que
+ * substituiu o Main.dc.html. Do desenho anterior ficou a faixa de ERPs compatíveis.
+ * Os botões levam ao cadastro e ao login reais (no HTML do Sander eram avisos de prévia).
  *
- * Página estática: não chama a API, não calcula nada. Dourado só em testar e assinar.
- * Leis de UX: Hick (um CTA por bloco), Fitts (botões grandes no hero e no preço), Jakob
- * (menu e acordeão no padrão de sites), Conectividade uniforme (3 passos ligados por linha),
- * Von Restorff (plano recomendado), Pico-fim (chamada final com o mesmo CTA).
+ * Página estática: não chama a API, não calcula nada (todos os números são do exemplo).
+ * Dourado só em testar e assinar. Animações suaves (pedido do Hugo, 21/12): entrada do hero,
+ * blocos que sobem ao aparecer, números que contam e a trilha que se desenha; tudo desliga com
+ * "reduzir movimento".
+ * Leis de UX: Hick (um CTA por bloco), Fitts (botões grandes), Jakob (menu e acordeão no
+ * padrão de sites), Conectividade uniforme (jornada ligada por linha), Pico-fim (chamada final).
  */
-import {
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  Cpu,
-  FileCheck,
-  FileSpreadsheet,
-  GraduationCap,
-  History,
-  Leaf,
-  ListOrdered,
-  ScrollText,
-  SlidersHorizontal,
-  TriangleAlert,
-  Upload,
-  Wallet,
-  Gauge,
-} from "lucide-react";
+import { ArrowUpRight, Check, Leaf, Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -33,6 +18,10 @@ import { variantesBotao } from "@/componentes/Botao";
 import { cn } from "@/lib/utils";
 
 import { PreviaVisaoGeral } from "./PreviaVisaoGeral";
+import { Revelar } from "./Revelar";
+import { SecaoGps } from "./SecaoGps";
+import { SecaoJornada } from "./SecaoJornada";
+import { SecaoPerfis } from "./SecaoPerfis";
 import { SecaoTrilha } from "./SecaoTrilha";
 
 const LINK_TESTAR = "/criar-conta";
@@ -134,7 +123,7 @@ function Hero() {
           "relative grid items-center gap-14 pt-10 pb-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pt-14 lg:pb-24",
         )}
       >
-        <div className="min-w-0">
+        <div className="min-w-0 motion-safe:[&>*]:animate-entrada motion-safe:[&>*:nth-child(2)]:[animation-delay:80ms] motion-safe:[&>*:nth-child(3)]:[animation-delay:160ms] motion-safe:[&>*:nth-child(4)]:[animation-delay:220ms] motion-safe:[&>*:nth-child(5)]:[animation-delay:300ms] motion-safe:[&>*:nth-child(6)]:[animation-delay:360ms]">
           <span className="inline-flex items-center gap-2 rounded-pill border border-ouro-300/25 bg-ouro-300/10 px-3 py-1.5 text-rotulo text-ouro-300">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-ouro-300" />
             PLANEJAMENTO DE ESTOQUES MRO
@@ -179,7 +168,9 @@ function Hero() {
             )}
           </ul>
         </div>
-        <PreviaVisaoGeral />
+        <div className="motion-safe:animate-entrada motion-safe:[animation-delay:250ms] motion-safe:[animation-duration:900ms]">
+          <PreviaVisaoGeral />
+        </div>
       </div>
     </header>
   );
@@ -200,21 +191,26 @@ function SecaoErp() {
         Funciona com o sistema que você já usa.
       </h2>
       <p className="m-0 mx-auto mt-3 max-w-[560px] text-corpo-m text-tinta-600">
-        Exporte a planilha do jeito de sempre. A gente reconhece as colunas de cada sistema e lembra
-        o mapeamento para a próxima vez.
+        Exporte as planilhas do seu sistema. Na importação você confere o mapeamento das colunas e a
+        prévia antes de gravar.
       </p>
       <ul className="m-0 mt-12 grid list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-5 p-0 text-left">
-        {ERPS.map((e) => (
-          <li key={e.nome} className="rounded-xl border border-borda bg-creme-100 p-4">
-            <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
-              {e.nome}
-            </div>
-            <div className="mt-4 font-semibold">{e.nome}</div>
-            <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
-            <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-verde-700">
-              <Check aria-hidden="true" className="size-3.5" />
-              Materiais, movimentos e pedidos
-            </div>
+        {ERPS.map((e, i) => (
+          <li key={e.nome}>
+            <Revelar
+              atraso={i * 100}
+              className="h-full rounded-xl border border-borda bg-creme-100 p-4"
+            >
+              <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
+                {e.nome}
+              </div>
+              <div className="mt-4 font-semibold">{e.nome}</div>
+              <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
+              <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-verde-700">
+                <Check aria-hidden="true" className="size-3.5" />
+                Materiais, movimentos e pedidos
+              </div>
+            </Revelar>
           </li>
         ))}
       </ul>
@@ -226,273 +222,12 @@ function SecaoErp() {
   );
 }
 
-const PROBLEMAS = [
-  {
-    icone: Wallet,
-    titulo: "Dinheiro parado na prateleira",
-    texto:
-      "Itens comprados “por garantia” que não saem há meses e ocupam capital que faria falta em outro lugar.",
-  },
-  {
-    icone: TriangleAlert,
-    titulo: "Falta na hora errada",
-    texto:
-      "A peça crítica acaba, a colhedora para e a compra emergencial sai bem mais cara do que manter o item certo.",
-  },
-  {
-    icone: Gauge,
-    titulo: "Mínimo e máximo no chute",
-    texto:
-      "Parâmetros herdados de anos atrás, sem ninguém saber de onde vieram nem se ainda fazem sentido.",
-  },
-] as const;
-
-function SecaoProblema() {
+function ItemLista({ children, claro = false }: { children: ReactNode; claro?: boolean }) {
   return (
-    <section aria-labelledby="problema-t" className="bg-creme-100">
-      <div className={cn(largura, "py-20")}>
-        <p className={rotulo}>O PROBLEMA</p>
-        <h2 id="problema-t" className={cn(tituloSecao, "max-w-[820px]")}>
-          Estoque MRO é dinheiro que não aparece no balanço do jeito certo.
-        </h2>
-        <p className="m-0 mt-3 max-w-[640px] text-corpo-m text-tinta-600">
-          Peça de manutenção não vende, não gira e ninguém lembra que existe. Até o dia em que falta
-          e a máquina para no meio da safra.
-        </p>
-        <ul className="m-0 mt-10 grid list-none gap-5 p-0 md:grid-cols-3">
-          {PROBLEMAS.map(({ icone: Icone, titulo, texto }) => (
-            <li key={titulo} className="rounded-xl border border-borda bg-branco p-6">
-              <span className="grid size-10 place-items-center rounded-lg bg-ouro-100">
-                <Icone aria-hidden="true" className="size-5 text-ouro-700" />
-              </span>
-              <h3 className="m-0 mt-4 text-titulo-s">{titulo}</h3>
-              <p className="m-0 mt-2 text-corpo-s text-tinta-600">{texto}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-const PASSOS = [
-  {
-    icone: Upload,
-    titulo: "Envie 3 planilhas",
-    texto:
-      "Cadastro de materiais, movimentações e pedidos em aberto. Do jeito que o ERP exporta: .xlsx, .xls ou .csv.",
-    nota: "Arraste o arquivo aqui",
-  },
-  {
-    icone: Cpu,
-    titulo: "O motor analisa tudo",
-    texto:
-      "Classifica cada item (ABC, PQR, XYZ), calcula estoque de segurança, ponto de pedido e máximo por vários métodos.",
-    nota: "Classificação e parâmetros por SKU + Local",
-  },
-  {
-    icone: FileSpreadsheet,
-    titulo: "Você decide e aplica",
-    texto:
-      "Compare os cenários, valide com uma justificativa e baixe a planilha pronta para subir no seu ERP.",
-    nota: "Excel pronto para o ERP",
-  },
-] as const;
-
-function SecaoComoFunciona() {
-  return (
-    <section
-      id="como-funciona"
-      aria-labelledby="como-t"
-      className={cn(largura, "scroll-mt-4 py-20")}
-    >
-      <p className={rotulo}>COMO FUNCIONA</p>
-      <h2 id="como-t" className={tituloSecao}>
-        Três passos. O trabalho pesado fica com a gente.
-      </h2>
-      <p className="m-0 mt-3 max-w-[640px] text-corpo-m text-tinta-600">
-        Você não precisa arrumar planilha nem aprender estatística. O sistema reconhece as colunas,
-        entende os formatos e lembra como você fez da última vez.
-      </p>
-      <ol className="relative m-0 mt-12 grid list-none gap-8 p-0 md:grid-cols-3">
-        <span
-          aria-hidden="true"
-          className="absolute top-6 right-[16%] left-[16%] hidden h-0.5 bg-verde-100 md:block"
-        />
-        {PASSOS.map(({ icone: Icone, titulo, texto, nota }, i) => (
-          <li key={titulo} className="relative flex flex-col items-start">
-            <span className="relative grid size-12 place-items-center rounded-full bg-verde-700 font-display text-xl font-bold text-branco md:self-center">
-              {i + 1}
-            </span>
-            <div className="mt-5 w-full rounded-xl border border-borda bg-branco p-6">
-              <h3 className="m-0 flex items-center gap-2 text-titulo-s">
-                <Icone aria-hidden="true" className="size-5 text-verde-700" />
-                {titulo}
-              </h3>
-              <p className="m-0 mt-2 text-corpo-s text-tinta-600">{texto}</p>
-              <p className="m-0 mt-4 rounded-sm border border-dashed border-verde-100 bg-verde-50 px-3 py-2 text-xs font-semibold text-verde-700">
-                {nota}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function SecaoConta() {
-  const numeros = [
-    { rotulo: "ESTOQUE DE SEGURANÇA", valor: "14" },
-    { rotulo: "PONTO DE PEDIDO", valor: "22" },
-    { rotulo: "ESTOQUE MÁXIMO", valor: "40" },
-  ];
-  return (
-    <section aria-labelledby="conta-t" className="bg-verde-900 text-branco">
-      <div className={cn(largura, "grid items-center gap-12 py-20 lg:grid-cols-2")}>
-        <div>
-          <p className="m-0 text-rotulo text-ouro-300">NADA DE CAIXA-PRETA</p>
-          <h2
-            id="conta-t"
-            className="m-0 mt-3 font-display text-[32px] leading-[40px] font-bold tracking-[-0.025em] sm:text-display-l sm:leading-[52px]"
-          >
-            Cada número vem com a conta que gerou ele.
-          </h2>
-          <p className="m-0 mt-4 max-w-[520px] text-corpo-m text-verde-100">
-            Você vê o histórico, a fórmula e os métodos lado a lado. Dá para defender a decisão na
-            reunião com o gerente sem depender de ninguém.
-          </p>
-        </div>
-        <figure
-          aria-label="Exemplo ilustrativo de parâmetros de um material"
-          className="m-0 rounded-xl bg-branco p-5 text-tinta-900"
-        >
-          <div className="flex flex-wrap items-start gap-3">
-            <span className="grid size-8 flex-none place-items-center rounded-[7px] bg-verde-100 text-sm font-semibold text-verde-700">
-              A
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold">Rolamento 6205 2RS · Almoxarifado central</div>
-              <div className="text-xs text-tinta-500">
-                <span className="font-mono">0000 0012 3456</span> · consumo regular · item crítico
-              </div>
-            </div>
-            <span className="rounded-pill bg-status-alerta-bg px-2.5 py-1 text-xs font-semibold text-status-alerta-texto">
-              ▲ Abaixo do PP
-            </span>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {numeros.map((n) => (
-              <div key={n.rotulo} className="rounded-[10px] border border-borda px-3 py-2.5">
-                <div className="text-[9px] leading-3 font-semibold tracking-[0.1em] text-tinta-500">
-                  {n.rotulo}
-                </div>
-                <div className="font-display text-numero-kpi tabular-nums">
-                  {n.valor} <span className="text-corpo-s font-normal text-tinta-500">un</span>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 rounded-[10px] bg-verde-50 px-3.5 py-3 text-corpo-s">
-            <div className="text-[10px] font-semibold tracking-[0.1em] text-verde-700">
-              POR QUE 22?
-            </div>
-            Consumo médio de 0,40 un/dia × prazo de entrega de 20 dias = 8 un, mais 14 un de
-            segurança para atender 95% das vezes (nível de serviço de um item A crítico).
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            {["Motor Agro MRO", "Conservador", "Maior proteção", "Com risco"].map((c, i) => (
-              <span
-                key={c}
-                className={cn(
-                  "rounded-pill border px-2.5 py-1",
-                  i === 0
-                    ? "border-verde-700 bg-verde-700 text-branco"
-                    : "border-borda text-tinta-600",
-                )}
-              >
-                {c}
-              </span>
-            ))}
-          </div>
-          <figcaption className="mt-3 text-right text-[11px] text-tinta-500">
-            Exemplo ilustrativo
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-  );
-}
-
-const RECURSOS = [
-  {
-    icone: SlidersHorizontal,
-    titulo: "Classificação automática",
-    texto:
-      "ABC por consumo, PQR por frequência e XYZ por criticidade. Você sabe o que é importante sem montar tabela dinâmica.",
-  },
-  {
-    icone: ListOrdered,
-    titulo: "Fila do que avaliar primeiro",
-    texto: "Os itens que pedem atenção aparecem no topo, com o motivo escrito em português.",
-  },
-  {
-    icone: History,
-    titulo: "Simule antes de mudar",
-    texto:
-      "Teste outro nível de serviço ou outro prazo e veja o impacto em unidades e em reais antes de aplicar.",
-  },
-  {
-    icone: FileCheck,
-    titulo: "Excel pronto para o ERP",
-    texto:
-      "A decisão validada sai numa planilha no formato de sempre, para subir no SAP, TOTVS ou Senior.",
-  },
-  {
-    icone: ScrollText,
-    titulo: "Histórico de cada decisão",
-    texto: "Quem mudou, quando, com qual base e por quê. Auditoria sem caça a e-mail antigo.",
-  },
-  {
-    icone: GraduationCap,
-    titulo: "Academia incluída",
-    texto:
-      "Aulas curtas sobre os conceitos que a ferramenta usa. Você aprende enquanto usa e cresce na carreira.",
-  },
-] as const;
-
-function SecaoRecursos() {
-  return (
-    <section
-      id="recursos"
-      aria-labelledby="recursos-t"
-      className={cn(largura, "scroll-mt-4 py-20")}
-    >
-      <p className={rotulo}>O QUE VOCÊ RECEBE</p>
-      <h2 id="recursos-t" className={tituloSecao}>
-        Tudo o que você precisa para decidir com segurança.
-      </h2>
-      <ul className="m-0 mt-10 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-        {RECURSOS.map(({ icone: Icone, titulo, texto }) => (
-          <li key={titulo} className="rounded-xl border border-borda bg-branco p-6">
-            <span className="grid size-10 place-items-center rounded-lg bg-verde-50">
-              <Icone aria-hidden="true" className="size-5 text-verde-700" />
-            </span>
-            <h3 className="m-0 mt-4 text-titulo-s">{titulo}</h3>
-            <p className="m-0 mt-2 text-corpo-s text-tinta-600">{texto}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function ItemLista({ children, fora = false }: { children: ReactNode; fora?: boolean }) {
-  return (
-    <li className={cn("flex items-start gap-2.5", fora && "text-tinta-500")}>
+    <li className="flex items-start gap-2.5">
       <Check
         aria-hidden="true"
-        className={cn("mt-1 size-4 flex-none", fora ? "text-tinta-300" : "text-verde-700")}
+        className={cn("mt-1 size-4 flex-none", claro ? "text-ouro-300" : "text-verde-700")}
       />
       <span>{children}</span>
     </li>
@@ -501,69 +236,84 @@ function ItemLista({ children, fora = false }: { children: ReactNode; fora?: boo
 
 function SecaoPreco() {
   return (
-    <section id="preco" aria-labelledby="preco-t" className="scroll-mt-4 bg-creme-100">
+    <section id="preco" aria-labelledby="preco-t" className="scroll-mt-4">
       <div className={cn(largura, "py-20 text-center")}>
-        <p className={rotulo}>PREÇO</p>
-        <h2 id="preco-t" className={tituloSecao}>
-          Um plano. Sem letra miúda.
-        </h2>
-        <p className="m-0 mt-3 text-corpo-m text-tinta-600">
-          Comece de graça com 10 itens. Quando vir valor, assine e libere o estoque inteiro.
-        </p>
-        <div className="mx-auto mt-12 grid max-w-[880px] gap-6 text-left md:grid-cols-2">
-          <div className="flex flex-col rounded-xl border border-borda bg-branco p-7">
-            <p className="m-0 text-rotulo text-tinta-500">DEMONSTRAÇÃO</p>
+        <Revelar>
+          <p className={rotulo}>UMA PROPOSTA SIMPLES</p>
+          <h2 id="preco-t" className={tituloSecao}>
+            Comece pequeno. Amplie quando fizer sentido.
+          </h2>
+          <p className="m-0 mx-auto mt-3 max-w-[560px] text-corpo-m text-tinta-600">
+            Conheça a proposta com 10 posições. Depois, avalie o plano para analisar mais materiais
+            e locais.
+          </p>
+          <p className="m-0 mt-5 inline-block rounded-pill border border-ouro-300 bg-ouro-100 px-3 py-1.5 text-xs text-ouro-700">
+            Condições comerciais sujeitas à confirmação
+          </p>
+        </Revelar>
+        <div className="mx-auto mt-10 grid max-w-[880px] items-end gap-6 text-left md:grid-cols-2">
+          <Revelar className="flex flex-col rounded-xl border border-borda bg-creme-100 p-7">
+            <p className="m-0 text-rotulo text-tinta-600">DEMONSTRAÇÃO</p>
             <p className="m-0 mt-3 font-display text-titulo-pagina">
-              Grátis <span className="text-corpo-m font-normal text-tinta-500">para sempre</span>
+              Grátis{" "}
+              <span className="text-corpo-m font-normal text-tinta-600">proposta de acesso</span>
             </p>
             <p className="m-0 mt-2 text-corpo-s text-tinta-600">
-              Para conhecer a ferramenta com seus próprios itens.
+              Uma forma de conhecer o fluxo antes de ampliar o uso.
             </p>
             <ul className="m-0 mt-6 flex flex-1 list-none flex-col gap-2.5 p-0 text-corpo-s">
-              <ItemLista>Até 10 itens (material + local)</ItemLista>
-              <ItemLista>Classificação e parâmetros completos</ItemLista>
-              <ItemLista>Academia: primeiras aulas</ItemLista>
-              <ItemLista fora>Exportar planilha para o ERP (só no plano)</ItemLista>
+              <ItemLista>Até 10 posições (SKU + Local)</ItemLista>
+              <ItemLista>Análise e comparação de parâmetros</ItemLista>
+              <ItemLista>Conceitos e apoio à interpretação</ItemLista>
             </ul>
             <Link
               to={LINK_TESTAR}
               className={cn(variantesBotao({ variant: "secundario", size: "grande" }), "mt-7")}
             >
-              Testar grátis
+              Conhecer a demonstração
+              <ArrowUpRight aria-hidden="true" />
             </Link>
-          </div>
+          </Revelar>
 
-          <div className="relative flex flex-col rounded-xl border-2 border-ouro-500 bg-branco p-7">
-            <span className="absolute -top-3 right-6 rounded-pill bg-ouro-500 px-3 py-1 text-rotulo text-verde-950">
-              RECOMENDADO
+          <Revelar
+            atraso={150}
+            className="relative flex flex-col rounded-xl bg-verde-900 p-7 text-branco"
+          >
+            <span className="absolute top-6 right-6 rounded-pill bg-ouro-500 px-3 py-1 text-[10px] font-semibold tracking-[0.1em] text-verde-950">
+              PROPOSTA COMERCIAL
             </span>
-            <p className="m-0 text-rotulo text-ouro-700">INTELLIGENCE</p>
-            <p className="m-0 mt-3 font-display text-titulo-pagina">
-              R$ 100 <span className="text-corpo-m font-normal text-tinta-500">/mês</span>
+            <p className="m-0 text-rotulo text-verde-300">INTELLIGENCE</p>
+            <p className="m-0 mt-6 font-display text-[56px] leading-none font-extrabold tracking-[-0.03em]">
+              <span className="align-top text-2xl">R$</span>100{" "}
+              <span className="text-corpo-m font-normal tracking-normal text-verde-100">/ mês</span>
             </p>
-            <p className="m-0 mt-2 text-corpo-s text-tinta-600">
-              Menos do que um rolamento parado na prateleira. Paga no Pix, boleto ou cartão.
+            <p className="m-0 mt-3 text-corpo-s text-verde-100">
+              Valor de referência, ainda sem cobrança ou contratação por esta página.
             </p>
             <ul className="m-0 mt-6 flex flex-1 list-none flex-col gap-2.5 p-0 text-corpo-s">
-              <ItemLista>Até 1.000 itens (material + local)</ItemLista>
-              <ItemLista>Tudo da demonstração, sem limite de recursos</ItemLista>
-              <ItemLista>Simulação, validação e histórico de decisões</ItemLista>
-              <ItemLista>Excel pronto para SAP, TOTVS e Senior</ItemLista>
-              <ItemLista>Academia completa</ItemLista>
-              <ItemLista>Suporte por e-mail em até 1 dia útil</ItemLista>
+              <ItemLista claro>Até 1.000 posições (SKU + Local)</ItemLista>
+              <ItemLista claro>Análise, simulação e validação humana</ItemLista>
+              <ItemLista claro>Histórico de decisões e exportação</ItemLista>
+              <ItemLista claro>Escopo e limites sujeitos à aprovação</ItemLista>
+              <ItemLista claro>Canais de suporte a confirmar</ItemLista>
             </ul>
-            <Link
-              to={LINK_TESTAR}
+            <a
+              href={`mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent("Plano Intelligence")}`}
               className={cn(variantesBotao({ variant: "cta", size: "grande" }), "mt-7")}
             >
-              Assinar por R$ 100/mês
-            </Link>
-            <p className="m-0 mt-3 text-center text-xs text-tinta-600">
-              Cancele quando quiser, direto no sistema. Seus dados continuam disponíveis para
-              leitura.
+              Quero conhecer o plano
+              <ArrowUpRight aria-hidden="true" />
+            </a>
+            <p className="m-0 mt-3 text-center text-xs text-verde-100">
+              Sem pagamento por esta página. Preço, limites, cancelamento e atendimento dependem de
+              aprovação comercial.
             </p>
-          </div>
+          </Revelar>
         </div>
+        <p className="m-0 mx-auto mt-6 max-w-[640px] text-xs text-tinta-600">
+          SKU + Local é uma posição de análise. O mesmo material em dois locais representa duas
+          posições. Os limites acima são propostas comerciais, não certificações de capacidade.
+        </p>
       </div>
     </section>
   );
@@ -572,74 +322,84 @@ function SecaoPreco() {
 const DUVIDAS = [
   {
     q: "Preciso mudar a planilha do meu ERP?",
-    a: "Não. Você envia do jeito que o sistema exporta. A ferramenta reconhece as colunas, aceita vírgula ou ponto, datas em qualquer formato comum, e mostra uma prévia antes de gravar qualquer coisa.",
+    a: "Depende da estrutura exportada. O fluxo começa pela conferência das colunas, formatos e informações necessárias. Se houver dados ausentes ou inconsistentes, eles precisam ser revisados antes de usar os resultados dependentes.",
   },
   {
     q: "Preciso entender de estatística?",
-    a: "Não. Cada número vem com a conta explicada em português, e a Academia ensina os conceitos em aulas curtas, no seu ritmo.",
+    a: "Você não precisa dominar os métodos para começar a consultar. A proposta é mostrar a explicação, os dados e os limites do resultado. A decisão sobre a política de estoque continua exigindo conhecimento da sua operação.",
   },
   {
-    q: "Meus dados ficam seguros?",
-    a: "Seus dados ficam só na sua conta, com conexão segura. Ninguém de fora vê o seu estoque.",
+    q: "Como meus dados são tratados?",
+    a: "Cada conta vê só os próprios dados, com conexão segura. As regras de tratamento, retenção e exclusão estão na política de privacidade e nos termos de uso.",
   },
   {
-    q: "Posso cancelar quando quiser?",
-    a: "Sim. Cancele direto no sistema. Seus dados continuam disponíveis para leitura.",
+    q: "E se meu estoque tiver mais de 1.000 posições?",
+    a: "O volume e o padrão de uso precisam ser avaliados. Não prometemos um limite ilimitado: processamento, concorrência, exportação e custo devem ser medidos antes de definir a oferta para a sua operação.",
+  },
+  {
+    q: "A ferramenta altera meu ERP automaticamente?",
+    a: "Não. Consultar, simular, validar, exportar e aplicar são ações diferentes. A aplicação no ERP depende do processo autorizado pela sua empresa. Integrações automáticas exigem escopo e aprovação próprios.",
+  },
+  {
+    q: "Posso contratar ou cancelar por esta página?",
+    a: "Ainda não. Pagamento, contratação e cancelamento serão liberados somente após a aprovação das condições comerciais e jurídicas.",
   },
 ] as const;
 
 function SecaoDuvidas() {
   const [aberta, setAberta] = useState(0);
   return (
-    <section
-      id="duvidas"
-      aria-labelledby="duvidas-t"
-      className={cn(largura, "grid scroll-mt-4 gap-10 py-20 lg:grid-cols-[1fr_1.4fr]")}
-    >
-      <div>
-        <p className={rotulo}>DÚVIDAS</p>
-        <h2 id="duvidas-t" className={tituloSecao}>
-          Perguntas que todo comprador faz.
-        </h2>
-        <p className="m-0 mt-3 text-corpo-m text-tinta-600">
-          Não achou a sua? Fale com a gente pelo e-mail{" "}
-          <a href={`mailto:${EMAIL_SUPORTE}`} className="font-semibold text-verde-700">
-            {EMAIL_SUPORTE}
-          </a>
-          .
-        </p>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">
-        {DUVIDAS.map((d, i) => {
-          const aberto = aberta === i;
-          const id = `duvida-${i}`;
-          return (
-            <li key={d.q} className="rounded-xl border border-borda bg-branco">
-              <h3 className="m-0">
-                <button
-                  type="button"
-                  aria-expanded={aberto}
-                  aria-controls={id}
-                  onClick={() => setAberta(aberto ? -1 : i)}
-                  className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-xl bg-transparent px-5 py-3 text-left text-[16px] font-semibold text-tinta-900"
+    <section id="duvidas" aria-labelledby="duvidas-t" className="scroll-mt-4 bg-creme-100">
+      <div className={cn(largura, "grid grid-cols-1 gap-10 py-20 lg:grid-cols-[1fr_1.6fr]")}>
+        <Revelar>
+          <p className={rotulo}>DÚVIDAS</p>
+          <h2 id="duvidas-t" className={tituloSecao}>
+            Perguntas que todo comprador faz.
+          </h2>
+          <p className="m-0 mt-3 text-corpo-m text-tinta-600">
+            Da preparação dos arquivos à decisão final.{" "}
+            <a href="#como-funciona" className="font-semibold text-verde-700">
+              Conheça o fluxo.
+            </a>
+          </p>
+        </Revelar>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {DUVIDAS.map((d, i) => {
+            const aberto = aberta === i;
+            const id = `duvida-${i}`;
+            const Icone = aberto ? Minus : Plus;
+            return (
+              <li
+                key={d.q}
+                className={cn(
+                  "rounded-xl border bg-branco transition-colors duration-300 motion-reduce:transition-none",
+                  aberto ? "border-verde-500" : "border-borda",
+                )}
+              >
+                <h3 className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={aberto}
+                    aria-controls={id}
+                    onClick={() => setAberta(aberto ? -1 : i)}
+                    className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-xl bg-transparent px-5 py-3 text-left text-[16px] font-semibold text-tinta-900"
+                  >
+                    {d.q}
+                    <Icone aria-hidden="true" className="size-5 flex-none text-verde-700" />
+                  </button>
+                </h3>
+                <div
+                  id={id}
+                  hidden={!aberto}
+                  className="px-5 pb-5 text-corpo-m text-tinta-600 motion-safe:animate-entrada"
                 >
-                  {d.q}
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={cn(
-                      "size-5 flex-none text-verde-700 transition-transform motion-reduce:transition-none",
-                      aberto && "rotate-180",
-                    )}
-                  />
-                </button>
-              </h3>
-              <div id={id} hidden={!aberto} className="px-5 pb-5 text-corpo-m text-tinta-600">
-                {d.a}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                  {d.a}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -651,24 +411,25 @@ function ChamadaFinal() {
       className="relative overflow-hidden bg-verde-900 text-branco"
     >
       <CurvasDeNivel />
-      <div className={cn(largura, "relative py-20 text-center")}>
-        <p className="m-0 text-rotulo text-ouro-300">COMECE HOJE</p>
+      <Revelar className={cn(largura, "relative py-20 text-center")}>
+        <p className="m-0 text-rotulo text-ouro-300">COMECE PELO QUE IMPORTA</p>
         <h2
           id="final-t"
           className="m-0 mx-auto mt-3 max-w-[760px] font-display text-[32px] leading-[40px] font-bold tracking-[-0.025em] sm:text-display-l sm:leading-[52px]"
         >
-          Descubra quanto do seu estoque está parado.
+          Seu estoque tem uma história. Transforme essa história em decisão.
         </h2>
         <Link
           to={LINK_TESTAR}
           className={cn(variantesBotao({ variant: "cta", size: "grande" }), "mt-8")}
         >
-          Testar grátis com 10 itens
+          Conhecer o Agro MRO Intelligence
+          <ArrowUpRight aria-hidden="true" />
         </Link>
         <p className="m-0 mt-4 text-corpo-s text-verde-100">
-          Sem cartão de crédito · Seus dados ficam só com você
+          Entenda o contexto. Compare as opções. Decida com fundamento.
         </p>
-      </div>
+      </Revelar>
     </section>
   );
 }
@@ -677,7 +438,12 @@ function Rodape() {
   return (
     <footer className="bg-verde-950 text-verde-100">
       <div className={cn(largura, "flex flex-wrap items-center justify-between gap-4 py-8")}>
-        <span className="font-semibold text-branco">Agro MRO Intelligence</span>
+        <span className="flex items-center gap-3 font-semibold text-branco">
+          <span className="grid size-8 place-items-center rounded-lg bg-ouro-500">
+            <Leaf aria-hidden="true" className="size-4 text-verde-950" />
+          </span>
+          Agro MRO Intelligence
+        </span>
         <nav aria-label="Rodapé" className="flex flex-wrap gap-1 text-corpo-s">
           <Link to="/termos" className="px-3 py-2 text-verde-100 no-underline hover:text-branco">
             Termos de uso
@@ -692,18 +458,21 @@ function Rodape() {
             href={`mailto:${EMAIL_SUPORTE}`}
             className="px-3 py-2 text-verde-100 no-underline hover:text-branco"
           >
-            Suporte
+            Contato
           </a>
         </nav>
         <span className="text-corpo-s">© 2026 Agro MRO · Primavera do Leste – MT</span>
       </div>
+      <p className="m-0 bg-ouro-100 px-6 py-2.5 text-center text-xs text-tinta-900">
+        Condições comerciais em validação.
+      </p>
     </footer>
   );
 }
 
 export default function TelaLanding() {
   return (
-    <div className="bg-branco font-sans text-tinta-900">
+    <div className="scroll-smooth bg-branco font-sans text-tinta-900 motion-reduce:scroll-auto">
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-sm focus:bg-branco focus:p-3"
@@ -713,11 +482,10 @@ export default function TelaLanding() {
       <Hero />
       <main id="conteudo">
         <SecaoTrilha />
+        <SecaoPerfis />
+        <SecaoJornada />
+        <SecaoGps />
         <SecaoErp />
-        <SecaoProblema />
-        <SecaoComoFunciona />
-        <SecaoConta />
-        <SecaoRecursos />
         <SecaoPreco />
         <SecaoDuvidas />
         <ChamadaFinal />

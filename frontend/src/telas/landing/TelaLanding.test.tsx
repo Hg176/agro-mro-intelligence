@@ -51,6 +51,30 @@ describe("Landing (/)", () => {
     expect(segunda).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("troca o perfil e a leitura do saldo na mesma posição", async () => {
+    const usuario = userEvent.setup();
+    await abrir();
+    const motor = screen.getByRole("button", { name: "Motor Agro MRO" });
+    const risco = screen.getByRole("button", { name: "Com risco" });
+    expect(motor).toHaveAttribute("aria-pressed", "true");
+    await usuario.click(risco);
+    expect(risco).toHaveAttribute("aria-pressed", "true");
+    expect(motor).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(/fica 2 acima desse limite/)).toBeInTheDocument();
+  });
+
+  it("abre a etapa da jornada e a parada do GPS escolhidas", async () => {
+    const usuario = userEvent.setup();
+    await abrir();
+    await usuario.click(screen.getByRole("button", { name: /Corrija as pendências/ }));
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Entenda o que impede o cálculo" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Como o motor chegou aos números" })).toBeVisible();
+    await usuario.click(screen.getByRole("button", { name: /Ficha por material/ }));
+    expect(screen.getByRole("region", { name: "Ficha por material" })).toBeVisible();
+  });
+
   it("não tem violação séria de acessibilidade", async () => {
     await abrir();
     expect(await violacoesSerias()).toEqual([]);
