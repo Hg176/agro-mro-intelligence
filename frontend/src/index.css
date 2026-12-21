@@ -477,6 +477,66 @@
   ::placeholder {
     color: var(--tinta-300);
   }
+
+  /*
+   * Rolagem (pedido do Hugo, 21/12/2026).
+   * - Âncoras rolam suave (só sem "reduzir movimento"; a regra do fim do arquivo desliga).
+   *   É a rolagem nativa do navegador: nada de sequestrar a roda do mouse.
+   * - Barra de rolagem na paleta: polegar verde-500 (verde-700 no hover) sobre creme-100,
+   *   largura padrão do sistema (barra fina demais é alvo pequeno, lei de Fitts).
+   *   scrollbar-color vale no Chrome 121+ e Firefox; o ::-webkit-scrollbar cobre o Safari.
+   *   Áreas sobre verde-900 (menu lateral) trocam o trilho com .rolagem-escura.
+   */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  html,
+  * {
+    scrollbar-color: var(--verde-500) var(--creme-100);
+  }
+
+  .rolagem-escura,
+  .rolagem-escura * {
+    scrollbar-color: var(--verde-500) var(--verde-900);
+  }
+
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--creme-100);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--verde-500);
+    border: 3px solid var(--creme-100);
+    border-radius: var(--raio-pill);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--verde-700);
+  }
+
+  /*
+   * <details> (Regras e letras, Análise do material) abre e fecha com altura suave onde o
+   * navegador suporta ::details-content + interpolate-size (Chrome 131+); nos outros abre
+   * como antes. Os painéis com [hidden] usam motion-safe:animate-entrada no próprio JSX.
+   */
+  @media (prefers-reduced-motion: no-preference) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+    details::details-content {
+      height: 0;
+      overflow: clip;
+      transition:
+        height 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+        content-visibility 0.3s allow-discrete;
+    }
+    details[open]::details-content {
+      height: auto;
+    }
+  }
 }
 
 /* Reduzir movimento: rede de segurança para qualquer animação que escape do motion-safe:. */

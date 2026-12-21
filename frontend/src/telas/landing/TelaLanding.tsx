@@ -17,6 +17,7 @@ import { Link } from "react-router";
 import { variantesBotao } from "@/componentes/Botao";
 import { cn } from "@/lib/utils";
 
+import { BarraLanding } from "./BarraLanding";
 import { PreviaVisaoGeral } from "./PreviaVisaoGeral";
 import { Revelar } from "./Revelar";
 import { SecaoGps } from "./SecaoGps";
@@ -31,22 +32,6 @@ const largura = "mx-auto max-w-[1280px] px-6 lg:px-20";
 const rotulo = "m-0 text-rotulo text-ouro-700";
 const tituloSecao =
   "m-0 mt-3 font-display text-[32px] leading-[40px] font-bold tracking-[-0.025em] sm:text-display-l sm:leading-[52px]";
-
-function Marca() {
-  return (
-    <a href="#topo" className="flex items-center gap-3 text-branco no-underline">
-      <span className="grid size-10 place-items-center rounded-[11px] bg-ouro-500">
-        <Leaf aria-hidden="true" className="size-5 text-verde-950" />
-      </span>
-      <span className="flex flex-col leading-none">
-        <span className="text-[17px] font-semibold">Agro MRO</span>
-        <span className="mt-1 text-[9px] font-semibold tracking-[0.24em] text-ouro-300">
-          INTELLIGENCE
-        </span>
-      </span>
-    </a>
-  );
-}
 
 function CurvasDeNivel() {
   const linhas = [
@@ -79,48 +64,12 @@ function Hero() {
   return (
     <header className="relative overflow-hidden bg-verde-900 text-branco">
       <CurvasDeNivel />
-      <nav
-        aria-label="Principal"
-        className={cn(largura, "relative flex flex-wrap items-center gap-6 py-5")}
-      >
-        <Marca />
-        <div className="hidden flex-1 justify-center gap-1 lg:flex">
-          {[
-            ["#como-funciona", "Como funciona"],
-            ["#recursos", "O que você recebe"],
-            ["#preco", "Preço"],
-            ["#duvidas", "Dúvidas"],
-          ].map(([href, texto]) => (
-            <a
-              key={href}
-              href={href}
-              className="px-3 py-2.5 text-[14px] text-verde-100 no-underline hover:text-branco"
-            >
-              {texto}
-            </a>
-          ))}
-        </div>
-        <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          <Link
-            to="/entrar"
-            className="inline-flex min-h-11 items-center px-4 text-[14px] font-semibold text-branco no-underline"
-          >
-            Entrar
-          </Link>
-          <Link
-            to={LINK_TESTAR}
-            className={cn(variantesBotao({ variant: "cta" }), "max-sm:hidden")}
-          >
-            Testar grátis
-          </Link>
-        </div>
-      </nav>
 
       <div
         id="topo"
         className={cn(
           largura,
-          "relative grid items-center gap-14 pt-10 pb-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pt-14 lg:pb-24",
+          "relative grid items-center gap-14 pt-28 pb-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:pt-32 lg:pb-24",
         )}
       >
         <div className="min-w-0 motion-safe:[&>*]:animate-entrada motion-safe:[&>*:nth-child(2)]:[animation-delay:80ms] motion-safe:[&>*:nth-child(3)]:[animation-delay:160ms] motion-safe:[&>*:nth-child(4)]:[animation-delay:220ms] motion-safe:[&>*:nth-child(5)]:[animation-delay:300ms] motion-safe:[&>*:nth-child(6)]:[animation-delay:360ms]">
@@ -236,7 +185,7 @@ function ItemLista({ children, claro = false }: { children: ReactNode; claro?: b
 
 function SecaoPreco() {
   return (
-    <section id="preco" aria-labelledby="preco-t" className="scroll-mt-4">
+    <section id="preco" aria-labelledby="preco-t" className="scroll-mt-20">
       <div className={cn(largura, "py-20 text-center")}>
         <Revelar>
           <p className={rotulo}>UMA PROPOSTA SIMPLES</p>
@@ -349,7 +298,7 @@ const DUVIDAS = [
 function SecaoDuvidas() {
   const [aberta, setAberta] = useState(0);
   return (
-    <section id="duvidas" aria-labelledby="duvidas-t" className="scroll-mt-4 bg-creme-100">
+    <section id="duvidas" aria-labelledby="duvidas-t" className="scroll-mt-20 bg-creme-100">
       <div className={cn(largura, "grid grid-cols-1 gap-10 py-20 lg:grid-cols-[1fr_1.6fr]")}>
         <Revelar>
           <p className={rotulo}>DÚVIDAS</p>
@@ -472,13 +421,14 @@ function Rodape() {
 
 export default function TelaLanding() {
   return (
-    <div className="scroll-smooth bg-branco font-sans text-tinta-900 motion-reduce:scroll-auto">
+    <div className="bg-branco font-sans text-tinta-900">
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-sm focus:bg-branco focus:p-3"
       >
         Pular para o conteúdo
       </a>
+      <BarraLanding testar={LINK_TESTAR} />
       <Hero />
       <main id="conteudo">
         <SecaoTrilha />

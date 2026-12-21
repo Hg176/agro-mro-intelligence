@@ -331,7 +331,7 @@ export function SecaoGps() {
   const parada = PARADAS[atual] ?? PARADAS[0]!;
   const Painel = parada.painel;
   return (
-    <section id="recursos" aria-labelledby="gps-t" className="scroll-mt-4 bg-creme-100">
+    <section id="recursos" aria-labelledby="gps-t" className="scroll-mt-20 bg-creme-100">
       <div className="mx-auto max-w-[1280px] px-6 py-20 lg:px-20">
         <Revelar className="grid items-end gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div>

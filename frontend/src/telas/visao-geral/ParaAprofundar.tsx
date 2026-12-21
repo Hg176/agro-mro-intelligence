@@ -1,9 +1,10 @@
 /** "Para aprofundar": 3 seções recolhidas (lei de Hick: o avançado fica guardado). */
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import type { VisaoGeral } from "@/api/tipos";
 import { TRACO, dataHora, periodo } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 function Recolhida({
   titulo,
@@ -16,7 +17,6 @@ function Recolhida({
 }) {
   const [aberta, setAberta] = useState(false);
   const id = useId();
-  const Icone = aberta ? ChevronUp : ChevronDown;
   return (
     <div className="rounded-xl border border-borda bg-branco">
       <button
@@ -30,9 +30,21 @@ function Recolhida({
           <span className="block text-base leading-6 font-semibold text-tinta-900">{titulo}</span>
           <span className="block text-corpo-s text-tinta-500">{resumo}</span>
         </span>
-        <Icone aria-hidden="true" className="size-[18px] text-tinta-600" />
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-[18px] text-tinta-600 motion-safe:transition-transform motion-safe:duration-300",
+            aberta && "rotate-180",
+          )}
+        />
       </button>
-      <div id={id} role="region" aria-label={titulo} hidden={!aberta} className="px-6 pb-5">
+      <div
+        id={id}
+        role="region"
+        aria-label={titulo}
+        hidden={!aberta}
+        className="px-6 pb-5 motion-safe:animate-entrada"
+      >
         {children}
       </div>
     </div>

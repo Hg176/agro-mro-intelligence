@@ -202,7 +202,7 @@ function GraficoTrilha() {
 
 export function SecaoTrilha() {
   return (
-    <section id="trilha-estoque" aria-labelledby="trilha-t" className="scroll-mt-4 bg-creme-100">
+    <section id="trilha-estoque" aria-labelledby="trilha-t" className="scroll-mt-20 bg-creme-100">
       <div className="mx-auto max-w-[1280px] px-6 py-20 lg:px-20">
         <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
           <div className="flex min-w-0 flex-col gap-6">
