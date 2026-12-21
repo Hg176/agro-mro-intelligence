@@ -7,13 +7,7 @@ import { LayoutApp } from "@/layout/LayoutApp";
 import { telasDoMenu } from "@/rotas/mapa";
 import { ComTitulo } from "@/rotas/TituloDaAba";
 import { RotaProtegida } from "@/sessao/RotaProtegida";
-import {
-  EmBreve,
-  EmConstrucao,
-  EmPreparacao,
-  NaoEncontrada,
-  PublicaEmConstrucao,
-} from "@/telas/provisorias";
+import { EmBreve, EmConstrucao, EmPreparacao, NaoEncontrada } from "@/telas/provisorias";
 
 /**
  * Telas do menu já feitas (as outras mostram "Em construção" com o passo). Cada uma é um
@@ -54,6 +48,7 @@ const PASSO: Record<string, string> = {
 };
 
 /** Análise do material: arquivo próprio no build (Recharts só carrega aqui). */
+const TelaLanding = lazy(() => import("@/telas/landing/TelaLanding"));
 const TelaEntrar = lazy(() => import("@/telas/entrar/TelaEntrar"));
 const TelaEscolherEspaco = lazy(() => import("@/telas/escolher-espaco/TelaEscolherEspaco"));
 const TelaEsqueciSenha = lazy(() => import("@/telas/conta/TelaEsqueciSenha"));
@@ -90,8 +85,10 @@ export function AppRotas() {
       <Route
         path="/"
         element={
-          <ComTitulo titulo="Inteligência para materiais">
-            <PublicaEmConstrucao titulo="Agro MRO Intelligence" passo="F1-18" />
+          <ComTitulo titulo="Planejamento de estoques MRO">
+            <Suspense fallback={<p role="status">Carregando…</p>}>
+              <TelaLanding />
+            </Suspense>
           </ComTitulo>
         }
       />

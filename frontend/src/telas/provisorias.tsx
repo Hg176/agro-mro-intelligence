@@ -104,21 +104,3 @@ export function NaoEncontrada({ dentroDoApp }: { dentroDoApp: boolean }) {
     </main>
   );
 }
-
-/** Página pública provisória (landing e entrar), fora da casca do app. */
-export function PublicaEmConstrucao({ titulo, passo }: { titulo: string; passo: string }) {
-  return (
-    <main
-      id="conteudo"
-      className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-7 p-esp-24"
-    >
-      <EmConstrucao titulo={titulo} passo={passo} />
-      <Link
-        to="/app/visao-geral"
-        className="inline-flex min-h-11 items-center self-start font-semibold text-verde-700"
-      >
-        Abrir o app →
-      </Link>
-    </main>
-  );
-}
