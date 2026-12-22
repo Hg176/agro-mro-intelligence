@@ -170,11 +170,11 @@ function SecaoErp() {
           <li key={e.nome}>
             <Revelar atraso={i * 100} className="h-full">
               {/* Logos sempre coloridos. Hover discreto (Hugo, 22/12): cartão sobe 2 px, fica
-                  branco com sombra suave e borda esverdeada; logo cresce 4%. Wrapper próprio
+                  branco com sombra suave e borda esverdeada; logo cresce 4%; cursor de mãozinha (pedido do Hugo). Wrapper próprio
                   porque o Revelar tem transition-delay. */}
               <div
                 className={cn(
-                  "group h-full rounded-xl border border-borda bg-creme-100 p-4",
+                  "group h-full cursor-pointer rounded-xl border border-borda bg-creme-100 p-4",
                   "transition-[transform,border-color,box-shadow,background-color] duration-300 ease-out",
                   "hover:-translate-y-0.5 hover:border-verde-700/25 hover:bg-branco",
                   "hover:shadow-[0_1px_2px_rgba(0,13,8,0.04),0_12px_28px_-12px_rgba(0,13,8,0.18)]",
