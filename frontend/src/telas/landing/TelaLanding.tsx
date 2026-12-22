@@ -131,7 +131,7 @@ function Hero() {
 
 /**
  * Logos só para indicar de quais sistemas a importação aceita planilhas exportadas (uso
- * nominativo; sem parceria). Em cinza; cor ao passar o mouse. Arquivos em ./logos, servidos
+ * nominativo; sem parceria). Sempre coloridos. Arquivos em ./logos, servidos
  * pelo próprio site (a CSP só aceita imagens de 'self'). Créditos de licença no rodapé da faixa.
  */
 type Erp = {
@@ -169,13 +169,15 @@ function SecaoErp() {
         {ERPS.map((e, i) => (
           <li key={e.nome}>
             <Revelar atraso={i * 100} className="h-full">
-              {/* Hover suave (pedido do Hugo, 22/12): cartão sobe 4 px, borda esverdeia, logo
-                  cresce 6% e ganha cor. Wrapper próprio porque o Revelar tem transition-delay. */}
+              {/* Logos sempre coloridos. Hover discreto (Hugo, 22/12): cartão sobe 2 px, fica
+                  branco com sombra suave e borda esverdeada; logo cresce 4%. Wrapper próprio
+                  porque o Revelar tem transition-delay. */}
               <div
                 className={cn(
                   "group h-full rounded-xl border border-borda bg-creme-100 p-4",
-                  "transition-[transform,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                  "hover:-translate-y-1 hover:border-verde-700/30",
+                  "transition-[transform,border-color,box-shadow,background-color] duration-300 ease-out",
+                  "hover:-translate-y-0.5 hover:border-verde-700/25 hover:bg-branco",
+                  "hover:shadow-[0_1px_2px_rgba(0,13,8,0.04),0_12px_28px_-12px_rgba(0,13,8,0.18)]",
                   "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
                 )}
               >
@@ -187,9 +189,8 @@ function SecaoErp() {
                       loading="lazy"
                       decoding="async"
                       className={cn(
-                        "w-auto max-w-[70%] object-contain opacity-70 grayscale",
-                        "transition-[filter,opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                        "group-hover:scale-[1.06] group-hover:opacity-100 group-hover:grayscale-0",
+                        "w-auto max-w-[70%] object-contain",
+                        "transition-transform duration-300 ease-out group-hover:scale-[1.04]",
                         "motion-reduce:transition-none motion-reduce:group-hover:scale-100",
                         e.alturaLogo ?? "h-10",
                       )}
