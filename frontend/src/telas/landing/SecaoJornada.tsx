@@ -18,6 +18,7 @@ import { useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { BarraTempo, useAutoAvanco } from "./AutoAvanco";
 import { Revelar } from "./Revelar";
 
 function LinhaExemplo({ titulo, nota }: { titulo: string; nota: string }) {
@@ -178,6 +179,7 @@ const ETAPAS: Etapa[] = [
 
 export function SecaoJornada() {
   const [atual, setAtual] = useState(0);
+  const { marcarArea, marcarPainel, ...auto } = useAutoAvanco(atual, ETAPAS.length, setAtual);
   const etapa = ETAPAS[atual] ?? ETAPAS[0]!;
   return (
     <section
@@ -201,90 +203,103 @@ export function SecaoJornada() {
         </p>
       </Revelar>
 
-      <Revelar atraso={100} className="mt-10 rounded-xl bg-verde-900 px-6 pt-5 text-branco">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-verde-300">
-          <span className="flex items-center gap-2 font-semibold tracking-[0.13em]">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-ouro-300" />
-            SUA JORNADA DE PLANEJAMENTO
-          </span>
-          <span>Selecione uma etapa</span>
-        </div>
-        <ol className="relative m-0 mt-6 grid list-none gap-2 p-0 md:grid-cols-5 md:gap-4">
-          <span
-            aria-hidden="true"
-            className="absolute top-[22px] right-[10%] left-[10%] hidden border-t border-dashed border-verde-300/40 md:block"
-          />
-          {ETAPAS.map((e, i) => {
-            const ativa = i === atual;
-            const Icone = e.icone;
-            return (
-              <li key={e.titulo} className="relative">
-                <button
-                  type="button"
-                  aria-expanded={ativa}
-                  aria-controls="jornada-detalhe"
-                  onClick={() => setAtual(i)}
-                  className="group flex w-full cursor-pointer items-start gap-4 rounded-lg bg-transparent p-2 text-left text-branco md:flex-col md:gap-0 md:pb-5"
-                >
-                  <span
-                    className={cn(
-                      "grid size-11 flex-none place-items-center rounded-lg border text-xs font-semibold transition-all duration-300 motion-reduce:transition-none md:mb-4",
-                      ativa
-                        ? "scale-105 border-ouro-300 bg-ouro-300 text-verde-950"
-                        : "border-verde-300/60 bg-verde-800 group-hover:border-ouro-300/70",
-                    )}
+      <div ref={marcarArea}>
+        <Revelar atraso={100} className="mt-10 rounded-xl bg-verde-900 px-6 pt-5 text-branco">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-verde-300">
+            <span className="flex items-center gap-2 font-semibold tracking-[0.13em]">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-ouro-300" />
+              SUA JORNADA DE PLANEJAMENTO
+            </span>
+            <span>Selecione uma etapa</span>
+          </div>
+          <ol className="relative m-0 mt-6 grid list-none gap-2 p-0 md:grid-cols-5 md:gap-4">
+            <span
+              aria-hidden="true"
+              className="absolute top-[22px] right-[10%] left-[10%] hidden border-t border-dashed border-verde-300/40 md:block"
+            />
+            {ETAPAS.map((e, i) => {
+              const ativa = i === atual;
+              const Icone = e.icone;
+              return (
+                <li key={e.titulo} className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={ativa}
+                    aria-controls="jornada-detalhe"
+                    onClick={() => auto.escolher(i)}
+                    className="group relative flex w-full cursor-pointer items-start gap-4 rounded-lg bg-transparent p-2 text-left text-branco md:flex-col md:gap-0 md:pb-5"
                   >
-                    {ativa ? <Icone aria-hidden="true" className="size-[18px]" /> : `0${i + 1}`}
-                  </span>
-                  <span>
                     <span
                       className={cn(
-                        "block text-[14px] leading-5 font-semibold transition-colors",
-                        ativa && "text-ouro-300",
+                        "grid size-11 flex-none place-items-center rounded-lg border text-xs font-semibold transition-all duration-300 motion-reduce:transition-none md:mb-4",
+                        ativa
+                          ? "scale-105 border-ouro-300 bg-ouro-300 text-verde-950"
+                          : "border-verde-300/60 bg-verde-800 group-hover:border-ouro-300/70",
                       )}
                     >
-                      {e.titulo}
+                      {ativa ? <Icone aria-hidden="true" className="size-[18px]" /> : `0${i + 1}`}
                     </span>
-                    <span className="mt-1.5 block max-w-[200px] text-xs leading-[18px] text-verde-100/80">
-                      {e.resumo}
+                    <span>
+                      <span
+                        className={cn(
+                          "block text-[14px] leading-5 font-semibold transition-colors",
+                          ativa && "text-ouro-300",
+                        )}
+                      >
+                        {e.titulo}
+                      </span>
+                      <span className="mt-1.5 block max-w-[200px] text-xs leading-[18px] text-verde-100/80">
+                        {e.resumo}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-verde-800 py-4 text-xs text-verde-100">
-          <span className="flex items-center gap-3">
-            <span className="grid size-8 place-items-center rounded-full border border-verde-300/40">
-              <Sparkles aria-hidden="true" className="size-4 text-ouro-300" />
+                    {ativa && auto.ligado && (
+                      <BarraTempo
+                        key={atual}
+                        duracaoMs={auto.duracaoMs}
+                        rodando={auto.rodando}
+                        aoTerminar={auto.avancar}
+                        cor="bg-ouro-300"
+                        className="inset-x-2 bottom-1 h-0.5 bg-verde-800"
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-verde-800 py-4 text-xs text-verde-100">
+            <span className="flex items-center gap-3">
+              <span className="grid size-8 place-items-center rounded-full border border-verde-300/40">
+                <Sparkles aria-hidden="true" className="size-4 text-ouro-300" />
+              </span>
+              <span>
+                <b className="block font-semibold text-branco">Assistente de análise</b>
+                Conceito de apoio por IA
+              </span>
             </span>
-            <span>
-              <b className="block font-semibold text-branco">Assistente de análise</b>
-              Conceito de apoio por IA
-            </span>
-          </span>
-          <span>Contexto para entender. Critério para decidir.</span>
-        </div>
-      </Revelar>
+            <span>Contexto para entender. Critério para decidir.</span>
+          </div>
+        </Revelar>
 
-      <div
-        id="jornada-detalhe"
-        key={atual}
-        className="mt-4 grid gap-6 rounded-xl border border-borda bg-creme-100 p-6 motion-safe:animate-entrada md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
-      >
-        <div>
-          <p className="m-0 text-[11px] font-semibold tracking-[0.1em] text-ouro-700">
-            ETAPA 0{atual + 1} · ORIENTAÇÃO
-          </p>
-          <h3 className="m-0 mt-2 font-display text-titulo-s font-bold">{etapa.orientacao}</h3>
-          <p className="m-0 mt-2 text-corpo-s text-tinta-600">{etapa.texto}</p>
-          <p className="m-0 mt-3 flex items-center gap-2 text-corpo-s font-semibold text-verde-800">
-            <Check aria-hidden="true" className="size-4 text-verde-700" />
-            {etapa.conferir}
-          </p>
+        <div
+          id="jornada-detalhe"
+          ref={marcarPainel}
+          key={atual}
+          className="mt-4 grid gap-6 rounded-xl border border-borda bg-creme-100 p-6 motion-safe:animate-entrada md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+        >
+          <div>
+            <p className="m-0 text-[11px] font-semibold tracking-[0.1em] text-ouro-700">
+              ETAPA 0{atual + 1} · ORIENTAÇÃO
+            </p>
+            <h3 className="m-0 mt-2 font-display text-titulo-s font-bold">{etapa.orientacao}</h3>
+            <p className="m-0 mt-2 text-corpo-s text-tinta-600">{etapa.texto}</p>
+            <p className="m-0 mt-3 flex items-center gap-2 text-corpo-s font-semibold text-verde-800">
+              <Check aria-hidden="true" className="size-4 text-verde-700" />
+              {etapa.conferir}
+            </p>
+          </div>
+          <div>{etapa.exemplo}</div>
         </div>
-        <div>{etapa.exemplo}</div>
       </div>
       <p className="m-0 mt-3 text-[11px] leading-4 text-tinta-600">
         Demonstração interativa com orientações e dados ilustrativos. O assistente desta prévia não

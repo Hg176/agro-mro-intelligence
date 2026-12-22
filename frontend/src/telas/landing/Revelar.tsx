@@ -51,7 +51,7 @@ export function Revelar({
       ref={ref}
       style={atraso ? { transitionDelay: `${atraso}ms` } : undefined}
       className={cn(
-        "transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none",
+        "transition-[opacity,translate] duration-700 ease-out motion-reduce:transition-none",
         visivel ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
         className,
       )}

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
 import { renderizarApp } from "../../../tests/utils/renderizar";
+import { tempoDeLeitura } from "./AutoAvanco";
 
 async function abrir() {
   const r = renderizarApp("/", { pagina: "?sessao=deslogado" });
@@ -70,9 +71,27 @@ describe("Landing (/)", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "Entenda o que impede o cálculo" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Como o motor chegou aos números" })).toBeVisible();
+    // O GPS começa no 01 (passa sozinho até o primeiro clique).
+    expect(screen.getByRole("region", { name: "Catálogo de imagens" })).toBeVisible();
     await usuario.click(screen.getByRole("button", { name: /Ficha por material/ }));
     expect(screen.getByRole("region", { name: "Ficha por material" })).toBeVisible();
+  });
+
+  it("cartão de ERP abre a dúvida sobre a planilha do ERP", async () => {
+    const usuario = userEvent.setup();
+    await abrir();
+    const duvida = screen.getByRole("button", { name: "Preciso mudar a planilha do meu ERP?" });
+    await usuario.click(duvida);
+    expect(duvida).toHaveAttribute("aria-expanded", "false");
+    await usuario.click(screen.getByRole("link", { name: /^TOTVS: ver a dúvida/ }));
+    expect(duvida).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("tempo de leitura dos cartões fica entre 6 s e 20 s", () => {
+    expect(tempoDeLeitura("")).toBe(6000);
+    // 46 palavras a 230/min = 12 s + 1,5 s para olhar o exemplo.
+    expect(tempoDeLeitura(Array(46).fill("palavra").join(" "))).toBe(13500);
+    expect(tempoDeLeitura(Array(500).fill("palavra").join(" "))).toBe(20000);
   });
 
   it("barra some ao rolar para baixo, volta ao subir, e o menu do celular abre", async () => {

@@ -23,6 +23,7 @@ import { Link } from "react-router";
 import { variantesBotao } from "@/componentes/Botao";
 import { cn } from "@/lib/utils";
 
+import { BarraTempo, useAutoAvanco } from "./AutoAvanco";
 import { NumeroAoAparecer, Revelar } from "./Revelar";
 
 const LINK_TESTAR = "/criar-conta";
@@ -327,7 +328,9 @@ const PARADAS: Parada[] = [
 ];
 
 export function SecaoGps() {
-  const [atual, setAtual] = useState(PARADAS.length - 1);
+  // Começa no 01 e passa sozinho (AutoAvanco) até o visitante clicar em um ponto.
+  const [atual, setAtual] = useState(0);
+  const { marcarArea, marcarPainel, ...auto } = useAutoAvanco(atual, PARADAS.length, setAtual);
   const parada = PARADAS[atual] ?? PARADAS[0]!;
   const Painel = parada.painel;
   return (
@@ -353,7 +356,10 @@ export function SecaoGps() {
           </div>
         </Revelar>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
+        <div
+          ref={marcarArea}
+          className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]"
+        >
           <Revelar atraso={100}>
             <p className="m-0 mb-3 text-[11px] font-semibold tracking-[0.12em] text-tinta-600">
               ESCOLHA O PRÓXIMO PONTO
@@ -372,9 +378,9 @@ export function SecaoGps() {
                       type="button"
                       aria-expanded={ativa}
                       aria-controls="gps-painel"
-                      onClick={() => setAtual(i)}
+                      onClick={() => auto.escolher(i)}
                       className={cn(
-                        "flex w-full cursor-pointer items-center gap-4 rounded-xl border px-2 py-2 text-left transition-colors duration-300 motion-reduce:transition-none",
+                        "relative flex w-full cursor-pointer items-center gap-4 rounded-xl border px-2 py-2 text-left transition-colors duration-300 motion-reduce:transition-none",
                         ativa
                           ? "border-borda bg-branco"
                           : "border-transparent bg-transparent hover:bg-branco/60",
@@ -404,6 +410,15 @@ export function SecaoGps() {
                       >
                         0{i + 1}
                       </span>
+                      {ativa && auto.ligado && (
+                        <BarraTempo
+                          key={atual}
+                          duracaoMs={auto.duracaoMs}
+                          rodando={auto.rodando}
+                          aoTerminar={auto.avancar}
+                          className="inset-x-3 bottom-1 h-0.5 bg-verde-100"
+                        />
+                      )}
                     </button>
                   </li>
                 );
@@ -424,6 +439,7 @@ export function SecaoGps() {
             </div>
             <div
               id="gps-painel"
+              ref={marcarPainel}
               key={atual}
               role="region"
               aria-label={parada.titulo}
