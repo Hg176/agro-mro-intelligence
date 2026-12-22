@@ -24,6 +24,8 @@ import { SecaoGps } from "./SecaoGps";
 import { SecaoJornada } from "./SecaoJornada";
 import { SecaoPerfis } from "./SecaoPerfis";
 import { SecaoTrilha } from "./SecaoTrilha";
+import logoExcel from "./logos/excel.svg";
+import logoSap from "./logos/sap.svg";
 
 const LINK_TESTAR = "/criar-conta";
 const EMAIL_SUPORTE = "comercial@agromro.com";
@@ -125,12 +127,25 @@ function Hero() {
   );
 }
 
-const ERPS = [
-  { nome: "SAP", detalhe: "SAP ECC e S/4HANA" },
+/**
+ * Logos só para indicar de quais sistemas a importação aceita planilhas exportadas (uso
+ * nominativo; sem parceria). Em cinza; cor ao passar o mouse. Arquivos em ./logos, servidos
+ * pelo próprio site (a CSP só aceita imagens de 'self'). Créditos de licença no rodapé da faixa.
+ */
+type Erp = {
+  nome: string;
+  detalhe: string;
+  logo?: string;
+  /** Altura do logo dentro da caixa de 88 px (cada marca tem proporção diferente). */
+  alturaLogo?: string;
+};
+
+const ERPS: readonly Erp[] = [
+  { nome: "SAP", detalhe: "SAP ECC e S/4HANA", logo: logoSap, alturaLogo: "h-11" },
   { nome: "TOTVS", detalhe: "Protheus, Datasul e RM" },
   { nome: "Senior", detalhe: "Gestão Empresarial (ERP Senior)" },
-  { nome: "Excel / CSV", detalhe: "Qualquer outro sistema" },
-] as const;
+  { nome: "Excel / CSV", detalhe: "Qualquer outro sistema", logo: logoExcel, alturaLogo: "h-12" },
+];
 
 function SecaoErp() {
   return (
@@ -140,18 +155,32 @@ function SecaoErp() {
         Funciona com o sistema que você já usa.
       </h2>
       <p className="m-0 mx-auto mt-3 max-w-[560px] text-corpo-m text-tinta-600">
-        Exporte as planilhas do seu sistema. Na importação você confere o mapeamento das colunas e a
-        prévia antes de gravar.
+        Importa as planilhas exportadas do seu sistema. Na importação você confere o mapeamento das
+        colunas e a prévia antes de gravar.
       </p>
       <ul className="m-0 mt-12 grid list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-5 p-0 text-left">
         {ERPS.map((e, i) => (
           <li key={e.nome}>
             <Revelar
               atraso={i * 100}
-              className="h-full rounded-xl border border-borda bg-creme-100 p-4"
+              className="group h-full rounded-xl border border-borda bg-creme-100 p-4"
             >
               <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
-                {e.nome}
+                {e.logo ? (
+                  <img
+                    src={e.logo}
+                    alt={`Logotipo ${e.nome}`}
+                    loading="lazy"
+                    decoding="async"
+                    className={cn(
+                      "w-auto max-w-[70%] object-contain opacity-70 grayscale transition duration-300",
+                      "group-hover:opacity-100 group-hover:grayscale-0 motion-reduce:transition-none",
+                      e.alturaLogo ?? "h-10",
+                    )}
+                  />
+                ) : (
+                  e.nome
+                )}
               </div>
               <div className="mt-4 font-semibold">{e.nome}</div>
               <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
@@ -166,6 +195,10 @@ function SecaoErp() {
       <p className="m-0 mt-6 text-corpo-s text-tinta-600">
         <b className="font-semibold text-tinta-900">Usa outro ERP?</b> Se ele exporta Excel (.xlsx,
         .xls) ou CSV, funciona.
+      </p>
+      <p className="m-0 mx-auto mt-4 max-w-[640px] text-xs text-tinta-600">
+        As marcas pertencem aos seus donos e aparecem só para indicar de quais sistemas o Agro MRO
+        importa planilhas. Não há parceria nem integração automática.
       </p>
     </section>
   );
