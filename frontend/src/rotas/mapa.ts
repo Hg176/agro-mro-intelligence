@@ -130,7 +130,7 @@ const TODAS: TelaDoMenu[] = [
     grupo: "Regras do cálculo",
     icone: ShieldAlert,
     palavras: "alertas encaminhamentos",
-    emBreve: true,
+    emBreve: false,
     recurso: null,
   },
   {

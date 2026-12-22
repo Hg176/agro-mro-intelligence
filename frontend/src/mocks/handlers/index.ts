@@ -4,6 +4,7 @@ import { handlersAnaliseMaterial } from "./analiseMaterial";
 import { handlersArmazenamento } from "./armazenamento";
 import { handlersBusca } from "./busca";
 import { handlersCadastros } from "./cadastros";
+import { handlersCasosControle } from "./casosControle";
 import { handlersConta } from "./conta";
 import { handlersFichaMaterial } from "./fichaMaterial";
 import { handlersImportacao } from "./importacao";
@@ -35,6 +36,7 @@ export const handlers = [
   ...handlersRegras,
   ...handlersSaudeDados,
   ...handlersNivelServico,
+  ...handlersCasosControle,
   ...handlersAnaliseMaterial,
   ...handlersFichaMaterial,
   ...handlersArmazenamento,

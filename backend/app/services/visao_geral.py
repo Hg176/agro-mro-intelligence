@@ -51,7 +51,7 @@ from app.services import fila_calculo, saude_dados
 from app.services.analise_material import MOTIVO_TEXTO, _dec, _disponivel, carregar_populacao, numero
 from app.services.imagens_material import para_api
 from app.services.importacao import agora, iso_utc
-from app.services.leitura_posicoes import LeituraPosicao, ler_posicao
+from app.services.leitura_posicoes import CASOS, LeituraPosicao, ler_posicao
 
 LOG = logging.getLogger("agro_mro.visao_geral")
 TRAVA_VISAO_GERAL = 7102
@@ -82,8 +82,9 @@ MOTIVOS = {
 SEM_DADOS = "Nenhum dado importado ainda"
 # Formato do conteúdo guardado no cache. Conteúdo de outro formato é recalculado (a 2 trouxe
 # "posicoes", a base de Materiais e da busca; a 3 trouxe "resumo" e as classes por posição na
-# tabela posicao_classes, que a ficha e a análise leem; a 4 trouxe "saude", da tela Saúde dos dados).
-FORMATO = 4
+# tabela posicao_classes, que a ficha e a análise leem; a 4 trouxe "saude", da tela Saúde dos dados;
+# a 5 trouxe resumo["casos"], as contagens por alerta da tela Casos de controle).
+FORMATO = 5
 # Partes do conteúdo (cada tela lê só as que usa: o conteúdo inteiro passa de 10 MB num espaço
 # de 15 mil posições, e ler tudo a cada tela custava segundos na VPS).
 PARTES = ("visao", "linhas", "posicoes", "resumo", "saude", "calculado_em")
@@ -386,8 +387,9 @@ def ler_posicoes(pop) -> list[LeituraPosicao]:
 
 
 def resumo(posicoes: list[dict[str, Any]]) -> dict[str, Any]:
-    """O pouco que Regras e letras, Nível de serviço e Planejamento usam da leitura, contado uma
-    vez no cálculo (antes cada tela relia as 15 mil posições a cada abertura)."""
+    """O pouco que Regras e letras, Nível de serviço, Planejamento e Casos de controle usam da
+    leitura, contado uma vez no cálculo (antes cada tela relia as 15 mil posições a cada abertura).
+    ``casos``: por alerta AM, [posições com o alerta ativo, posições em que ele foi avaliado]."""
     abc = Counter(r["posicao"]["abc"] for r in posicoes if r["posicao"].get("abc") is not None)
     pqr = Counter(r["pqr"] for r in posicoes if r.get("pqr") is not None)
     pqr_abc = Counter(f"{r['pqr']}{r['posicao']['abc']}" for r in posicoes
@@ -395,6 +397,8 @@ def resumo(posicoes: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "posicoes": len(posicoes),
         "alertas": sum(len(r["sinais"]) for r in posicoes),
+        "casos": {am: [sum(am in r["sinais"] for r in posicoes), sum(am in r["avaliados"] for r in posicoes)]
+                  for am in CASOS},
         "abc": dict(sorted(abc.items())),
         "pqr": dict(sorted(pqr.items())),
         "pqr_abc": dict(sorted(pqr_abc.items())),

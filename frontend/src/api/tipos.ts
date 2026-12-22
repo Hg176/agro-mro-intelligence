@@ -1505,3 +1505,42 @@ export type SaudeDaPosicao = {
   causas: CausaSaude[];
   abc_travada: boolean;
 };
+
+/* ------------------------------------------------------------------------------------------
+ * Casos de controle (GET/PUT/DELETE /api/v1/casos-controle)
+ * ---------------------------------------------------------------------------------------- */
+
+/** Gravidade fixa de cada alerta (regras Agro MRO; o cliente não muda). */
+export type GravidadeCaso = "critico" | "alto" | "moderado" | "baixo" | "informativo";
+
+export type CasoControle = {
+  /** Código estável do alerta: AM-EST-001, AM-REP-001… */
+  codigo: string;
+  gravidade: GravidadeCaso;
+  nome: string;
+  descricao: string;
+  /** Ação padrão Agro MRO (para "voltar ao padrão" e para comparar com o rascunho). */
+  acao_padrao: string;
+  /** Ação que vale no espaço (a do cliente, ou a padrão). */
+  acao: string;
+  observacao: string | null;
+  origem: "padrao" | "cliente";
+  /** Quando o cliente mudou (UTC, ISO). null = padrão. */
+  alterado_em: DataHoraIso | null;
+  /** Sinal da Visão geral (para o link de Materiais); null = alerta sem sinal na Visão geral. */
+  sinal: CodigoSinal | null;
+  filtro: FiltroMateriais | null;
+  /** Posições com o alerta ativo; null = não dá para contar (motivo). */
+  posicoes: number | null;
+  motivo: string | null;
+};
+
+export type CasosControle = {
+  casos: CasoControle[];
+  /** Posições da leitura atual; null enquanto ela é calculada. */
+  posicoes: number | null;
+  /** Alertas com ao menos uma posição; null enquanto calcula. */
+  casos_com_posicoes: number | null;
+  /** Alertas com ação ou observação do cliente. */
+  personalizados: number;
+};
