@@ -12,6 +12,7 @@ import { chaves } from "@/api/chaves";
 import { criarMaterial, listarMateriais, type ParametrosMateriais } from "@/api/materiais";
 import { obterImpacto, obterNivelServico, obterPreviaAdocao } from "@/api/nivelServico";
 import { obterPlanejamento } from "@/api/planejamento";
+import { obterPlano } from "@/api/plano";
 import { obterRegras } from "@/api/regras";
 import { obterSaudeDados } from "@/api/saudeDados";
 import { obterOpcoesEntrar, obterSessao } from "@/api/sessao";
@@ -31,6 +32,11 @@ export function useConsultaSessao() {
 /** GET /conta (tela Minha conta). */
 export function useConta() {
   return useQuery({ queryKey: chaves.conta, queryFn: ({ signal }) => obterConta(signal) });
+}
+
+/** GET /plano (tela Seu plano). */
+export function usePlano() {
+  return useQuery({ queryKey: chaves.plano, queryFn: ({ signal }) => obterPlano(signal) });
 }
 
 /** GET /sessao/opcoes (tela Entrar). Falhou: trata como tudo desligado (só e-mail e senha). */

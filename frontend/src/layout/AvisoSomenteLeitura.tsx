@@ -1,5 +1,5 @@
 import { LockKeyhole } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { useSessao } from "@/sessao/contexto";
 
@@ -9,7 +9,9 @@ import { useSessao } from "@/sessao/contexto";
  */
 export function AvisoSomenteLeitura() {
   const { plano } = useSessao();
-  if (plano.estado !== "somente_leitura") return null;
+  const { pathname } = useLocation();
+  // Na própria tela Seu plano o aviso é o da tela (com o que fica parado); não repete aqui.
+  if (plano.estado !== "somente_leitura" || pathname === "/app/plano") return null;
 
   return (
     <section
@@ -21,7 +23,7 @@ export function AvisoSomenteLeitura() {
       </span>
       <div className="min-w-0 flex-[1_1_420px]">
         <h2 id="aviso-leitura-titulo" className="text-titulo-s text-status-ruptura-texto">
-          Seu espaço está em somente leitura
+          Sua conta está em somente leitura
         </h2>
         <p className="mt-1 text-corpo-m text-tinta-900">
           Você continua vendo tudo, mas algumas ações ficam paradas até o pagamento.

@@ -137,7 +137,7 @@ describe("sessão", () => {
 
   it("somente leitura mostra o aviso na casca com link para o plano", async () => {
     renderizarApp("/app/visao-geral", { pagina: "?plano=somente_leitura" });
-    const aviso = await screen.findByRole("region", { name: "Seu espaço está em somente leitura" });
+    const aviso = await screen.findByRole("region", { name: "Sua conta está em somente leitura" });
     expect(within(aviso).getByRole("link", { name: "Pagar e liberar →" })).toHaveAttribute(
       "href",
       "/app/plano",
@@ -147,6 +147,6 @@ describe("sessão", () => {
   it("plano ativo não mostra o aviso de somente leitura", async () => {
     renderizarApp("/app/visao-geral");
     await screen.findByRole("navigation", { name: "Menu do sistema" });
-    expect(screen.queryByText("Seu espaço está em somente leitura")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sua conta está em somente leitura")).not.toBeInTheDocument();
   });
 });

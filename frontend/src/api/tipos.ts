@@ -180,19 +180,39 @@ export type ConclusaoTmer =
 /** Plano (Planos*.dc.html). Em somente leitura a tela não tem frase (conclusao = null). */
 export type ConclusaoPlano =
   | ConclusaoTela<
-      "demonstracao_limite",
-      { posicoes_importadas: number; limite_demonstracao: number; preco_mensal: Decimal }
-    >
-  | ConclusaoTela<
-      "intelligence_ativo",
+      "demonstracao",
       {
-        itens_usados: number;
-        itens_limite: number | null;
-        valor_proxima_cobranca: Decimal | null;
-        proxima_cobranca_em: DataHoraIso | null;
-        forma_pagamento: FormaPagamento | null;
+        itens_analisados: number;
+        limite_demonstracao: number;
+        preco_mensal: Decimal;
+        limite_intelligence: number;
       }
-    >;
+    >
+  | ConclusaoTela<"intelligence_ativo", { itens_em_uso: number; itens_limite: number }>
+  | ConclusaoTela<"intelligence_acima_do_limite", { itens_em_uso: number; itens_limite: number }>;
+
+/**
+ * GET /api/v1/plano (backend/app/api/plano.py): tela Seu plano. Preço e limites vêm do backend;
+ * frações prontas para as barras. Sem cobrança ainda: assinatura_disponivel = false até o
+ * gateway entrar (aí a tela ganha pagamento, faturas e cancelar).
+ */
+export type ResumoPlano = {
+  estado: EstadoPlano;
+  /** Demonstração: linhas do MD (item + local). Pago: posições do espaço. */
+  itens_em_uso: number;
+  demonstracao: { itens_limite: number; itens_analisados: number; fracao_uso: Decimal };
+  intelligence: {
+    preco_mensal: Decimal;
+    itens_limite: number;
+    /** As posições de hoje cabem no limite do plano pago. */
+    cabe: boolean;
+    itens_livres: number;
+    fracao_uso: Decimal;
+  };
+  posicoes_importadas: number;
+  assinatura_disponivel: boolean;
+  conclusao: ConclusaoPlano | null;
+};
 
 /* ------------------------------------------------------------------------------------------
  * Sessão, plano e conta
