@@ -168,32 +168,42 @@ function SecaoErp() {
       <ul className="m-0 mt-12 grid list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-5 p-0 text-left">
         {ERPS.map((e, i) => (
           <li key={e.nome}>
-            <Revelar
-              atraso={i * 100}
-              className="group h-full rounded-xl border border-borda bg-creme-100 p-4"
-            >
-              <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
-                {e.logo ? (
-                  <img
-                    src={e.logo}
-                    alt={`Logotipo ${e.nome}`}
-                    loading="lazy"
-                    decoding="async"
-                    className={cn(
-                      "w-auto max-w-[70%] object-contain opacity-70 grayscale transition duration-300",
-                      "group-hover:opacity-100 group-hover:grayscale-0 motion-reduce:transition-none",
-                      e.alturaLogo ?? "h-10",
-                    )}
-                  />
-                ) : (
-                  e.nome
+            <Revelar atraso={i * 100} className="h-full">
+              {/* Hover suave (pedido do Hugo, 22/12): cartão sobe 4 px, borda esverdeia, logo
+                  cresce 6% e ganha cor. Wrapper próprio porque o Revelar tem transition-delay. */}
+              <div
+                className={cn(
+                  "group h-full rounded-xl border border-borda bg-creme-100 p-4",
+                  "transition-[transform,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  "hover:-translate-y-1 hover:border-verde-700/30",
+                  "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
                 )}
-              </div>
-              <div className="mt-4 font-semibold">{e.nome}</div>
-              <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
-              <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-verde-700">
-                <Check aria-hidden="true" className="size-3.5" />
-                Materiais, movimentos e pedidos
+              >
+                <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
+                  {e.logo ? (
+                    <img
+                      src={e.logo}
+                      alt={`Logotipo ${e.nome}`}
+                      loading="lazy"
+                      decoding="async"
+                      className={cn(
+                        "w-auto max-w-[70%] object-contain opacity-70 grayscale",
+                        "transition-[filter,opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                        "group-hover:scale-[1.06] group-hover:opacity-100 group-hover:grayscale-0",
+                        "motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+                        e.alturaLogo ?? "h-10",
+                      )}
+                    />
+                  ) : (
+                    e.nome
+                  )}
+                </div>
+                <div className="mt-4 font-semibold">{e.nome}</div>
+                <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
+                <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-verde-700">
+                  <Check aria-hidden="true" className="size-3.5" />
+                  Materiais, movimentos e pedidos
+                </div>
               </div>
             </Revelar>
           </li>
