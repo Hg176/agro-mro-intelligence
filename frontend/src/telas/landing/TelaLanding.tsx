@@ -26,6 +26,8 @@ import { SecaoPerfis } from "./SecaoPerfis";
 import { SecaoTrilha } from "./SecaoTrilha";
 import logoExcel from "./logos/excel.svg";
 import logoSap from "./logos/sap.svg";
+import logoSenior from "./logos/senior.png";
+import logoTotvs from "./logos/totvs.png";
 
 const LINK_TESTAR = "/criar-conta";
 const EMAIL_SUPORTE = "comercial@agromro.com";
@@ -142,8 +144,13 @@ type Erp = {
 
 const ERPS: readonly Erp[] = [
   { nome: "SAP", detalhe: "SAP ECC e S/4HANA", logo: logoSap, alturaLogo: "h-11" },
-  { nome: "TOTVS", detalhe: "Protheus, Datasul e RM" },
-  { nome: "Senior", detalhe: "Gestão Empresarial (ERP Senior)" },
+  { nome: "TOTVS", detalhe: "Protheus, Datasul e RM", logo: logoTotvs, alturaLogo: "h-9" },
+  {
+    nome: "Senior",
+    detalhe: "Gestão Empresarial (ERP Senior)",
+    logo: logoSenior,
+    alturaLogo: "h-10",
+  },
   { nome: "Excel / CSV", detalhe: "Qualquer outro sistema", logo: logoExcel, alturaLogo: "h-12" },
 ];
 
@@ -198,7 +205,26 @@ function SecaoErp() {
       </p>
       <p className="m-0 mx-auto mt-4 max-w-[640px] text-xs text-tinta-600">
         As marcas pertencem aos seus donos e aparecem só para indicar de quais sistemas o Agro MRO
-        importa planilhas. Não há parceria nem integração automática.
+        importa planilhas. Não há parceria nem integração automática. Logotipo Senior: Senior
+        Sistemas S.A.,{" "}
+        <a
+          href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-tinta-600 underline"
+        >
+          CC BY-SA 4.0
+        </a>
+        , via{" "}
+        <a
+          href="https://commons.wikimedia.org/wiki/File:Senior_sistemas_logo.png"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-tinta-600 underline"
+        >
+          Wikimedia Commons
+        </a>
+        . Logotipos TOTVS e Excel: domínio público, via Wikimedia Commons.
       </p>
     </section>
   );
