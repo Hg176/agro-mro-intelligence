@@ -45,6 +45,7 @@ export const ORIGEM_VALOR: Record<string, string> = {
   master_accounting: "dados mestres",
   agro_mro_v3: "matriz V3",
   customer_matrix: "matriz do cliente",
+  oldest_movement: "assumida",
 };
 
 export const XYZ_TEXTO: Record<string, string> = {

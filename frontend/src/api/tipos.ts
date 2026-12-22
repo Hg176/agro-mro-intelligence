@@ -813,6 +813,11 @@ export type PreviaImportacao = {
   prontas: number;
   com_erro: number;
   erros: ErroLinhaImportacao[];
+  /**
+   * Só nos Dados Mestres: linhas prontas sem Data inicial do saldo (com a final). Não é erro: o
+   * cálculo usa a data do movimento mais antigo (decisão do Sander, 22/12/2026).
+   */
+  sem_data_inicial?: number;
 };
 
 /** Resumo grande do fim ("812 posições em 3 locais"). Valores prontos da API. */
@@ -1493,7 +1498,8 @@ export type CausaSaude =
   | "sem_unidade"
   | "sem_lead_time"
   | "historico_curto"
-  | "nivel_servico_zero";
+  | "nivel_servico_zero"
+  | "data_inicial_assumida";
 
 export type PendenciaSaude = {
   causa: CausaSaude;

@@ -227,7 +227,10 @@ export function DadosMestres({ ficha }: { ficha: FichaMaterial }) {
         Dados mestres e parâmetros
       </h2>
       <dl className="m-0 grid grid-cols-1 overflow-hidden rounded-xl border border-borda sm:grid-cols-2">
-        <Fato rotulo="Período dos Dados Mestres">
+        <Fato
+          rotulo="Período dos Dados Mestres"
+          origem={md.initial_stock_date.source === "oldest_movement" ? "início assumido" : null}
+        >
           {md.period ? (
             `${data(md.period.start)} a ${data(md.period.end)}`
           ) : (

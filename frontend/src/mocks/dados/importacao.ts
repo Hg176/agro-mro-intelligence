@@ -113,6 +113,8 @@ const CAMPOS_MD: CampoMapeado[] = [
   campo("xyz_criticality", "Criticidade (XYZ)", null, null, "nenhuma"),
   campo("purchasability", "Comprabilidade", null, null, "nenhuma"),
   campo("lead_time_days", "Lead time (dias)", "PLIFZ", "15", "alta"),
+  campo("lead_time_std_dev", "Variação do prazo (σLT, dias)", null, null, "nenhuma"),
+  campo("review_period_days", "Revisão (R, dias)", null, null, "nenhuma"),
 ];
 
 const CAMPOS_MOV: CampoMapeado[] = [

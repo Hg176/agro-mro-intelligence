@@ -39,15 +39,15 @@ export const CAUSAS: Record<CausaSaude, TextoDaCausa> = {
     curta: "Há um movimento desta posição que o cálculo não aceita",
   },
   sem_preco: {
-    titulo: "Sem preço médio",
+    titulo: "Preço vazio ou zero",
     trava:
-      "O valor do estoque. E a classificação ABC de todas as posições com o mesmo período, o que deixa o nível de serviço, ES, PP e EM sem cálculo.",
+      "O valor do estoque. Na classificação ABC, essas posições estão com R$ 0,01 (padrão do sistema) até você corrigir.",
     resolver: "Preencha o preço médio de cada posição na planilha e importe em Dados Mestres.",
-    curta: "Falta o preço médio",
+    curta: "Preço médio vazio ou zero: a ABC usa R$ 0,01 (padrão do sistema)",
   },
   sem_movimento: {
     titulo: "Sem movimento no período",
-    trava: "Consumo, ES, PP e EM. E a classificação ABC de todas as posições com o mesmo período.",
+    trava: "Consumo, ES, PP e EM. Na ABC a posição fica como D (sem movimentação).",
     resolver:
       "Se o item teve entrada ou saída no período, importe os movimentos dele. Se o período está errado, corrija as datas na planilha e importe em Dados Mestres.",
     curta: "Não há movimento desta posição dentro do período dos Dados Mestres",
@@ -84,6 +84,13 @@ export const CAUSAS: Record<CausaSaude, TextoDaCausa> = {
     resolver:
       "Não é erro. A matriz dá 0% para essas posições (por exemplo, itens sem saída no período). Se discordar, ajuste em Nível de serviço.",
     curta: "O nível de serviço desta posição é 0% (não é erro)",
+  },
+  data_inicial_assumida: {
+    titulo: "Data inicial do saldo assumida",
+    trava: "Nada. O período começa na data do movimento mais antigo importado.",
+    resolver:
+      "Não é erro. Se o período certo começa em outra data, preencha a data inicial do saldo na planilha e importe em Dados Mestres.",
+    curta: "Sem data inicial do saldo: o período começa no movimento mais antigo (não é erro)",
   },
 };
 

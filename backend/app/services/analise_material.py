@@ -30,18 +30,18 @@ from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Material, MaterialMasterData, Movement, PlanningParameter, PosicaoClasses, Workspace
 from app.motor import lineage
 from app.motor.analysis_context import MASTER_FIELDS, MOVEMENT_FIELDS, PARAMETER_FIELDS, fields, prepare_analysis
-from app.motor.approved_classifications import classify_approved
 from app.motor.approved_inventory import calculate_approved
 from app.motor.approved_material_sheet import project_sheet
 from app.motor.approved_service import resolve_approved_service, standard_matrix
 from app.motor.approved_temporal import build_temporal
 from app.motor.classifications import DEFAULT_CLASSIFICATION_SETTINGS
+from app.services import regras_produto
 from app.services.nivel_servico import matriz_para_o_motor
 
 VERSAO = "agro-mro-analise-material-1.0.0"
@@ -125,8 +125,14 @@ class _Populacao:
 def populacao_de(materials, masters, grouped, parameters, matriz: tuple = (None, None)) -> _Populacao:
     # Sem tabela de cortes por workspace ainda: cortes padrão do motor (80/95, 3/12, N 180).
     # Sem histórico P2 (preserved_consumption), a evidência histórica de N é vazia.
-    classes = classify_approved(materials, masters, grouped, DEFAULT_CLASSIFICATION_SETTINGS)
+    # Regras do produto (Sander, 22/12/2026; app/services/regras_produto.py): sem movimento = D, sem
+    # travar o período; preço vazio ou zero = R$ 0,01 só na ABC.
+    classes = regras_produto.classificar(list(materials), masters, grouped, DEFAULT_CLASSIFICATION_SETTINGS)
     return _Populacao(list(materials), masters, grouped, parameters, classes, matriz)
+
+
+def _movimento_mais_antigo(db: Session, workspace_id: int):
+    return db.scalar(select(func.min(Movement.occurred_on)).where(Movement.workspace_id == workspace_id))
 
 
 def _populacao(db: Session, workspace_id: int) -> _Populacao:
@@ -138,6 +144,7 @@ def _populacao(db: Session, workspace_id: int) -> _Populacao:
         grouped[move.material_id].append(move)
     parameters = {r.material_id: r for r in db.scalars(
         select(PlanningParameter).where(PlanningParameter.workspace_id == workspace_id))}
+    masters = regras_produto.com_datas_assumidas(masters, _movimento_mais_antigo(db, workspace_id))
     return populacao_de(materials, masters, grouped, parameters, matriz_para_o_motor(db, workspace_id))
 
 
@@ -173,7 +180,9 @@ def carregar_posicao(db: Session, workspace_id: int, material, versao: int | Non
     parametro = db.scalar(select(PlanningParameter).where(PlanningParameter.workspace_id == workspace_id,
                                                           PlanningParameter.material_id == material.id))
     grouped: dict[int, list] = defaultdict(list, {material.id: movimentos})
-    return _Populacao(list(mesmo_sku), {material.id: master} if master is not None else {}, grouped,
+    masters = regras_produto.com_datas_assumidas({material.id: master} if master is not None else {},
+                                                 _movimento_mais_antigo(db, workspace_id))
+    return _Populacao(list(mesmo_sku), masters, grouped,
                       {material.id: parametro} if parametro is not None else {}, {material.id: classes},
                       matriz_para_o_motor(db, workspace_id))
 
@@ -214,6 +223,8 @@ def _servico(parameter, master, classes, service_level: Decimal | None, matriz: 
 
 def _calcular(context, material, master, parameter, classes, service, deps, scenario, simulated):
     effective = {name: getattr(parameter, name, None) for name in PARAMETROS}
+    padroes, _ = regras_produto.parametros_efetivos(parameter)  # σLT 5% do LT e R 30 quando vazios
+    effective.update(padroes)
     effective.update(
         selected_scenario=scenario, declared_unit=material.unit,
         period_start=date.fromisoformat(context.period["start"]), as_of=date.fromisoformat(context.period["end"]),
@@ -441,10 +452,14 @@ def montar_analise(pop: _Populacao, material, *, service_level: Decimal | None =
             "summary_sentence": _frase(scenario, perfis, material.unit),
         }
 
+    padrao = regras_produto.parametros_efetivos(pop.parameters.get(material_id))[1]
+
     def origem(name: str) -> dict:
         o = origins.get(name, {})
-        # O motor já entrega o valor "plano" (Decimal em texto, inteiro como inteiro).
-        return {"value": o.get("value"), "source": o.get("source"), "availability": o.get("availability")}
+        # O motor já entrega o valor "plano" (Decimal em texto, inteiro como inteiro). σLT e R vazios
+        # usam o padrão do Agro MRO (regras_produto): a origem diz isso.
+        fonte = padrao.get(name) if o.get("value") is not None and name in padrao else o.get("source")
+        return {"value": o.get("value"), "source": fonte, "availability": o.get("availability")}
 
     fisica = {name: _campo(perfis["engine"]["fields"][name]) for name in FISICA}
     fisica["annualized_consumption"] = {"value": numero(r["annualized_consumption"]),

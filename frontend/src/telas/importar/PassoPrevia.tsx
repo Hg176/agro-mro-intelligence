@@ -141,6 +141,19 @@ export function PassoPrevia({
         <Contagem rotulo="Com erro" valor={previa.com_erro} tom="erro" />
       </div>
 
+      {!!previa.sem_data_inicial && (
+        <p
+          role="note"
+          className="rounded-lg border border-ouro-300 bg-ouro-100 px-4 py-3 text-corpo-s text-tinta-900"
+        >
+          {previa.sem_data_inicial === 1
+            ? "1 linha está sem data inicial do saldo."
+            : `${inteiro(previa.sem_data_inicial)} linhas estão sem data inicial do saldo.`}{" "}
+          Não é erro: o período delas vai começar na data do movimento mais antigo importado. Se o
+          período certo começa em outra data, preencha a coluna antes de confirmar.
+        </p>
+      )}
+
       {previa.erros.length > 0 && (
         <div>
           <h3 className="text-titulo-s">

@@ -452,8 +452,15 @@ def avaliar(dataset: str, planilha: leitor.Planilha, mapeamento: dict[str, str |
                     erros.append(_erro_api(dataset, e, ln.numero, corrigido=True, valor=correcoes[chave] or None))
         erros.sort(key=lambda e: e["linha"])
     com_erro = sum(1 for ln in linhas if ln.erros)
-    return linhas, {"linhas_lidas": len(linhas), "prontas": len(linhas) - com_erro, "com_erro": com_erro,
-                    "erros": erros[:LIMITE_ERROS]}
+    resultado = {"linhas_lidas": len(linhas), "prontas": len(linhas) - com_erro, "com_erro": com_erro,
+                 "erros": erros[:LIMITE_ERROS]}
+    if dataset == "master_data":
+        # Aviso (não é erro): sem Data inicial do saldo, o cálculo usa a data do movimento mais antigo
+        # do espaço (decisão do Sander, 22/12/2026, app/services/regras_produto.py).
+        resultado["sem_data_inicial"] = sum(
+            1 for ln in linhas if not ln.erros and ln.valores.get("initial_stock_date") is None
+            and ln.valores.get("final_stock_date") is not None)
+    return linhas, resultado
 
 
 def previa(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, arquivo_id: str,

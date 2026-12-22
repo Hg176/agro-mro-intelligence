@@ -193,7 +193,7 @@ describe("Importar dados: Dados mestres (Arquivo → Colunas → Prévia → Con
       expect(
         (await screen.findByText(/Lembramos do seu último mapeamento/)).parentElement,
       ).toHaveTextContent(
-        "Lembramos do seu último mapeamento (SAP, carga de 04/11/2026). 9 de 16 campos já estão ligados; confira os que pedem atenção.",
+        "Lembramos do seu último mapeamento (SAP, carga de 04/11/2026). 9 de 18 campos já estão ligados; confira os que pedem atenção.",
       );
       expect(screen.getByRole("combobox", { name: "Coluna para Código" })).toHaveValue("MATNR");
       expect(screen.getByRole("combobox", { name: "Coluna para Saldo máximo" })).toHaveDisplayValue(

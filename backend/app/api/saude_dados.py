@@ -76,6 +76,8 @@ def _valor(campo_id: str, material: Material, md: MaterialMasterData | None,
            param: PlanningParameter | None) -> Any:
     if campo_id in ("code", "location", "short_description", "unit"):
         return getattr(material, campo_id)
+    if campo_id in ("lead_time_std_dev", "review_period_days"):
+        return getattr(param, campo_id, None)  # vivem no parâmetro (vazio = padrão do cálculo)
     if md is None:
         return None
     if campo_id == "opening_balance_timing":
