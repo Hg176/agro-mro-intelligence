@@ -9,15 +9,16 @@ import {
   BookOpen,
   Box,
   ChartColumn,
-  Cog,
   Compass,
-  Funnel,
   Lightbulb,
-  Link2,
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+
+import fotoFiltro from "@/assets/landing/filtro.webp";
+import fotoLuva from "@/assets/landing/luva.webp";
+import fotoRolamento from "@/assets/landing/rolamento.webp";
 import { Link } from "react-router";
 
 import { variantesBotao } from "@/componentes/Botao";
@@ -66,19 +67,22 @@ function Selo({ children, tom }: { children: ReactNode; tom: "ruptura" | "alerta
 function Catalogo() {
   const itens = [
     {
-      icone: Cog,
+      foto: fotoRolamento,
+      alt: "Rolamentos de esferas de vários tamanhos lado a lado",
       nome: "Rolamento 6205 2RS",
       local: "Almoxarifado central",
       selo: <Selo tom="alerta">Abaixo do ponto de pedido</Selo>,
     },
     {
-      icone: Funnel,
+      foto: fotoFiltro,
+      alt: "Filtro cilíndrico instalado no motor de uma máquina",
       nome: "Filtro de óleo industrial",
       local: "Almoxarifado central",
       selo: <Selo tom="parado">Acima do estoque máximo</Selo>,
     },
     {
-      icone: Link2,
+      foto: fotoLuva,
+      alt: "Luva metálica estriada sobre fundo claro",
       nome: "Luva de acoplamento",
       local: "Oficina",
       selo: <Selo tom="ruptura">Revisar saldo negativo</Selo>,
@@ -93,11 +97,17 @@ function Catalogo() {
         texto="Visualize os materiais, reconheça a peça e encontre o contexto para abrir a ficha certa."
       />
       <ul className="m-0 mt-5 grid list-none gap-3 p-0 sm:grid-cols-3">
-        {itens.map(({ icone: Icone, nome, local, selo }) => (
+        {itens.map(({ foto, alt, nome, local, selo }) => (
           <li key={nome} className="overflow-hidden rounded-lg border border-borda bg-branco">
-            <div className="grid h-24 place-items-center bg-verde-50">
-              <Icone aria-hidden="true" className="size-10 text-verde-700" strokeWidth={1.4} />
-            </div>
+            <img
+              src={foto}
+              alt={alt}
+              width={800}
+              height={600}
+              loading="lazy"
+              decoding="async"
+              className="block aspect-[4/3] w-full bg-verde-50 object-cover"
+            />
             <div className="p-3">
               <div className="text-corpo-s font-semibold">{nome}</div>
               <div className="text-xs text-tinta-500">{local}</div>
@@ -107,7 +117,7 @@ function Catalogo() {
         ))}
       </ul>
       <p className="m-0 mt-3 text-[11px] text-tinta-500">
-        Ilustrações conceituais de materiais · identidade Agro MRO
+        Fotos ilustrativas de materiais · Pexels e Unsplash
       </p>
     </>
   );
