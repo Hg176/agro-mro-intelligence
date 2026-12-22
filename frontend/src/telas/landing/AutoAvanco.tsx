@@ -4,8 +4,8 @@
  *
  * - Só anda com a seção na tela; pausa com o mouse ou o foco do teclado em cima do bloco.
  * - Depois do primeiro clique do visitante, para de vez: quem clicou já entendeu e manda.
- * - Uma barrinha dourada no item ativo mostra quanto falta para o próximo (é ela que marca o
- *   tempo: quando a animação termina, avança). Com "reduzir movimento", nada anda nem aparece.
+ * - O tempo é marcado por uma animação invisível no item ativo: quando ela termina, avança.
+ *   A barrinha visível saiu a pedido do Hugo (22/12). Com "reduzir movimento", nada anda.
  *
  * Tempo de cada cartão = tempo de leitura do texto que está aberto no painel:
  *   palavras ÷ 230 palavras/min (média de leitura silenciosa de adulto em texto corrido)
@@ -89,7 +89,10 @@ export function useAutoAvanco(atual: number, total: number, irPara: (i: number) 
   };
 }
 
-/** Barrinha de tempo do item ativo. Quando a animação termina, chama `aoTerminar`. */
+/**
+ * Relógio do item ativo: animação invisível (visibility: hidden continua animando). Quando
+ * termina, chama `aoTerminar`. Pausa junto com `rodando`.
+ */
 export function BarraTempo({
   duracaoMs,
   rodando,
@@ -107,7 +110,7 @@ export function BarraTempo({
   return (
     <span
       aria-hidden="true"
-      className={cn("pointer-events-none absolute overflow-hidden rounded-full", className)}
+      className={cn("pointer-events-none invisible absolute overflow-hidden", className)}
     >
       <span
         onAnimationEnd={aoTerminar}
