@@ -59,6 +59,7 @@ const TelaCriarConta = lazy(() => import("@/telas/conta/TelaCriarConta"));
 const TelaConfirmarCadastro = lazy(() => import("@/telas/conta/TelaConfirmarCadastro"));
 const TelaConfirmarEmail = lazy(() => import("@/telas/conta/TelaConfirmarEmail"));
 const TelaConta = lazy(() => import("@/telas/conta/minha-conta/TelaConta"));
+const TelaPlano = lazy(() => import("@/telas/plano/TelaPlano"));
 const TelaDocumentoLegal = lazy(() => import("@/telas/conta/TelaDocumentoLegal"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
 const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
@@ -239,7 +240,9 @@ export function AppRotas() {
             path="/app/plano"
             element={
               <ComTitulo titulo="Seu plano">
-                <EmConstrucao titulo="Seu plano" passo="F1-15" />
+                <Suspense fallback={<CarregandoTela />}>
+                  <TelaPlano />
+                </Suspense>
               </ComTitulo>
             }
           />
