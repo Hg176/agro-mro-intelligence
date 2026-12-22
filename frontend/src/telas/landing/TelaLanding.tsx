@@ -24,6 +24,10 @@ import { SecaoGps } from "./SecaoGps";
 import { SecaoJornada } from "./SecaoJornada";
 import { SecaoPerfis } from "./SecaoPerfis";
 import { SecaoTrilha } from "./SecaoTrilha";
+import logoExcel from "./logos/excel.svg";
+import logoSap from "./logos/sap.svg";
+import logoSenior from "./logos/senior.png";
+import logoTotvs from "./logos/totvs.png";
 
 const LINK_TESTAR = "/criar-conta";
 const EMAIL_SUPORTE = "comercial@agromro.com";
@@ -125,12 +129,30 @@ function Hero() {
   );
 }
 
-const ERPS = [
-  { nome: "SAP", detalhe: "SAP ECC e S/4HANA" },
-  { nome: "TOTVS", detalhe: "Protheus, Datasul e RM" },
-  { nome: "Senior", detalhe: "Gestão Empresarial (ERP Senior)" },
-  { nome: "Excel / CSV", detalhe: "Qualquer outro sistema" },
-] as const;
+/**
+ * Logos só para indicar de quais sistemas a importação aceita planilhas exportadas (uso
+ * nominativo; sem parceria). Em cinza; cor ao passar o mouse. Arquivos em ./logos, servidos
+ * pelo próprio site (a CSP só aceita imagens de 'self'). Créditos de licença no rodapé da faixa.
+ */
+type Erp = {
+  nome: string;
+  detalhe: string;
+  logo?: string;
+  /** Altura do logo dentro da caixa de 88 px (cada marca tem proporção diferente). */
+  alturaLogo?: string;
+};
+
+const ERPS: readonly Erp[] = [
+  { nome: "SAP", detalhe: "SAP ECC e S/4HANA", logo: logoSap, alturaLogo: "h-11" },
+  { nome: "TOTVS", detalhe: "Protheus, Datasul e RM", logo: logoTotvs, alturaLogo: "h-9" },
+  {
+    nome: "Senior",
+    detalhe: "Gestão Empresarial (ERP Senior)",
+    logo: logoSenior,
+    alturaLogo: "h-10",
+  },
+  { nome: "Excel / CSV", detalhe: "Qualquer outro sistema", logo: logoExcel, alturaLogo: "h-12" },
+];
 
 function SecaoErp() {
   return (
@@ -140,24 +162,48 @@ function SecaoErp() {
         Funciona com o sistema que você já usa.
       </h2>
       <p className="m-0 mx-auto mt-3 max-w-[560px] text-corpo-m text-tinta-600">
-        Exporte as planilhas do seu sistema. Na importação você confere o mapeamento das colunas e a
-        prévia antes de gravar.
+        Importa as planilhas exportadas do seu sistema. Na importação você confere o mapeamento das
+        colunas e a prévia antes de gravar.
       </p>
       <ul className="m-0 mt-12 grid list-none grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-5 p-0 text-left">
         {ERPS.map((e, i) => (
           <li key={e.nome}>
-            <Revelar
-              atraso={i * 100}
-              className="h-full rounded-xl border border-borda bg-creme-100 p-4"
-            >
-              <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
-                {e.nome}
-              </div>
-              <div className="mt-4 font-semibold">{e.nome}</div>
-              <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
-              <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-verde-700">
-                <Check aria-hidden="true" className="size-3.5" />
-                Materiais, movimentos e pedidos
+            <Revelar atraso={i * 100} className="h-full">
+              {/* Hover suave (pedido do Hugo, 22/12): cartão sobe 4 px, borda esverdeia, logo
+                  cresce 6% e ganha cor. Wrapper próprio porque o Revelar tem transition-delay. */}
+              <div
+                className={cn(
+                  "group h-full rounded-xl border border-borda bg-creme-100 p-4",
+                  "transition-[transform,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  "hover:-translate-y-1 hover:border-verde-700/30",
+                  "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                )}
+              >
+                <div className="grid h-[88px] place-items-center rounded-lg border border-borda bg-branco font-display text-[28px] font-extrabold text-tinta-600">
+                  {e.logo ? (
+                    <img
+                      src={e.logo}
+                      alt={`Logotipo ${e.nome}`}
+                      loading="lazy"
+                      decoding="async"
+                      className={cn(
+                        "w-auto max-w-[70%] object-contain opacity-70 grayscale",
+                        "transition-[filter,opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                        "group-hover:scale-[1.06] group-hover:opacity-100 group-hover:grayscale-0",
+                        "motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+                        e.alturaLogo ?? "h-10",
+                      )}
+                    />
+                  ) : (
+                    e.nome
+                  )}
+                </div>
+                <div className="mt-4 font-semibold">{e.nome}</div>
+                <div className="text-corpo-s text-tinta-600">{e.detalhe}</div>
+                <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-verde-700">
+                  <Check aria-hidden="true" className="size-3.5" />
+                  Materiais, movimentos e pedidos
+                </div>
               </div>
             </Revelar>
           </li>
@@ -166,6 +212,29 @@ function SecaoErp() {
       <p className="m-0 mt-6 text-corpo-s text-tinta-600">
         <b className="font-semibold text-tinta-900">Usa outro ERP?</b> Se ele exporta Excel (.xlsx,
         .xls) ou CSV, funciona.
+      </p>
+      <p className="m-0 mx-auto mt-4 max-w-[640px] text-xs text-tinta-600">
+        As marcas pertencem aos seus donos e aparecem só para indicar de quais sistemas o Agro MRO
+        importa planilhas. Não há parceria nem integração automática. Logotipo Senior: Senior
+        Sistemas S.A.,{" "}
+        <a
+          href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-tinta-600 underline"
+        >
+          CC BY-SA 4.0
+        </a>
+        , via{" "}
+        <a
+          href="https://commons.wikimedia.org/wiki/File:Senior_sistemas_logo.png"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-tinta-600 underline"
+        >
+          Wikimedia Commons
+        </a>
+        . Logotipos TOTVS e Excel: domínio público, via Wikimedia Commons.
       </p>
     </section>
   );
