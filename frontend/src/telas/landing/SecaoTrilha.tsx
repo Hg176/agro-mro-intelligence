@@ -259,7 +259,7 @@ export function SecaoTrilha() {
                 {METODOS.map(({ n, texto, icone: Icone }) => (
                   <li
                     key={texto}
-                    className="flex items-center gap-4 rounded-xl border border-borda bg-branco px-4 py-4 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-verde-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="flex items-center gap-4 rounded-xl border border-borda bg-branco px-4 py-4 transition-[translate,border-color] duration-200 hover:-translate-y-0.5 hover:border-verde-100 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
                     <span className="font-display text-numero-l text-verde-900 tabular-nums">
                       <NumeroAoAparecer texto={n} />

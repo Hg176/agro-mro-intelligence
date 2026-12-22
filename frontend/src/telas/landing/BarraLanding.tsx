@@ -4,7 +4,7 @@
  * - some ao rolar para baixo (passados 120 px) e volta ao rolar para cima, ao receber foco
  *   pelo teclado ou com o menu do celular aberto;
  * - no celular (< 1024 px) os links ficam num menu que desce com animação curta.
- * - volta mais suave do que sai (500 ms desacelerando + esmaecer; sai em 300 ms).
+ * - sai e volta em 500 ms, com curva suave e esmaecer (saída refeita em 22/12).
  * Com "reduzir movimento" ela continua sumindo e voltando, mas sem deslizar.
  * Leis de UX: Jakob (padrão comum em sites), Fitts (alvos de 44 px), Hick (4 links + 2 ações).
  */
@@ -77,10 +77,12 @@ export function BarraLanding({ testar }: { testar: string }) {
     <div
       onFocusCapture={mostrar}
       className={cn(
-        "fixed inset-x-0 top-0 z-40 text-branco transition-[transform,opacity,background-color,box-shadow] motion-reduce:transition-none",
-        // Sai rápido e discreta; volta mais devagar, desacelerando no fim, com um leve esmaecer.
+        "fixed inset-x-0 top-0 z-40 text-branco transition-[translate,opacity,background-color,box-shadow] motion-reduce:transition-none",
+        // Sai e volta com a mesma suavidade (Hugo, 22/12: a saída parecia um corte; o motivo era
+        // que o Tailwind 4 move com a propriedade `translate`, que não estava na transição). Sai em 500 ms com curva suave nas duas pontas, esmaecendo junto; volta em
+        // 500 ms desacelerando no fim.
         oculta
-          ? "-translate-y-full opacity-0 duration-300 ease-in"
+          ? "-translate-y-full opacity-0 duration-500 ease-[cubic-bezier(0.45,0,0.2,1)]"
           : "translate-y-0 opacity-100 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
         rolou || menuAberto ? "bg-verde-900/95 backdrop-blur-sm" : "bg-transparent",
         (rolou || menuAberto) && !oculta && "shadow-[0_1px_0_var(--verde-800)]",

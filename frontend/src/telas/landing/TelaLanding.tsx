@@ -11,7 +11,7 @@
  * padrão de sites), Conectividade uniforme (jornada ligada por linha), Pico-fim (chamada final).
  */
 import { ArrowUpRight, Check, Leaf, Minus, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { variantesBotao } from "@/componentes/Botao";
@@ -134,6 +134,9 @@ function Hero() {
  * nominativo; sem parceria). Sempre coloridos. Arquivos em ./logos, servidos
  * pelo próprio site (a CSP só aceita imagens de 'self'). Créditos de licença no rodapé da faixa.
  */
+/** Os cartões de ERP abrem a dúvida "Preciso mudar a planilha do meu ERP?" (Hugo, 22/12). */
+const EVENTO_ABRIR_DUVIDA = "landing:abrir-duvida";
+
 type Erp = {
   nome: string;
   detalhe: string;
@@ -170,12 +173,17 @@ function SecaoErp() {
           <li key={e.nome}>
             <Revelar atraso={i * 100} className="h-full">
               {/* Logos sempre coloridos. Hover discreto (Hugo, 22/12): cartão sobe 2 px, fica
-                  branco com sombra suave e borda esverdeada; logo cresce 4%. Wrapper próprio
+                  branco com sombra suave e borda esverdeada; logo cresce 4%; cursor de mãozinha. O clique leva à dúvida sobre a planilha do ERP. Wrapper próprio
                   porque o Revelar tem transition-delay. */}
-              <div
+              <a
+                href="#duvidas"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_DUVIDA, { detail: 0 }))
+                }
+                aria-label={`${e.nome}: ver a dúvida "Preciso mudar a planilha do meu ERP?"`}
                 className={cn(
-                  "group h-full rounded-xl border border-borda bg-creme-100 p-4",
-                  "transition-[transform,border-color,box-shadow,background-color] duration-300 ease-out",
+                  "group block h-full cursor-pointer rounded-xl text-tinta-900 no-underline border border-borda bg-creme-100 p-4",
+                  "transition-[translate,border-color,box-shadow,background-color] duration-300 ease-out",
                   "hover:-translate-y-0.5 hover:border-verde-700/25 hover:bg-branco",
                   "hover:shadow-[0_1px_2px_rgba(0,13,8,0.04),0_12px_28px_-12px_rgba(0,13,8,0.18)]",
                   "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
@@ -205,7 +213,7 @@ function SecaoErp() {
                   <Check aria-hidden="true" className="size-3.5" />
                   Materiais, movimentos e pedidos
                 </div>
-              </div>
+              </a>
             </Revelar>
           </li>
         ))}
@@ -367,6 +375,11 @@ const DUVIDAS = [
 
 function SecaoDuvidas() {
   const [aberta, setAberta] = useState(0);
+  useEffect(() => {
+    const abrir = (e: Event) => setAberta((e as CustomEvent<number>).detail);
+    window.addEventListener(EVENTO_ABRIR_DUVIDA, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_DUVIDA, abrir);
+  }, []);
   return (
     <section id="duvidas" aria-labelledby="duvidas-t" className="scroll-mt-20 bg-creme-100">
       <div className={cn(largura, "grid grid-cols-1 gap-10 py-20 lg:grid-cols-[1fr_1.6fr]")}>

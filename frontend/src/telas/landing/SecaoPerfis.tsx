@@ -10,6 +10,7 @@ import { useState } from "react";
 import { variantesBotao } from "@/componentes/Botao";
 import { cn } from "@/lib/utils";
 
+import { BarraTempo, useAutoAvanco } from "./AutoAvanco";
 import { Revelar } from "./Revelar";
 
 const PERFIS = [
@@ -63,6 +64,11 @@ const BENEFICIOS = [
 
 export function SecaoPerfis() {
   const [escolhido, setEscolhido] = useState(0);
+  const { marcarArea, marcarPainel, ...auto } = useAutoAvanco(
+    escolhido,
+    PERFIS.length,
+    setEscolhido,
+  );
   return (
     <section
       id="oportunidades"
@@ -96,111 +102,123 @@ export function SecaoPerfis() {
         </Revelar>
 
         <Revelar atraso={150} className="min-w-0">
-          <figure
-            aria-label="Uma posição de estoque, quatro leituras (exemplo ilustrativo)"
-            className="m-0 overflow-hidden rounded-xl border border-borda bg-branco"
-          >
-            <div className="bg-verde-900 px-6 py-5 text-branco">
-              <p className="m-0 text-rotulo text-verde-300">
-                UMA POSIÇÃO DE ESTOQUE · QUATRO LEITURAS
-              </p>
-              <p className="m-0 mt-2 font-display text-titulo-m">
-                O mesmo saldo. Novas perspectivas.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-corpo-s text-verde-100">
-                <span>
-                  Saldo oficial{" "}
-                  <b className="ml-1 font-display text-lg font-bold text-ouro-300">5 un</b>
-                </span>
-                <span>
-                  Nível de serviço simulado{" "}
-                  <b className="ml-1 font-display text-lg font-bold text-ouro-300">95%</b>
-                </span>
+          <div ref={marcarArea}>
+            <figure
+              aria-label="Uma posição de estoque, quatro leituras (exemplo ilustrativo)"
+              className="m-0 overflow-hidden rounded-xl border border-borda bg-branco"
+            >
+              <div className="bg-verde-900 px-6 py-5 text-branco">
+                <p className="m-0 text-rotulo text-verde-300">
+                  UMA POSIÇÃO DE ESTOQUE · QUATRO LEITURAS
+                </p>
+                <p className="m-0 mt-2 font-display text-titulo-m">
+                  O mesmo saldo. Novas perspectivas.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-corpo-s text-verde-100">
+                  <span>
+                    Saldo oficial{" "}
+                    <b className="ml-1 font-display text-lg font-bold text-ouro-300">5 un</b>
+                  </span>
+                  <span>
+                    Nível de serviço simulado{" "}
+                    <b className="ml-1 font-display text-lg font-bold text-ouro-300">95%</b>
+                  </span>
+                </div>
               </div>
-            </div>
-            <div className="p-5">
-              <p className="m-0 text-corpo-s text-tinta-600">
-                Selecione um perfil e compare os parâmetros.
-              </p>
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full border-collapse text-corpo-s tabular-nums">
-                  <thead>
-                    <tr className="text-left text-xs text-tinta-500">
-                      <th scope="col" className="px-3 py-2 font-medium">
-                        Perfil
-                      </th>
-                      <th scope="col" className="px-3 py-2 text-center font-medium">
-                        <abbr title="Estoque de segurança">ES</abbr>
-                      </th>
-                      <th scope="col" className="px-3 py-2 text-center font-medium">
-                        <abbr title="Ponto de pedido">PP</abbr>
-                      </th>
-                      <th scope="col" className="px-3 py-2 text-center font-medium">
-                        <abbr title="Estoque máximo">EM</abbr>
-                      </th>
-                      <th scope="col" className="px-3 py-2 font-medium">
-                        Leitura do saldo
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {PERFIS.map((p, i) => {
-                      const ativo = escolhido === i;
-                      return (
-                        <tr
-                          key={p.nome}
-                          className={cn(
-                            "border-t border-borda transition-colors duration-300 motion-reduce:transition-none",
-                            ativo ? "bg-verde-50 shadow-[inset_3px_0_0_var(--verde-700)]" : "",
-                          )}
-                        >
-                          <th scope="row" className="px-3 py-1 text-left font-normal">
-                            <button
-                              type="button"
-                              aria-pressed={ativo}
-                              onClick={() => setEscolhido(i)}
-                              className={cn(
-                                "min-h-11 cursor-pointer bg-transparent text-left font-semibold text-verde-800 underline decoration-verde-100 underline-offset-4 hover:decoration-verde-700",
-                                ativo && "decoration-verde-700",
-                              )}
-                            >
-                              {p.nome}
-                            </button>
-                          </th>
-                          <td className="px-3 text-center text-[15px]">{p.es}</td>
-                          <td className="px-3 text-center text-[15px]">{p.pp}</td>
-                          <td className="px-3 text-center text-[15px]">{p.em}</td>
-                          <td className="px-3">
-                            <span
-                              className={cn(
-                                "inline-block rounded-sm px-2 py-1 text-xs whitespace-nowrap",
-                                p.alerta
-                                  ? "bg-status-alerta-bg text-status-alerta-texto"
-                                  : "bg-verde-50 text-verde-700",
-                              )}
-                            >
-                              {p.leitura}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="p-5">
+                <p className="m-0 text-corpo-s text-tinta-600">
+                  Selecione um perfil e compare os parâmetros.
+                </p>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full border-collapse text-corpo-s tabular-nums">
+                    <thead>
+                      <tr className="text-left text-xs text-tinta-500">
+                        <th scope="col" className="px-3 py-2 font-medium">
+                          Perfil
+                        </th>
+                        <th scope="col" className="px-3 py-2 text-center font-medium">
+                          <abbr title="Estoque de segurança">ES</abbr>
+                        </th>
+                        <th scope="col" className="px-3 py-2 text-center font-medium">
+                          <abbr title="Ponto de pedido">PP</abbr>
+                        </th>
+                        <th scope="col" className="px-3 py-2 text-center font-medium">
+                          <abbr title="Estoque máximo">EM</abbr>
+                        </th>
+                        <th scope="col" className="px-3 py-2 font-medium">
+                          Leitura do saldo
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {PERFIS.map((p, i) => {
+                        const ativo = escolhido === i;
+                        return (
+                          <tr
+                            key={p.nome}
+                            className={cn(
+                              "border-t border-borda transition-colors duration-300 motion-reduce:transition-none",
+                              ativo ? "bg-verde-50 shadow-[inset_3px_0_0_var(--verde-700)]" : "",
+                            )}
+                          >
+                            <th scope="row" className="px-3 py-1 text-left font-normal">
+                              <button
+                                type="button"
+                                aria-pressed={ativo}
+                                onClick={() => auto.escolher(i)}
+                                className={cn(
+                                  "relative min-h-11 cursor-pointer bg-transparent text-left font-semibold text-verde-800 underline decoration-verde-100 underline-offset-4 hover:decoration-verde-700",
+                                  ativo && "decoration-verde-700",
+                                )}
+                              >
+                                {p.nome}
+                                {ativo && auto.ligado && (
+                                  <BarraTempo
+                                    key={escolhido}
+                                    duracaoMs={auto.duracaoMs}
+                                    rodando={auto.rodando}
+                                    aoTerminar={auto.avancar}
+                                    className="inset-x-0 bottom-0.5 h-0.5 bg-verde-100"
+                                  />
+                                )}
+                              </button>
+                            </th>
+                            <td className="px-3 text-center text-[15px]">{p.es}</td>
+                            <td className="px-3 text-center text-[15px]">{p.pp}</td>
+                            <td className="px-3 text-center text-[15px]">{p.em}</td>
+                            <td className="px-3">
+                              <span
+                                className={cn(
+                                  "inline-block rounded-sm px-2 py-1 text-xs whitespace-nowrap",
+                                  p.alerta
+                                    ? "bg-status-alerta-bg text-status-alerta-texto"
+                                    : "bg-verde-50 text-verde-700",
+                                )}
+                              >
+                                {p.leitura}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <p
+                  key={escolhido}
+                  ref={marcarPainel}
+                  aria-live="polite"
+                  className="m-0 mt-4 border-l-2 border-verde-700 pl-4 text-corpo-s text-tinta-900 motion-safe:animate-aparecer"
+                >
+                  {(PERFIS[escolhido] ?? PERFIS[0]).explicacao}
+                </p>
+                <p className="m-0 mt-4 text-[11px] leading-4 text-tinta-500">
+                  Exemplo ilustrativo. ES = estoque de segurança; PP = ponto de pedido; EM = estoque
+                  máximo. Valores em unidades, sem execução do motor nesta prévia.
+                </p>
               </div>
-              <p
-                key={escolhido}
-                aria-live="polite"
-                className="m-0 mt-4 border-l-2 border-verde-700 pl-4 text-corpo-s text-tinta-900 motion-safe:animate-aparecer"
-              >
-                {(PERFIS[escolhido] ?? PERFIS[0]).explicacao}
-              </p>
-              <p className="m-0 mt-4 text-[11px] leading-4 text-tinta-500">
-                Exemplo ilustrativo. ES = estoque de segurança; PP = ponto de pedido; EM = estoque
-                máximo. Valores em unidades, sem execução do motor nesta prévia.
-              </p>
-            </div>
-          </figure>
+            </figure>
+          </div>
         </Revelar>
       </div>
     </section>
