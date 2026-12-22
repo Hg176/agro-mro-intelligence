@@ -2,6 +2,7 @@
 (o Alembic e o guarda de workspace dependem disso)."""
 
 from app.models.casos_controle import ControlCasePreference
+from app.models.cobranca import PaymentWebhookEvent, Subscription, SubscriptionInvoice
 from app.models.conta import (
     AccountDeletion,
     EmailChangeRequest,
@@ -41,6 +42,9 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "AccountDeletion",
+    "PaymentWebhookEvent",
+    "Subscription",
+    "SubscriptionInvoice",
     "ControlCasePreference",
     "EmailChangeRequest",
     "Material",

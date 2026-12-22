@@ -12,6 +12,7 @@ export function CartaoPlano() {
   const { plano } = useSessao();
   const demonstracao = plano.estado === "demonstracao";
   const leitura = plano.estado === "somente_leitura";
+  const bloqueado = plano.estado === "bloqueado";
 
   const uso =
     plano.itens_limite === null
@@ -23,9 +24,11 @@ export function CartaoPlano() {
     ? "Assine para liberar tudo"
     : leitura
       ? "● Somente leitura"
-      : plano.renova_em
-        ? `Renova em ${dataDoInstante(plano.renova_em)}`
-        : null;
+      : bloqueado
+        ? "● Acesso bloqueado"
+        : plano.renova_em
+          ? `Renova em ${dataDoInstante(plano.renova_em)}`
+          : null;
 
   return (
     <Link
@@ -48,7 +51,7 @@ export function CartaoPlano() {
           <span
             className={cn(
               "block h-1.5 rounded-[3px]",
-              leitura ? "bg-status-ruptura" : "bg-ouro-500",
+              leitura || bloqueado ? "bg-status-ruptura" : "bg-ouro-500",
             )}
             // Largura vem pronta da API (fracao_uso); o front não divide usado por limite.
             style={{ width: largura }}

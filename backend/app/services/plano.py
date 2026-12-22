@@ -1,8 +1,8 @@
 """O que a tela Seu plano mostra sobre os planos (CONTEXTO §16, landing, Planos*.dc.html).
 
 Preço e limite do Intelligence moram aqui, no backend: o front só exibe. A cobrança (gateway,
-assinatura, faturas) é outro passo e ainda não existe; até lá ASSINATURA_DISPONIVEL é falso e o
-estado do plano só muda pela equipe (workspaces.plan_state).
+assinatura, faturas) fica em app/services/cobranca.py; assinatura_disponivel = a chave do Asaas
+está no .env (AppSettings.cobranca_ativa).
 """
 
 from __future__ import annotations
@@ -16,17 +16,12 @@ from app.services.importacao_carga import LIMITE_DEMONSTRACAO
 PRECO_INTELLIGENCE = Decimal("100.00")
 LIMITE_INTELLIGENCE = 1000
 
-# Vira verdadeiro quando o gateway de pagamento entrar (decisão do Hugo, 22/12/2026: tela agora,
-# cobrança depois).
-ASSINATURA_DISPONIVEL = False
-
-
 def _fracao(usados: int, limite: int) -> str:
     """Fração pronta para a barra ("0" a "1"): o front não divide usado por limite."""
     return str(Decimal(usados) / Decimal(limite))
 
 
-def resumo_do_plano(estado: str, posicoes: int, com_md: int) -> dict:
+def resumo_do_plano(estado: str, posicoes: int, com_md: int, *, cobranca_ativa: bool = False) -> dict:
     """Resposta de GET /api/v1/plano. posicoes = materiais do espaço; com_md = linhas do MD.
 
     Na demonstração conta o MD (item + local), como no GET /me: é o que a demonstração analisa.
@@ -48,7 +43,7 @@ def resumo_do_plano(estado: str, posicoes: int, com_md: int) -> dict:
             "fracao_uso": _fracao(min(posicoes, LIMITE_INTELLIGENCE), LIMITE_INTELLIGENCE),
         },
         "posicoes_importadas": posicoes,
-        "assinatura_disponivel": ASSINATURA_DISPONIVEL,
+        "assinatura_disponivel": cobranca_ativa,
         "conclusao": _conclusao(estado, em_uso, analisados, posicoes),
     }
 

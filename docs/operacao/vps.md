@@ -103,6 +103,9 @@ O `-T` é obrigatório para o stdin chegar ao comando. Detalhes em [usuarios.md]
 Fila de e-mail e Google: `docs/operacao/email.md` (serviço `email` do compose, sobe só com
 `EMAIL_ATIVO=true`; `infra/vps/dc logs --tail 50 email`).
 
+Cobrança das assinaturas (Asaas: chave, token do webhook, desbloquear conta):
+`docs/operacao/cobranca-asaas.md`.
+
 ### Backup e teste de restauração
 
 ```bash

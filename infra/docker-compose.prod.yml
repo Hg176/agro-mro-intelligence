@@ -102,6 +102,11 @@ services:
       R2_FOTOS_BUCKET: ${R2_FOTOS_BUCKET:-agro-mro-fotos}
       R2_FOTOS_CHAVE_ID: ${R2_FOTOS_CHAVE_ID:-}
       R2_FOTOS_CHAVE_SECRETA: ${R2_FOTOS_CHAVE_SECRETA:-}
+      # Cobrança das assinaturas pelo Asaas (docs/operacao/cobranca-asaas.md). Vazias = a tela
+      # Seu plano segue com o assinar pelo e-mail do comercial e o webhook responde 401.
+      ASAAS_AMBIENTE: ${ASAAS_AMBIENTE:-sandbox}
+      ASAAS_API_KEY: ${ASAAS_API_KEY:-}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"

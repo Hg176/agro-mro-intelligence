@@ -803,7 +803,8 @@ O que ainda depende do Sander ou de dados reais antes de recomendação comercia
 - Taxas conferidas em 30/10/2026: Pix e boleto R$ 1,99; cartão 2,99% + R$ 0,49; NFS-e R$ 0,49.
 - Roteiro com **14 cenários**. Em 02/11/2026: **9 de 14 passaram** (1, 2, 3, 6, 7, 8, 9, 12, 14), nenhum falhou, abertos 4, 5, 10, 11 e 13. Webhook funcionando (URL do túnel, eventos SUBSCRIPTION, reiniciar fila após mudar `.env`).
 - Bug conhecido: evento de assinatura antiga rebaixa cliente para Gratuito. Botão "Recomeçar" do laboratório deixava assinaturas órfãs.
-- **Ainda não é para desenvolver a cobrança no produto** sem decisão do Hugo; primeiro fechar os testes.
+- **22/12/2026: Hugo liberou a cobrança no produto** (tela Seu plano + Asaas, migração 0016). Fatura hospedada do Asaas (billingType UNDEFINED: o cliente escolhe Pix, boleto ou cartão lá; cartão nunca passa pelo Agro MRO). A nota sai para **CPF ou CNPJ** (a conta continua sendo de uma pessoa). Desligado até `ASAAS_API_KEY` e `ASAAS_WEBHOOK_TOKEN` no `.env`. Operação: `docs/operacao/cobranca-asaas.md`.
+- Evento de assinatura antiga é ignorado (corrige o bug do laboratório). Chamada ao Asaas sem resposta não é repetida sozinha: a próxima tentativa procura a assinatura pela referência antes de criar outra.
 
 ### 16.1 Estados do tenant (assinatura)
 
@@ -813,10 +814,11 @@ O que ainda depende do Sander ou de dados reais antes de recomendação comercia
 | **Ativo** | pagamento confirmado pelo webhook (Pix, boleto, cartão) | completo |
 | **Somente leitura** | fatura vencida | **vê tudo, não altera** (decisão do Sander em 02/11: "não precisa perder, continua tendo acesso, mas leitura") |
 | **Bloqueado** | estorno | sem acesso; desbloqueio manual |
-| **Cancelado** | cancelamento da assinatura | exclusão em cascata dos dados pessoais, com proposta de **30 dias de carência** (LGPD) caso o cliente volte |
+| **Cancelado** | cancelamento da assinatura | **Hugo, 22/12/2026:** segue Ativo até o fim do período pago; depois **Somente leitura sem prazo**. Os dados ficam até o usuário excluir a conta (a exclusão pede cancelar antes). Substitui a proposta antiga de exclusão em cascata com 30 dias de carência. |
 
 Regras:
 
+- Libera em `PAYMENT_CONFIRMED` ou `PAYMENT_RECEIVED`. Vencida (`PAYMENT_OVERDUE`) → Somente leitura. Estorno ou contestação (`PAYMENT_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`) → Bloqueado; só abrem Seu plano e Minha conta; desbloqueio manual (`app.cli desbloquear-conta`).
 - Pagou a vencida → volta para Ativo.
 - **Duas faturas vencidas: precisa pagar as duas** para voltar a Ativo (pagou uma, segue em leitura).
 - Cartão recusado não libera; continua Gratuito.

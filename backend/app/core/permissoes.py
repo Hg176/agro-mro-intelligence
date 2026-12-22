@@ -7,7 +7,9 @@ Papéis (decisão do Hugo, 01/12/2026):
 Plano:
 - somente_leitura: todas falsas (fatura vencida: vê tudo, não altera; CONTEXTO §16.1);
 - demonstracao: exportar_excel falsa (demonstração sem emissão de Excel; §20.1 item 5);
-- ativo: sem corte.
+- ativo: sem corte;
+- bloqueado (estorno ou contestação no cartão): todas falsas, e a API só deixa ver /me, /plano e
+  /conta (app/api/deps.py).
 
 ``editar_fotos`` é proposta do Hugo: quem pode enviar foto é pergunta ABERTA ao Sander. Até a
 resposta, dono e analista podem (em plano que permite escrita).
@@ -26,7 +28,7 @@ PERMISSOES = (
     "gerenciar_espaco",
 )
 PAPEIS = ("dono", "analista", "leitura")
-ESTADOS_PLANO = ("demonstracao", "ativo", "somente_leitura")
+ESTADOS_PLANO = ("demonstracao", "ativo", "somente_leitura", "bloqueado")
 
 _DO_PAPEL: dict[str, frozenset[str]] = {
     "dono": frozenset(PERMISSOES),
@@ -37,6 +39,7 @@ _CORTE_DO_PLANO: dict[str, frozenset[str]] = {
     "ativo": frozenset(),
     "demonstracao": frozenset({"exportar_excel"}),
     "somente_leitura": frozenset(PERMISSOES),
+    "bloqueado": frozenset(PERMISSOES),
 }
 
 

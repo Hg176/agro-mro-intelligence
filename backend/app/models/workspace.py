@@ -19,14 +19,15 @@ class Workspace(Base):
     __tablename__ = "workspaces"
     __table_args__ = (
         CheckConstraint(
-            "plan_state IN ('demonstracao', 'ativo', 'somente_leitura')", name="plan_state_valido"
+            "plan_state IN ('demonstracao', 'ativo', 'somente_leitura', 'bloqueado')", name="plan_state_valido"
         ),
     )
 
     id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    # Estado do plano (CONTEXTO §16.1, só os três desta etapa). SEM padrão: quem cria o
-    # workspace diz o estado. A mudança pela cobrança fica para o passo do Asaas.
+    # Estado do plano (CONTEXTO §16.1). SEM padrão: quem cria o workspace diz o estado. Depois,
+    # muda pela cobrança (app/services/cobranca.py, só pelo webhook validado). bloqueado (0016):
+    # estorno ou contestação no cartão; sem acesso aos dados, desbloqueio manual.
     plan_state: Mapped[str] = mapped_column(Text, nullable=False)
     # Versão dos dados do espaço: sobe 1 a cada carga completed (chave do cache da Visão geral).
     data_version: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)

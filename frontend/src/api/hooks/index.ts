@@ -12,7 +12,7 @@ import { chaves } from "@/api/chaves";
 import { criarMaterial, listarMateriais, type ParametrosMateriais } from "@/api/materiais";
 import { obterImpacto, obterNivelServico, obterPreviaAdocao } from "@/api/nivelServico";
 import { obterPlanejamento } from "@/api/planejamento";
-import { obterPlano } from "@/api/plano";
+import { assinarPlano, cancelarAssinatura, obterPlano } from "@/api/plano";
 import { obterRegras } from "@/api/regras";
 import { obterSaudeDados } from "@/api/saudeDados";
 import { obterOpcoesEntrar, obterSessao } from "@/api/sessao";
@@ -37,6 +37,26 @@ export function useConta() {
 /** GET /plano (tela Seu plano). */
 export function usePlano() {
   return useQuery({ queryKey: chaves.plano, queryFn: ({ signal }) => obterPlano(signal) });
+}
+
+/** Assinar: o front só leva o navegador para a página do Asaas; o plano muda pelo webhook. */
+export function useAssinarPlano() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (documento: string) => assinarPlano(documento),
+    onSettled: () => cliente.invalidateQueries({ queryKey: chaves.plano }),
+  });
+}
+
+export function useCancelarAssinatura() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: () => cancelarAssinatura(),
+    onSettled: async () => {
+      await cliente.invalidateQueries({ queryKey: chaves.plano });
+      await cliente.invalidateQueries({ queryKey: chaves.sessao });
+    },
+  });
 }
 
 /** GET /sessao/opcoes (tela Entrar). Falhou: trata como tudo desligado (só e-mail e senha). */

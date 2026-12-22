@@ -25,7 +25,7 @@ GET    /api/v1/conta/exportar              (só o dono; na equipe interna, anali
   200  application/zip; 403 sem_permissao; 429 muitos_pedidos (1 a cada 5 min por pessoa)
 POST   /api/v1/conta/excluir               {senha_atual, confirmacao: "EXCLUIR"}
   200  {apagar_em} + cookie apagado (todas as sessões encerradas)
-  400  senha_atual_incorreta; 409 espaco_com_outras_pessoas; 422 confirmacao_invalida; 429 muitas_tentativas
+  400  senha_atual_incorreta; 409 espaco_com_outras_pessoas, assinatura_aberta; 422 confirmacao_invalida; 429 muitas_tentativas
 
 O cliente não vê "espaço": cada pessoa tem um só (assinatura por CPF, Hugo 02/12 e 17/12/2026), então a
 tela não mostra nem renomeia o espaço. O workspace vem só da sessão (nada de id no corpo ou na URL). Escritas passam pelo CSRF como as
@@ -64,6 +64,7 @@ MENSAGEM_LINK = "Este link venceu ou já foi usado. Peça a troca de novo na tel
 MENSAGEM_TROCA = "Enviamos um link para o e-mail novo. Até você clicar nele, continue entrando com o e-mail atual."
 # Só a equipe interna cai aqui (espaço com mais de uma pessoa); cliente tem espaço próprio.
 MENSAGEM_COMPARTILHADO = "Esta conta é da equipe Agro MRO. A exclusão dela é feita pelo suporte."
+MENSAGEM_ASSINATURA = "Cancele a assinatura em Seu plano antes de excluir a conta."
 INTERVALO_EXPORTAR = timedelta(minutes=5)
 
 # Uma cópia a cada 5 min por pessoa, neste processo (a API roda com 1 worker na VPS).
@@ -313,6 +314,9 @@ def excluir(corpo: ExcluirIn, request: Request, response: Response, ctx: Ctx, db
     except servico.EspacoCompartilhado:
         db.rollback()
         raise HTTPException(409, {"code": "espaco_com_outras_pessoas", "message": MENSAGEM_COMPARTILHADO}) from None
+    except servico.AssinaturaAberta:
+        db.rollback()
+        raise HTTPException(409, {"code": "assinatura_aberta", "message": MENSAGEM_ASSINATURA}) from None
     log.info("conta: exclusão pedida user_id=%s", ctx.user_id, extra={"user_id": ctx.user_id})
     response.delete_cookie(COOKIE_SESSAO, path="/api", httponly=True, samesite="lax",
                            secure=request.app.state.settings.APP_ENV == "prod")

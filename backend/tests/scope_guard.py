@@ -24,6 +24,7 @@ ALLOWLIST: dict[str, str] = {
     "email_change_requests": "o e-mail é da pessoa (identidade global), não de um workspace",
     "account_deletions": "registro mínimo de conta já apagada (LGPD): a pessoa e os espaços não existem mais",
     "signup_requests": "o cadastro acontece antes de existir a pessoa e o workspace",
+    "payment_webhook_events": "o evento do gateway chega sem sessão; o espaço é achado pela assinatura",
 }
 
 
