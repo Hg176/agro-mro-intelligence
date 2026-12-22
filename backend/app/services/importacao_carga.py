@@ -214,6 +214,12 @@ def _aplicar_md(db: Session, workspace_id: int, linhas: list) -> tuple[int, int,
             p.service_level_source = "default"
         if v["lead_time_days"] is not None and p.lead_time_source != "customer_manual":
             p.lead_time_days, p.lead_time_source = v["lead_time_days"], "master_data"
+        # σLT e R (colunas do MD desde 22/12/2026): informado vai para o parâmetro; vazio não mexe
+        # (o cálculo usa o padrão: 5% do LT e 30 dias, app/services/regras_produto.py).
+        if v.get("lead_time_std_dev") is not None:
+            p.lead_time_std_dev = v["lead_time_std_dev"]
+        if v.get("review_period_days") is not None:
+            p.review_period_days = v["review_period_days"]
     db.flush()
     return inseridas, atualizadas, set(ids)
 

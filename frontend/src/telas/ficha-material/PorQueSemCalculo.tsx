@@ -29,7 +29,7 @@ export function PorQueSemCalculo({
     ...saude.causas.map((c) => ({
       chave: c,
       texto: CAUSAS[c].curta,
-      informativa: c === "nivel_servico_zero",
+      informativa: c === "nivel_servico_zero" || c === "data_inicial_assumida",
     })),
     ...(saude.abc_travada
       ? [{ chave: "abc_travada", texto: ABC_TRAVADA, informativa: false }]

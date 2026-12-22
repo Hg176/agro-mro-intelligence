@@ -167,7 +167,7 @@ def test_colunas_reconhecimento_e_exemplo(client: TestClient, ws: int) -> None:
     assert por["xyz_criticality"]["exemplo"] is None  # vazio no arquivo; o padrão X não é exemplo
     assert (por["maximum_stock"]["coluna"], por["maximum_stock"]["confianca"]) == (None, "nenhuma")
     assert d["lembrado"] is None
-    assert d["total_campos"] == 16 and d["campos_ligados"] == 11
+    assert d["total_campos"] == 18 and d["campos_ligados"] == 11  # + σLT e R (22/12/2026)
     assert d["colunas_do_arquivo"][-1] == "Coluna extra"
 
 
@@ -251,7 +251,7 @@ def test_modelo(client: TestClient, ws: int) -> None:
     dados = list(livro["Dados mestres"].values)
     assert len(dados) == 1 and dados[0][:3] == ("Código", "Local", "Descrição")
     guia = list(livro["Como preencher"].values)
-    assert guia[0] == ("Campo", "Obrigatório", "Formato") and len(guia) == 17
+    assert guia[0] == ("Campo", "Obrigatório", "Formato") and len(guia) == 19  # + σLT e R (22/12/2026)
     # O cabeçalho do modelo é reconhecido com confiança alta.
     aid = enviar(client, ws, r.content, "modelo.xlsx").json()
     assert aid["linhas"] == 0

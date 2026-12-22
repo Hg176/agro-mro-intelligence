@@ -71,6 +71,13 @@ CAMPOS: dict[str, tuple[Campo, ...]] = {
            formato="1, 2 ou 3. Vazio: 3 (padrão Agro MRO)"),
         _c("lead_time_days", "Lead time (dias)", ("lead time",),
            formato="Número inteiro de 1 a 365. Vazio: não informado"),
+        _c("lead_time_std_dev", "Variação do prazo (σLT, dias)",
+           ("variação do prazo", "variacao do prazo", "variação do prazo (σlt)", "desvio do lead time",
+            "desvio padrão do lead time", "σlt", "sigma lt"),
+           formato="Número de dias (até 4 casas), zero ou mais. Vazio: 5% do lead time (padrão Agro MRO)"),
+        _c("review_period_days", "Revisão (R, dias)", ("revisão", "revisao", "revisão (r)", "período de revisão",
+                                                       "periodo de revisao"),
+           formato="Número inteiro de 1 a 365. Vazio: 30 dias (padrão Agro MRO)"),
     ),
     "movements": (
         _c("code", "Código", ("codigo", "código", "sku"), obrigatorio=True,

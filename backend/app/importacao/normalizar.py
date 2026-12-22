@@ -190,6 +190,15 @@ def lead_time(texto: str) -> int | None:
     return valor
 
 
+def revisao(texto: str) -> int | None:
+    bruto = (texto or "").strip()
+    if not bruto:
+        return None
+    if not _INTEIRO.fullmatch(bruto) or not 1 <= int(bruto) <= 365:
+        raise _Erro("Revisão (R) deve ser um número inteiro de dias, de 1 a 365. Vazio: 30 dias (padrão).")
+    return int(bruto)
+
+
 def referencia_saldo(texto: str) -> str | None:
     bruto = (texto or "").strip().casefold()
     if not bruto:
@@ -251,6 +260,8 @@ def _md(linha: LinhaNormalizada, b: dict[str, str]) -> None:
     v["maximum_stock"] = _tentar(linha, b, "maximum_stock", numero, b.get("maximum_stock", ""))
     v["average_price"] = _tentar(linha, b, "average_price", numero, b.get("average_price", ""))
     v["lead_time_days"] = _tentar(linha, b, "lead_time_days", lead_time, b.get("lead_time_days", ""))
+    v["lead_time_std_dev"] = _tentar(linha, b, "lead_time_std_dev", numero, b.get("lead_time_std_dev", ""))
+    v["review_period_days"] = _tentar(linha, b, "review_period_days", revisao, b.get("review_period_days", ""))
 
     abc = classe_opcional(b.get("customer_abc"))
     if abc is not None and len(abc) > LIMITES_TEXTO["customer_abc"]:
@@ -271,7 +282,8 @@ def _md(linha: LinhaNormalizada, b: dict[str, str]) -> None:
     v["purchasability"] = int(compra) if compra else 3
     v["purchasability_source"] = ORIGEM_CLIENTE if compra else ORIGEM_PADRAO
 
-    for nome, mensagem in (("maximum_stock", "Saldo máximo negativo. Confira o valor no ERP."),
+    for nome, mensagem in (("lead_time_std_dev", "Variação do prazo (σLT) negativa. Confira o valor."),
+                           ("maximum_stock", "Saldo máximo negativo. Confira o valor no ERP."),
                            ("average_price", "Preço negativo. Confira o valor no ERP.")):
         if v.get(nome) is not None and v[nome] < 0:
             linha.erros.append(ErroDeLinha(nome, (b.get(nome) or "").strip(), mensagem))

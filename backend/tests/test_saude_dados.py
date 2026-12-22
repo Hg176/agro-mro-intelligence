@@ -2,13 +2,17 @@
 
 Massa sintética, uma posição por causa, em três períodos (coortes da ABC):
 
-- Período A (01 a 10/01/2026): 000001 e 000002 completas nos dados + 000003 sem preço. O preço
-  ausente tira a 000003 da base da ABC e trava a ABC das três (abc_cohort_incomplete).
+- Período A (01 a 10/01/2026): 000001 e 000002 completas nos dados + 000003 sem preço. Desde
+  22/12/2026 (decisão do Sander, app/services/regras_produto.py) o preço ausente entra na ABC como
+  R$ 0,01 e não trava mais as outras (antes: abc_cohort_incomplete nas três).
 - Período B (01 a 20/01/2026): 000010 completa; 000011 sem unidade; 000012 unidade L sem
   múltiplo; 000013 sem LT; 000014 LT 30 (período de 20 dias); 000015 só entrada (PQR S, NS zero
   pela matriz V3); 000016 sem saldo final.
-- Período C (01 a 15/01/2026): 000020 sem movimento + 000021 completa (ABC travada pela 000020).
-- 000030 sem data inicial; 000040 só nos movimentos (sem Dados Mestres).
+- Período C (01 a 15/01/2026): 000020 sem movimento (ABC D desde 22/12/2026) + 000021 completa (a
+  ABC dela não fica mais travada pela 000020).
+- 000030 sem data inicial: assume a do movimento mais antigo do espaço (01/01/2026, 22/12/2026).
+- 000031 sem data final (período inválido); 000040 só nos movimentos (sem Dados Mestres).
+- σLT e R vazios em todas: 5% do LT e 30 dias (padrão desde 22/12/2026).
 
 Todas com 1 entrada no dia 1 e saídas de 1, 2 e 3 alternadas (salvo indicação). LT 2.
 """
@@ -26,6 +30,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.models import Material, MaterialMasterData, Movement, PlanningParameter
+from app.services.saude_dados import INFORMATIVAS
 from tests.sessao_teste import cabecalhos, criar_espaco
 
 URL = "/api/v1/saude-dados"
@@ -48,6 +53,7 @@ POSICOES = [
     ("000020", C, "UN", 2, "3", "5", "nenhum"),
     ("000021", C, "UN", 2, "3", "5", "normal"),
     ("000030", (None, A[1]), "UN", 2, "3", "5", "normal"),
+    ("000031", (A[0], None), "UN", 2, "3", "5", "normal"),
 ]
 
 
@@ -78,7 +84,7 @@ def semear(engine: Engine, nome: str = "Saúde") -> tuple[int, dict[str, int]]:
                 continue
             _mov(db, ws, m.id, A[0], "IN", 40)
             if movs == "normal":
-                for d in range((fim - A[0]).days + 1):
+                for d in range(((fim or A[1]) - A[0]).days + 1):
                     _mov(db, ws, m.id, A[0] + timedelta(days=d), "OUT", 1 + d % 3)
         so_mov = Material(workspace_id=ws, code="000040", location="1001")
         db.add(so_mov)
@@ -108,31 +114,33 @@ def test_pendencias_por_causa_conferidas_a_mao(client: TestClient, app_engine: E
     d = r.json()
     assert set(d) == {"posicoes", "completas", "percentual_completas", "travadas_abc", "calculado_em",
                        "pendencias"}
-    assert d["posicoes"] == 14
-    # Só a 000010 tem saldo, PP e EM: período B sem trava, unidade, LT e histórico certos.
-    assert d["completas"] == 1 and d["percentual_completas"] == str(Decimal(100) / Decimal(14))
-    # ABC travada por outra posição: 000001 e 000002 (período A) e 000021 (período C).
-    assert d["travadas_abc"] == 3
+    assert d["posicoes"] == 15
+    # Saldo, PP e EM calculados (σLT e R pelo padrão): 000001, 000002, 000003 (preço só falta no
+    # valor), 000010, 000021 e 000030 (data inicial assumida).
+    assert d["completas"] == 6 and d["percentual_completas"] == str(Decimal(600) / Decimal(15))
+    # Nenhuma ABC travada (sem preço = R$ 0,01; sem movimento = D; Sander, 22/12/2026).
+    assert d["travadas_abc"] == 0
     p = _por_causa(d)
     assert [x["causa"] for x in d["pendencias"]] == [
         "sem_dados_mestres", "periodo_invalido", "sem_preco", "sem_movimento", "sem_saldo_final", "sem_unidade",
-        "sem_lead_time", "historico_curto", "nivel_servico_zero"]
+        "sem_lead_time", "historico_curto", "nivel_servico_zero", "data_inicial_assumida"]
     contagem = {c: (x["posicoes"], [e["code"] for e in x["exemplos"]]) for c, x in p.items()}
     assert contagem == {
         "sem_dados_mestres": (1, ["000040"]),
-        "periodo_invalido": (1, ["000030"]),
+        "periodo_invalido": (1, ["000031"]),
         "sem_preco": (1, ["000003"]),
         "sem_movimento": (1, ["000020"]),
         "sem_saldo_final": (1, ["000016"]),
         "sem_unidade": (2, ["000011", "000012"]),
         "sem_lead_time": (1, ["000013"]),
         "historico_curto": (1, ["000014"]),
-        "nivel_servico_zero": (1, ["000015"]),
+        "nivel_servico_zero": (2, ["000015", "000020"]),  # 000020: D/S pela matriz V3
+        "data_inicial_assumida": (1, ["000030"]),
     }
-    assert p["sem_preco"]["travam_abc"] == 2 and p["sem_movimento"]["travam_abc"] == 1
-    assert p["sem_unidade"]["travam_abc"] is None
+    assert all(x["travam_abc"] is None for x in p.values())
     assert p["nivel_servico_zero"]["tipo"] == "informativa" and not p["nivel_servico_zero"]["planilha"]
-    assert all(x["tipo"] == "corrigir" and x["planilha"] for c, x in p.items() if c != "nivel_servico_zero")
+    assert p["data_inicial_assumida"]["tipo"] == "informativa" and p["data_inicial_assumida"]["planilha"]
+    assert all(x["tipo"] == "corrigir" and x["planilha"] for c, x in p.items() if c not in INFORMATIVAS)
     assert all("material_ids" not in x for x in d["pendencias"])  # só a planilha usa
 
 
@@ -208,7 +216,7 @@ def test_planilha_corrigida_volta_pela_importacao(client: TestClient, app_engine
     assert (md[0], md[1], md[2], md[3], un) == (Decimal(7), 2, A[0], "agro_mro_default", "UN")
     d = pronta(client, ws).json()
     p = _por_causa(d)
-    assert "sem_preco" not in p and d["travadas_abc"] == 1  # só a 000021 (período C) continua travada
+    assert "sem_preco" not in p and d["travadas_abc"] == 0
 
 
 def test_permissoes_e_causas_sem_planilha(client: TestClient, app_engine: Engine) -> None:
@@ -233,7 +241,7 @@ def test_acesso_cruzado(client: TestClient, app_engine: Engine) -> None:
         conn.execute(text("INSERT INTO materials (workspace_id, code, location) VALUES (:w, '000777', '3001')"),
                      {"w": b})
     da, db_ = pronta(client, a).json(), pronta(client, b).json()
-    assert (da["posicoes"], db_["posicoes"]) == (14, 1)
+    assert (da["posicoes"], db_["posicoes"]) == (15, 1)
     assert [(p["causa"], [e["code"] for e in p["exemplos"]]) for p in db_["pendencias"]] == [
         ("sem_dados_mestres", ["000777"])]
     # A planilha de B só traz a posição de B (os ids vêm da leitura de B e a consulta filtra o espaço).
@@ -254,8 +262,9 @@ def test_ficha_traz_o_que_falta_da_posicao(client: TestClient, app_engine: Engin
         return r.json()["data_health"]
 
     assert saude("000013") == {"causas": ["sem_lead_time"], "abc_travada": False}
-    assert saude("000001") == {"causas": [], "abc_travada": True}
+    assert saude("000001") == {"causas": [], "abc_travada": False}  # sem preço não trava (22/12/2026)
     assert saude("000003") == {"causas": ["sem_preco"], "abc_travada": False}
     assert saude("000010") == {"causas": [], "abc_travada": False}
-    assert saude("000030") == {"causas": ["periodo_invalido"], "abc_travada": False}
+    assert saude("000030") == {"causas": ["data_inicial_assumida"], "abc_travada": False}
+    assert saude("000031") == {"causas": ["periodo_invalido"], "abc_travada": False}
     assert saude("000040") == {"causas": ["sem_dados_mestres"], "abc_travada": False}

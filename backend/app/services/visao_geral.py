@@ -83,8 +83,9 @@ SEM_DADOS = "Nenhum dado importado ainda"
 # Formato do conteúdo guardado no cache. Conteúdo de outro formato é recalculado (a 2 trouxe
 # "posicoes", a base de Materiais e da busca; a 3 trouxe "resumo" e as classes por posição na
 # tabela posicao_classes, que a ficha e a análise leem; a 4 trouxe "saude", da tela Saúde dos dados;
-# a 5 trouxe resumo["casos"], as contagens por alerta da tela Casos de controle).
-FORMATO = 5
+# a 5 trouxe resumo["casos"], as contagens por alerta da tela Casos de controle; a 6 recalcula com
+# as regras do produto de 22/12/2026, app/services/regras_produto.py).
+FORMATO = 6
 # Partes do conteúdo (cada tela lê só as que usa: o conteúdo inteiro passa de 10 MB num espaço
 # de 15 mil posições, e ler tudo a cada tela custava segundos na VPS).
 PARTES = ("visao", "linhas", "posicoes", "resumo", "saude", "calculado_em")

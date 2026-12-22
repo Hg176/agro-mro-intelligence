@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ImportLoad, Material, PipelineOrder
 from app.motor.approved_temporal import build_temporal
-from app.services import imagens_material, saude_dados
+from app.services import imagens_material, regras_produto, saude_dados
 from app.services.analise_material import (
     MaterialNaoEncontrado,
     _campo,
@@ -221,7 +221,9 @@ def montar_ficha(pop, material, imagens: list[dict], pedidos: tuple[dict | None,
 
     md = {
         "initial_stock": _declarado(getattr(master, "initial_stock", None)),
-        "initial_stock_date": _declarado(_iso(getattr(master, "initial_stock_date", None))),
+        "initial_stock_date": _declarado(_iso(getattr(master, "initial_stock_date", None)),
+                                         origem=regras_produto.ORIGEM_DATA_ASSUMIDA
+                                         if regras_produto.data_assumida(master) else "customer"),
         "opening_balance_timing": _declarado(getattr(master, "opening_balance_timing", None)),
         "final_stock": _declarado(getattr(master, "final_stock", None)),
         "final_stock_date": _declarado(_iso(getattr(master, "final_stock_date", None))),
@@ -286,6 +288,10 @@ def montar_ficha(pop, material, imagens: list[dict], pedidos: tuple[dict | None,
         else:
             md[nome] = {"value": o["value"], "state": "zero" if o["value"] == 0 else "available",
                         "source": o.get("source") or "customer", "reason": None}
+    # σLT e R vazios usam o padrão do Agro MRO (5% do LT; 30 dias): a ficha mostra "padrão".
+    for nome, origem in regras_produto.parametros_efetivos(parameter)[1].items():
+        if md[nome]["value"] is not None:
+            md[nome]["source"] = origem
     policy = r["quantity_policy"]
     termometro = sheet["thermometer"]
     limites = {k: _campo(termometro["limits"][k]) for k in LIMITES}

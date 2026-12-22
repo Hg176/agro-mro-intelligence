@@ -22,7 +22,7 @@ describe("Saúde dos dados", () => {
     await abrir();
     const faixa = await screen.findByRole("region", { name: "Conclusão" });
     expect(faixa).toHaveTextContent(
-      "80,7% das posições com cálculo completo (655 de 812). O que mais trava: sem preço médio.",
+      "80,7% das posições com cálculo completo (655 de 812). O que mais trava: preço vazio ou zero.",
     );
     expect(screen.getByText(/812 posições \(material \+ local\)/)).toBeInTheDocument();
   });
@@ -32,7 +32,7 @@ describe("Saúde dos dados", () => {
     await screen.findByRole("region", { name: "Conclusão" });
     // Sem preço: 6 posições + 64 travadas = 70; sem unidade 41; sem LT 23; sem MD 9.
     expect(cartoes().map((c) => within(c).getByRole("heading").textContent)).toEqual([
-      "Sem preço médio",
+      "Preço vazio ou zero",
       "Sem unidade de medida",
       "Sem lead time",
       "Movimento sem Dados Mestres",

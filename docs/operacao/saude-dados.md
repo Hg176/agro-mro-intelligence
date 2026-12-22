@@ -23,6 +23,9 @@ preenche e importa em Dados Mestres (acrescentar); o cálculo é refeito sozinho
 
 ## Atenção (regra do motor, para o Sander)
 
-Uma posição **sem preço** ou **sem movimento no período** fica fora da base da ABC e trava a ABC
-de **todas** as posições com as mesmas datas (`abc_cohort_incomplete`). Sem ABC não há nível de
-serviço, e ES/PP/EM saem NC. A tela mostra quantas posições cada uma trava.
+Até 22/12/2026, uma posição **sem preço** ou **sem movimento no período** travava a ABC de
+**todas** as posições com as mesmas datas (`abc_cohort_incomplete`). Desde a decisão do Sander de
+22/12/2026 ([registro](../referencia/decisoes/2026-12-22-bateria-top10.md)) isso não acontece mais:
+preço vazio ou zero entra na ABC como R$ 0,01 e posição sem movimento fica com ABC D. As duas
+pendências continuam na tela para o cliente corrigir. Data inicial do saldo vazia vira a
+pendência informativa "Data inicial do saldo assumida" (o período começa no movimento mais antigo).
