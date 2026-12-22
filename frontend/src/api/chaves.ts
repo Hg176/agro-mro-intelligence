@@ -19,6 +19,7 @@ export const chaves = {
   regras: ["regras"] as const,
   saudeDados: ["saude-dados"] as const,
   nivelServico: ["nivel-servico"] as const,
+  casosControle: ["casos-controle"] as const,
   impactoMeta: (caso: string, meta: string) => ["nivel-servico", "impacto", caso, meta] as const,
   adocaoV3: ["nivel-servico", "adocao-v3"] as const,
   colunasDoArquivo: (arquivoId: string) => ["importacao", "colunas", arquivoId] as const,

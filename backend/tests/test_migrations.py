@@ -51,7 +51,7 @@ def test_alembic_check_sem_diferenca_entre_metadata_e_banco() -> None:
 
 
 def test_um_unico_head() -> None:
-    assert code_head() == "0014"
+    assert code_head() == "0015"
 
 
 def test_migracoes_nao_fazem_grant() -> None:
@@ -90,5 +90,19 @@ def test_0014_ida_e_volta(owner_engine: Engine) -> None:
         assert "posicao_classes" in _tabelas(owner_engine)
         unicos = {tuple(u["column_names"]) for u in inspect(owner_engine).get_unique_constraints("posicao_classes")}
         assert ("workspace_id", "data_version", "material_id") in unicos
+    finally:
+        alembic_upgrade("head")
+
+
+def test_0015_ida_e_volta(owner_engine: Engine) -> None:
+    """control_case_preferences: descer apaga a tabela, subir recria vazia com a chave única."""
+    try:
+        alembic_downgrade("0014")
+        assert "control_case_preferences" not in _tabelas(owner_engine)
+        alembic_upgrade("0015")
+        assert "control_case_preferences" in _tabelas(owner_engine)
+        unicos = {tuple(u["column_names"]) for u in inspect(owner_engine).get_unique_constraints(
+            "control_case_preferences")}
+        assert ("workspace_id", "case_code") in unicos
     finally:
         alembic_upgrade("head")

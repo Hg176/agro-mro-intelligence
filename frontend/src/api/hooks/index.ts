@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { analisarMaterial } from "@/api/analiseMaterial";
 import { obterArmazenamento } from "@/api/armazenamento";
+import { obterCasosControle } from "@/api/casosControle";
 import { obterFichaMaterial } from "@/api/fichaMaterial";
 import { buscarPosicoes } from "@/api/busca";
 import { listarGruposPadrao, listarUnidades } from "@/api/cadastros";
@@ -177,6 +178,14 @@ export function useSaudeDados() {
       consulta.state.data && calculando(consulta.state.data)
         ? INTERVALO_VISAO_CALCULANDO_MS
         : false,
+  });
+}
+
+/** Casos de controle: os 8 alertas, a ação de cada um e as contagens. */
+export function useCasosControle() {
+  return useQuery({
+    queryKey: chaves.casosControle,
+    queryFn: ({ signal }) => obterCasosControle(signal),
   });
 }
 
