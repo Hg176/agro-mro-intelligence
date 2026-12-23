@@ -1,0 +1,24 @@
+{
+  "name": "Agro MRO Intelligence",
+  "short_name": "Agro MRO",
+  "description": "Análise e parametrização do estoque MRO.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "id": "/app/visao-geral",
+  "start_url": "/app/visao-geral",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#113d2f",
+  "theme_color": "#113d2f",
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icones/icone-mascara-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

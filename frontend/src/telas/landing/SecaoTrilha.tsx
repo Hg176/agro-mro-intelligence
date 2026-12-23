@@ -106,7 +106,7 @@ function GraficoTrilha() {
   const { ref, visivel } = useAoAparecer<SVGSVGElement>();
   const suave = "transition-all ease-out motion-reduce:transition-none";
   return (
-    <figure className="m-0">
+    <figure className="relative m-0 overflow-hidden">
       <svg
         ref={ref}
         viewBox="0 0 400 260"

@@ -564,7 +564,7 @@ function Faturas({ faturas, podePagar }: { faturas: FaturaPlano[]; podePagar: bo
       <h2 id="t-faturas" className="text-titulo-s text-tinta-900">
         Faturas
       </h2>
-      <div className="mt-4 overflow-x-auto">
+      <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-[14px]">
           <thead className="text-rotulo uppercase text-tinta-500">
             <tr>
