@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { request } from "@/api/cliente";
@@ -56,21 +55,6 @@ describe("casca do app", () => {
     const avatares = screen.getAllByRole("link", { name: "HS · Minha conta (Hugo dos Santos)" });
     expect(avatares).toHaveLength(2);
     for (const a of avatares) expect(a).toHaveAttribute("href", "/app/conta");
-  });
-
-  it("no celular o botão Menu abre a gaveta com o menu e ela fecha ao trocar de tela", async () => {
-    const usuario = userEvent.setup();
-    renderizarApp("/app/visao-geral");
-    const abrir = await screen.findByRole("button", { name: "Abrir menu" });
-    expect(abrir).toHaveAttribute("aria-expanded", "false");
-    // Fechada, só existe o menu fixo (escondido por CSS abaixo de 1024 px).
-    expect(screen.getAllByRole("navigation", { name: "Menu do sistema" })).toHaveLength(1);
-
-    await usuario.click(abrir);
-    const gaveta = await screen.findByRole("dialog", { name: "Menu" });
-    await usuario.click(within(gaveta).getByRole("link", { name: "Materiais" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Menu" })).toBeNull());
-    expect(screen.getByTestId("rota-atual")).toHaveTextContent(/^\/app\/materiais$/);
   });
 
   it("tem o link de pular para o conteúdo apontando para o main", async () => {

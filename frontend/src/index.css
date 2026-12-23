@@ -462,6 +462,29 @@
 
   html {
     color-scheme: light;
+    /* Toque de app (pedido do Hugo, 23/12/2026): sem o clarão cinza do toque no celular e sem
+       o navegador aumentar a fonte sozinho ao girar a tela. */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Sem a espera do toque duplo (zoom) em botões e links: o toque responde na hora. */
+  a,
+  button,
+  [role="button"],
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* No celular, campo com letra abaixo de 16 px faz o iPhone dar zoom ao tocar nele. */
+  @media (pointer: coarse) and (max-width: 1023.98px) {
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
   }
 
   body {

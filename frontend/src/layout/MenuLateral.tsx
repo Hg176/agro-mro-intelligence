@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Leaf, LogOut, Menu, X } from "lucide-react";
+import { ArrowLeftRight, Leaf, LogOut, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
@@ -55,29 +55,36 @@ export function MenuLateral() {
 }
 
 /**
- * Barra do topo abaixo de 1024 px: botão Menu (44 px, Fitts) e a marca. A gaveta fecha sozinha
- * quando a rota muda (o usuário tocou num item).
+ * Barra do topo abaixo de 1024 px, como cabeçalho de app: marca, lupa da busca e avatar. O menu
+ * completo abre numa gaveta pela aba "Mais" da barra de baixo (BarraAbasCelular), que fica ao
+ * alcance do polegar; a gaveta fecha sozinha quando a rota muda (o usuário tocou num item).
  */
-export function BarraMenuCelular({ busca }: { busca?: ReactNode }) {
-  // Guarda a rota em que a gaveta abriu: se a rota muda, ela conta como fechada, sem efeito.
+/**
+ * Estado da gaveta do menu, aberta pelo botão Menu do topo ou pela aba "Mais" de baixo.
+ * Guarda a rota em que a gaveta abriu: se a rota muda, ela conta como fechada, sem efeito.
+ */
+export function useGaveta() {
   const local = useLocation();
   const rota = `${local.pathname}${local.search}`;
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
-  const aberto = abertoEm === rota;
-  const setAberto = (v: boolean) => setAbertoEm(v ? rota : null);
+  return {
+    aberto: abertoEm === rota,
+    setAberto: (v: boolean) => setAbertoEm(v ? rota : null),
+  };
+}
+
+export type Gaveta = ReturnType<typeof useGaveta>;
+
+export function BarraMenuCelular({ busca, gaveta }: { busca?: ReactNode; gaveta: Gaveta }) {
+  const { aberto, setAberto } = gaveta;
 
   return (
-    <div className="sticky top-0 z-30 flex h-16 items-center gap-2 bg-verde-900 px-2 lg:hidden">
-      <button
-        type="button"
-        aria-label="Abrir menu"
-        aria-expanded={aberto}
-        onClick={() => setAberto(true)}
-        className="grid size-11 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-branco hover:bg-verde-800"
-      >
-        <Menu aria-hidden="true" className="size-6" />
-      </button>
-      <Marca />
+    // Área segura: no app instalado (tela cheia) a barra verde passa por trás do relógio e da
+    // bateria do celular; o recuo do topo empurra só o conteúdo dela.
+    <div className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-verde-900 pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] lg:hidden">
+      <span className="pl-1">
+        <Marca />
+      </span>
       {busca ? <BuscaCelular busca={busca} /> : <span className="ml-auto" />}
       <Sino variante="verde" />
       <AvatarConta className="mr-1" />
@@ -85,7 +92,7 @@ export function BarraMenuCelular({ busca }: { busca?: ReactNode }) {
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="w-[288px] max-w-[85vw] gap-0 border-r-0 bg-verde-900 p-0 sm:max-w-[288px]"
+          className="w-[288px] max-w-[85vw] gap-0 border-r-0 bg-verde-900 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:max-w-[288px]"
         >
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Telas do sistema e saída</SheetDescription>

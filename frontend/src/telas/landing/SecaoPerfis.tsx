@@ -129,7 +129,7 @@ export function SecaoPerfis() {
                 <p className="m-0 text-corpo-s text-tinta-600">
                   Selecione um perfil e compare os parâmetros.
                 </p>
-                <div className="mt-3 overflow-x-auto">
+                <div className="relative mt-3 overflow-x-auto">
                   <table className="w-full border-collapse text-corpo-s tabular-nums">
                     <thead>
                       <tr className="text-left text-xs text-tinta-500">
