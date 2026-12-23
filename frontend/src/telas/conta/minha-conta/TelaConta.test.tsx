@@ -41,7 +41,13 @@ describe("Minha conta", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Dados pessoais", "Senha", "Aparelhos conectados", "Privacidade (LGPD)"]);
+    ).toEqual([
+      "Dados pessoais",
+      "Senha",
+      "Aparelhos conectados",
+      "Avisos no sino",
+      "Privacidade (LGPD)",
+    ]);
     // Cada pessoa tem um espaço só (assinatura por CPF): a palavra não aparece na tela.
     expect(screen.getByRole("main")).not.toHaveTextContent(/espaço/i);
     // Sem mudança, sem barra de salvar.

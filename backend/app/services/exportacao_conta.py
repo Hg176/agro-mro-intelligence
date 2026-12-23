@@ -42,6 +42,8 @@ NA_COPIA: dict[str, str] = {
     "nivel_servico_alteracoes.csv": "service_level_changes",
     "casos_controle_acoes.csv": "control_case_preferences",
     "academia_aulas_concluidas.csv": "lesson_completions",
+    "avisos_sino.csv": "notifications",
+    "avisos_sino_alertas_desligados.csv": "notification_preferences",
     "assinaturas.csv": "subscriptions",
     "faturas.csv": "subscription_invoices",
     "planejamento_casos.csv": "planning_cases",
@@ -57,6 +59,7 @@ FORA_DA_COPIA: dict[str, str] = {
     "calculo_fila": "controle interno da fila de cálculo",
     "visao_geral_leituras": "resultado de cálculo, refeito a partir dos dados exportados",
     "posicao_classes": "resultado de cálculo (classes por posição), refeito a partir dos dados exportados",
+    "alert_states": "resultado de cálculo (posições em cada alerta), refeito a partir dos dados exportados",
     "user_sessions": "sessões de login (controle de segurança)",
     "workspace_members": "vínculo interno de papel; o papel vai em conta.csv",
 }

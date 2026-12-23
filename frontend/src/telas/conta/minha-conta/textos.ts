@@ -24,5 +24,6 @@ export const SECOES = [
   { id: "dados", titulo: "Dados pessoais" },
   { id: "senha", titulo: "Senha" },
   { id: "aparelhos", titulo: "Aparelhos conectados" },
+  { id: "avisos", titulo: "Avisos no sino" },
   { id: "privacidade", titulo: "Privacidade (LGPD)" },
 ] as const;

@@ -20,6 +20,11 @@
     python -m app.cli migrar-fotos-r2 [--apagar-do-disco]   (copia as fotos do disco para o R2;
                                                               docs/operacao/fotos-r2.md)
     python -m app.cli uso-armazenamento                     (uso da cota: total e os 10 maiores)
+    python -m app.cli publicar-novidade --titulo "T" --texto "Texto" [--link /app/... | https://...]
+                                                            (novidade do Agro MRO no sino de todas as
+                                                              pessoas, por 180 dias)
+    python -m app.cli listar-novidades                      (as publicadas, com o id)
+    python -m app.cli remover-novidade --id N               (tira do sino de todos)
     python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
                                                             (apaga o espaço inteiro, sem volta e sem
                                                               e-mail; ex.: espaços de teste)
@@ -194,15 +199,21 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     x = conta.apagar_contas_excluidas(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
     from app.services import cobranca
 
+    from app.services import notificacoes
+
     with Session(motor) as s2:
         encerradas = cobranca.encerrar_periodos_pagos(s2, hoje=_hoje_local(agora))
         vencidos = cobranca.apagar_pagamentos_vencidos(s2, hoje=_hoje_local(agora))
         s2.commit()
+    with Session(motor) as s3:
+        sino = notificacoes.rotina_diaria(s3, hoje=_hoje_local(agora), agora=agora)
+        s3.commit()
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s). "
              f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s). "
              f"Assinaturas canceladas que passaram a somente leitura: {encerradas}. "
-             f"Registros de pagamento com mais de 5 anos apagados: {vencidos}.")
+             f"Registros de pagamento com mais de 5 anos apagados: {vencidos}. "
+             f"Sino: {sino.vencimentos} aviso(s) de vencimento, {sino.apagadas} aviso(s) antigo(s) apagado(s).")
     if r.falhas or x.falhas:
         raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto
@@ -255,6 +266,35 @@ def apagar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> st
     db.commit()
     demonstracao.apagar_arquivos(settings.UPLOAD_DIR, args.workspace_id)
     return f"Espaço {args.workspace_id} ({nome}) apagado; {contas} conta(s) sem outro espaço apagada(s)."
+
+
+def publicar_novidade(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import notificacoes
+
+    try:
+        n = notificacoes.publicar_novidade(db, titulo=args.titulo, texto=args.texto, link=args.link, agora=agora_utc())
+    except notificacoes.EntradaInvalida as exc:
+        raise ErroDoComando(f"{exc} Nada foi publicado.") from None
+    return f"Novidade {n.id} publicada no sino de todas as pessoas: {n.title}"
+
+
+def listar_novidades(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import notificacoes
+
+    lista = notificacoes.listar_novidades_publicadas(db)
+    if not lista:
+        return "Nenhuma novidade publicada."
+    return "\n".join(f"{n.id}  {n.published_at:%Y-%m-%d %H:%M} UTC  {n.title}" for n in lista)
+
+
+def remover_novidade(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import notificacoes
+
+    try:
+        n = notificacoes.remover_novidade(db, args.id, agora=agora_utc())
+    except notificacoes.NaoEncontrada as exc:
+        raise ErroDoComando(str(exc)) from None
+    return f"Novidade {n.id} removida do sino: {n.title}"
 
 
 def _settings():  # noqa: ANN202
@@ -440,6 +480,19 @@ def _parser() -> argparse.ArgumentParser:
 
     u = sub.add_parser("uso-armazenamento", help="uso da cota de armazenamento por espaço")
     u.set_defaults(funcao=uso_armazenamento)
+
+    nv = sub.add_parser("publicar-novidade", help="publica uma novidade no sino de todas as pessoas")
+    nv.add_argument("--titulo", required=True, help="até 120 caracteres")
+    nv.add_argument("--texto", required=True, help="até 1000 caracteres")
+    nv.add_argument("--link", help="opcional: /app/... (tela do sistema) ou https://...")
+    nv.set_defaults(funcao=publicar_novidade)
+
+    ln = sub.add_parser("listar-novidades", help="lista as novidades publicadas")
+    ln.set_defaults(funcao=listar_novidades)
+
+    rn = sub.add_parser("remover-novidade", help="tira uma novidade do sino de todos")
+    rn.add_argument("--id", type=int, required=True)
+    rn.set_defaults(funcao=remover_novidade)
     return p
 
 

@@ -11,6 +11,13 @@ import { obterConta } from "@/api/conta";
 import { obterColunas, obterPainelImportacao, obterProgresso } from "@/api/importacao";
 import { chaves } from "@/api/chaves";
 import { criarMaterial, listarMateriais, type ParametrosMateriais } from "@/api/materiais";
+import {
+  marcarNotificacaoLida,
+  marcarTodasLidas,
+  obterNotificacoes,
+  obterPreferenciasNotificacao,
+  salvarPreferenciasNotificacao,
+} from "@/api/notificacoes";
 import { obterImpacto, obterNivelServico, obterPreviaAdocao } from "@/api/nivelServico";
 import { obterPlanejamento } from "@/api/planejamento";
 import { assinarPlano, cancelarAssinatura, obterPlano } from "@/api/plano";
@@ -38,6 +45,44 @@ export function useConta() {
 /** GET /plano (tela Seu plano). */
 export function usePlano() {
   return useQuery({ queryKey: chaves.plano, queryFn: ({ signal }) => obterPlano(signal) });
+}
+
+/**
+ * GET /notificacoes (sino). Confere de 2 em 2 minutos e ao voltar para a aba: o aviso nasce no
+ * backend depois de um cálculo ou de um pagamento, sem a tela pedir.
+ */
+export function useNotificacoes() {
+  return useQuery({
+    queryKey: chaves.notificacoes,
+    queryFn: ({ signal }) => obterNotificacoes(signal),
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+}
+
+/** Marca um aviso (id) ou todos (sem id) como lidos; a resposta já é a lista nova. */
+export function useMarcarLidas() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id?: string) => (id ? marcarNotificacaoLida(id) : marcarTodasLidas()),
+    onSuccess: (r) => cliente.setQueryData(chaves.notificacoes, r),
+  });
+}
+
+export function usePreferenciasNotificacao() {
+  return useQuery({
+    queryKey: chaves.preferenciasNotificacao,
+    queryFn: ({ signal }) => obterPreferenciasNotificacao(signal),
+  });
+}
+
+export function useSalvarPreferenciasNotificacao() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (casos: Record<string, boolean>) => salvarPreferenciasNotificacao(casos),
+    onSuccess: (r) => cliente.setQueryData(chaves.preferenciasNotificacao, r),
+  });
 }
 
 /** GET /academia (lista de aulas e progresso). */

@@ -1,7 +1,8 @@
-import { Bell, CalendarDays, MapPin } from "lucide-react";
+import { CalendarDays, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { Sino } from "@/layout/Sino";
 import { haDias, inteiro, periodo } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { useSessao } from "@/sessao/contexto";
@@ -42,16 +43,8 @@ export function BarraSuperior({ busca }: { busca?: ReactNode }) {
           Atualizado {haDias(espaco.atualizacao.ha_dias)}
         </span>
       )}
-      {/* Abaixo de 1024 px o sino (ainda sem função) some e o avatar vai para a barra verde. */}
-      <button
-        type="button"
-        aria-label="Notificações"
-        aria-disabled="true"
-        title="Notificações: em breve"
-        className="hidden size-12 cursor-not-allowed place-items-center rounded-lg border border-borda bg-branco text-tinta-900 lg:grid"
-      >
-        <Bell aria-hidden="true" className="size-5" />
-      </button>
+      {/* Abaixo de 1024 px o sino e o avatar vão para a barra verde. */}
+      <Sino variante="claro" className="hidden lg:grid" />
       <AvatarConta className="hidden lg:grid" />
     </div>
   );

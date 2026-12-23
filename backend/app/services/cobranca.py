@@ -420,6 +420,9 @@ def _aplicar(db: Session, evento: str, pagamento: dict[str, Any] | None, assinat
     fatura = _gravar_fatura(db, sub, pagamento, status)
     if fatura is None:
         return "ignorado_evento"
+    from app.services import notificacoes  # aviso no sino: fatura vencida ou paga (chave única por fatura)
+
+    notificacoes.avisar_fatura(db, ws, fatura, agora=agora)
     if fatura.status == "paga" and sub.first_paid_at is None:
         sub.first_paid_at = fatura.paid_on or hoje
     if fatura.status == "paga" and sub.status in ("criando", "aguardando_pagamento"):

@@ -7,6 +7,8 @@ export const chaves = {
   conta: ["conta"] as const,
   plano: ["plano"] as const,
   academia: ["academia"] as const,
+  notificacoes: ["notificacoes"] as const,
+  preferenciasNotificacao: ["preferencias-notificacao"] as const,
   videoAula: (slug: string) => ["academia-video", slug] as const,
   opcoesEntrar: ["opcoes-entrar"] as const,
   busca: (q: string) => ["busca", q] as const,
