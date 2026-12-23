@@ -154,6 +154,12 @@ class AppSettings(_Base):
     # própria API, em segundo plano. True (produção): a API só põe o pedido na fila do Postgres e
     # o serviço "calculo" (python -m app.calculo.worker) calcula, um espaço por vez.
     CALCULO_NA_FILA: bool = False
+    # Cobrança das assinaturas (app/services/asaas.py). Sem ASAAS_API_KEY a tela Seu plano não
+    # oferece a assinatura pelo sistema. A chave e o token do webhook vão juntos; a chave tem de ser
+    # do ambiente escolhido ($aact_hmlg_ no sandbox, $aact_prod_ na produção).
+    ASAAS_AMBIENTE: Literal["sandbox", "producao"] = "sandbox"
+    ASAAS_API_KEY: SecretStr | None = None
+    ASAAS_WEBHOOK_TOKEN: SecretStr | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -225,6 +231,23 @@ class AppSettings(_Base):
         if self.CADASTRO_ABERTO and self.TERMOS_VERSAO is None:
             raise ValueError("CADASTRO_ABERTO=true precisa de TERMOS_VERSAO (termos e privacidade publicados)")
         return self
+
+    @model_validator(mode="after")
+    def asaas_completo(self) -> AppSettings:
+        chave = self.ASAAS_API_KEY.get_secret_value().strip() if self.ASAAS_API_KEY else ""
+        token = self.ASAAS_WEBHOOK_TOKEN.get_secret_value().strip() if self.ASAAS_WEBHOOK_TOKEN else ""
+        if bool(chave) != bool(token):
+            raise ValueError("ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN vão juntos (os dois ou nenhum)")
+        if chave:
+            prefixo = "$aact_prod_" if self.ASAAS_AMBIENTE == "producao" else "$aact_hmlg_"
+            if not chave.startswith(prefixo):
+                raise ValueError(f"ASAAS_API_KEY não é do ambiente {self.ASAAS_AMBIENTE} (esperado {prefixo}...)")
+            if not 32 <= len(token) <= 255 or any(c.isspace() for c in token):
+                raise ValueError("ASAAS_WEBHOOK_TOKEN: de 32 a 255 caracteres, sem espaços")
+        return self
+
+    def cobranca_ativa(self) -> bool:
+        return self.ASAAS_API_KEY is not None and bool(self.ASAAS_API_KEY.get_secret_value().strip())
 
     def cadastro_ativo(self) -> bool:
         return self.CADASTRO_ABERTO and self.recuperar_senha_ativa()

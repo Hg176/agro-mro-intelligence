@@ -13,6 +13,7 @@
                                                               180 dias e apaga as contas com exclusão
                                                               pedida há 15 dias; 1 vez por dia na VPS)
     python -m app.cli cancelar-exclusao --email E           (desbloqueia a conta antes dos 15 dias)
+    python -m app.cli desbloquear-conta --workspace-id N    (tira o bloqueio por estorno no pagamento)
     python -m app.cli limpar-fotos-orfas [--apagar] [--idade-minima MIN]
                                                             (fotos sem registro no banco, no disco ou
                                                               no R2; roda 1 vez por semana na VPS)
@@ -49,6 +50,9 @@ from sqlalchemy.orm import Session
 
 from app.core import senhas
 from app.core.permissoes import ESTADOS_PLANO, PAPEIS
+
+# Bloqueado só vem do webhook (estorno); a CLI não cria espaço bloqueado.
+ESTADOS_DA_CLI = tuple(e for e in ESTADOS_PLANO if e != "bloqueado")
 from app.correio import fila
 from app.models import User, Workspace, WorkspaceMember
 from app.services.autenticacao import agora_utc, normalizar_email, revogar_todas_do_usuario
@@ -188,9 +192,15 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     agora = agora_utc()
     r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
     x = conta.apagar_contas_excluidas(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
+    from app.services import cobranca
+
+    with Session(motor) as s2:
+        encerradas = cobranca.encerrar_periodos_pagos(s2, hoje=_hoje_local(agora))
+        s2.commit()
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s). "
-             f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s).")
+             f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s). "
+             f"Assinaturas canceladas que passaram a somente leitura: {encerradas}.")
     if r.falhas or x.falhas:
         raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto
@@ -203,6 +213,24 @@ def cancelar_exclusao(db: Session, args: argparse.Namespace, _entrada: TextIO) -
     if not conta.cancelar_exclusao(db, usuario.id):
         raise ErroDoComando(f"O usuário {usuario.id} não tem exclusão pedida.")
     return f"Exclusão do usuário {usuario.id} cancelada; a conta voltou a entrar."
+
+
+def _hoje_local(agora):  # noqa: ANN001, ANN202
+    import os
+    from zoneinfo import ZoneInfo
+
+    return agora.astimezone(ZoneInfo(os.environ.get("APP_DISPLAY_TIMEZONE", "").strip() or "America/Cuiaba")).date()
+
+
+def desbloquear_conta(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    """Tira o bloqueio por estorno/contestação (CONTEXTO §16.1) e recalcula pelo que foi pago."""
+    from app.services import cobranca
+
+    novo = cobranca.desbloquear(db, args.workspace_id, hoje=_hoje_local(agora_utc()))
+    if novo is None:
+        raise ErroDoComando(f"O espaço {args.workspace_id} não existe ou não está bloqueado.")
+    db.commit()
+    return f"Espaço {args.workspace_id} desbloqueado: plano agora {novo}."
 
 
 def apagar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
@@ -349,7 +377,7 @@ def _parser() -> argparse.ArgumentParser:
     destino = c.add_mutually_exclusive_group(required=True)
     destino.add_argument("--espaco-novo", metavar="NOME", help="cria um espaço novo com este nome")
     destino.add_argument("--workspace-id", type=int, help="espaço que já existe")
-    c.add_argument("--plano", choices=ESTADOS_PLANO, help="estado do plano do espaço novo")
+    c.add_argument("--plano", choices=ESTADOS_DA_CLI, help="estado do plano do espaço novo")
     c.add_argument("--papel", choices=PAPEIS, required=True)
     c.add_argument("--senha-stdin", action="store_true", help="lê a senha do stdin (obrigatório)")
     c.set_defaults(funcao=criar_usuario)
@@ -362,7 +390,7 @@ def _parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser("criar-espaco", help="cria um espaço (workspace) sem membros")
     e.add_argument("--nome", required=True)
-    e.add_argument("--plano", choices=ESTADOS_PLANO, required=True, help="estado do plano (sem padrão)")
+    e.add_argument("--plano", choices=ESTADOS_DA_CLI, required=True, help="estado do plano (sem padrão)")
     e.set_defaults(funcao=criar_espaco)
 
     t = sub.add_parser("trocar-senha", help="troca a senha e encerra todas as sessões do usuário")
@@ -383,6 +411,10 @@ def _parser() -> argparse.ArgumentParser:
 
     lim = sub.add_parser("limpar-demos", help="avisa e apaga demonstrações sem acesso há 180 dias")
     lim.set_defaults(funcao=limpar_demos)
+
+    db_ = sub.add_parser("desbloquear-conta", help="tira o bloqueio por estorno e recalcula o plano")
+    db_.add_argument("--workspace-id", type=int, required=True)
+    db_.set_defaults(funcao=desbloquear_conta)
 
     cx = sub.add_parser("cancelar-exclusao", help="desfaz um pedido de exclusão de conta (antes dos 15 dias)")
     cx.add_argument("--email", required=True)

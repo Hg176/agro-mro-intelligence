@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
-import { Outlet } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 
 import { BuscaGlobal } from "@/componentes/busca/BuscaGlobal";
 import { AvisoSomenteLeitura } from "@/layout/AvisoSomenteLeitura";
 import { BarraSuperior } from "@/layout/BarraSuperior";
 import { BarraMenuCelular, MenuLateral } from "@/layout/MenuLateral";
 import { useTelaLarga } from "@/lib/telaLarga";
+import { useSessao } from "@/sessao/contexto";
 
 export const ID_CONTEUDO = "conteudo";
+
+/**
+ * Conta bloqueada (estorno ou contestação no cartão): o backend responde 403 em tudo que não é
+ * sessão, plano e conta. A casca leva direto para Seu plano, onde está o motivo e o contato.
+ */
+const LIVRES_NO_BLOQUEIO = ["/app/plano", "/app/conta"];
 
 /** Pular para o conteúdo: primeiro elemento focável da página. */
 export function PularParaConteudo() {
@@ -30,6 +37,14 @@ export function LayoutApp({ busca = <BuscaGlobal /> }: { busca?: ReactNode }) {
   // Uma busca geral só na página: na barra superior (1024 px ou mais) ou atrás da lupa da barra
   // verde (celular e tablet), para não repetir ids nem o estado do campo.
   const larga = useTelaLarga();
+  const { plano } = useSessao();
+  const { pathname } = useLocation();
+  if (
+    plano.estado === "bloqueado" &&
+    !LIVRES_NO_BLOQUEIO.some((c) => pathname === c || pathname.startsWith(`${c}/`))
+  ) {
+    return <Navigate to="/app/plano" replace />;
+  }
   return (
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <PularParaConteudo />

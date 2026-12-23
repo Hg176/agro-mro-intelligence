@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app.correio import fila
 from app.db.base import Base
 from app.models import User, Workspace, WorkspaceMember
+from app.services.cobranca import tem_assinatura_aberta
 
 LOG = logging.getLogger("agro_mro.demonstracao")
 
@@ -125,6 +126,11 @@ def limpar_demonstracoes(novo_db, upload_dir: Path, *, agora: datetime, fotos_r2
             with novo_db() as db:
                 ws = db.scalar(select(Workspace).where(Workspace.id == wid, Workspace.plan_state == "demonstracao")
                                .with_for_update())
+                if ws is not None and tem_assinatura_aberta(db, [ws.id]):
+                    # Começou a assinar e não pagou: apagar aqui deixaria o Asaas cobrando. Fica
+                    # para o suporte (cancelar a assinatura antes).
+                    LOG.warning("demonstração com assinatura aberta não apagada workspace_id=%s", ws.id)
+                    continue
                 if ws is None:
                     continue
                 parado = agora - ultimo_acesso(ws)

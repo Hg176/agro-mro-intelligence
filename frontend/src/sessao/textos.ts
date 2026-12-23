@@ -17,4 +17,5 @@ export const MOTIVO_BLOQUEIO: Record<EstadoPlano, string> = {
   somente_leitura: "Seu espaço está em somente leitura",
   demonstracao: "Assine para liberar tudo",
   ativo: "Seu plano não permite esta ação",
+  bloqueado: "Seu acesso está bloqueado. Veja em Seu plano",
 };

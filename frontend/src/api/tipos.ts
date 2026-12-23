@@ -210,8 +210,36 @@ export type ResumoPlano = {
     fracao_uso: Decimal;
   };
   posicoes_importadas: number;
+  /** A chave do Asaas está configurada: a tela oferece assinar pelo sistema. */
   assinatura_disponivel: boolean;
   conclusao: ConclusaoPlano | null;
+  assinatura: AssinaturaPlano | null;
+  faturas: FaturaPlano[];
+};
+
+/** Assinatura do espaço no Asaas (a atual; sem aberta, a última cancelada). */
+export type AssinaturaPlano = {
+  estado: "criando" | "aguardando_pagamento" | "ativa" | "cancelada";
+  /** CPF ou CNPJ mascarado (o número inteiro fica só no Asaas). */
+  documento: string;
+  valor: Decimal;
+  assinante_desde: DataIso | null;
+  /** Cancelada: o plano segue ativo até esta data (fim do período pago). */
+  ativo_ate: DataIso | null;
+  proxima_cobranca: DataIso | null;
+  /** Página do Asaas da fatura a pagar (vencida mais antiga ou pendente). */
+  pagar_url: string | null;
+};
+
+export type FaturaPlano = {
+  id: number;
+  vencimento: DataIso;
+  valor: Decimal;
+  forma: "PIX" | "BOLETO" | "CREDIT_CARD" | "DEBIT_CARD" | "UNDEFINED" | null;
+  situacao: "pendente" | "paga" | "vencida" | "estornada";
+  pago_em: DataIso | null;
+  /** Só nas pendentes e vencidas. */
+  url: string | null;
 };
 
 /* ------------------------------------------------------------------------------------------
@@ -219,7 +247,8 @@ export type ResumoPlano = {
  * ---------------------------------------------------------------------------------------- */
 
 /** Estado do plano do espaço. Decidido só pelo backend (webhook do gateway), nunca pelo front. */
-export type EstadoPlano = "demonstracao" | "ativo" | "somente_leitura";
+/** bloqueado: estorno ou contestação no cartão; só Seu plano e Minha conta abrem. */
+export type EstadoPlano = "demonstracao" | "ativo" | "somente_leitura" | "bloqueado";
 
 /** Permissões que o backend calcula a partir do plano. O front só lê. */
 export type Permissoes = {

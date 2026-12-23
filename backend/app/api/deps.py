@@ -34,6 +34,15 @@ from app.services import demonstracao
 COOKIE_SESSAO = "agro_sessao"
 
 
+# Conta bloqueada (estorno ou contestação; CONTEXTO §16.1): só a sessão, o plano e a conta respondem.
+ROTAS_DO_BLOQUEADO = ("/api/v1/me", "/api/v1/plano", "/api/v1/conta")
+
+
+def _livre_no_bloqueio(caminho: str) -> bool:
+    """A rota exata ou abaixo dela ("/api/v1/me" não libera um futuro "/api/v1/metas")."""
+    return any(caminho == r or caminho.startswith(f"{r}/") for r in ROTAS_DO_BLOQUEADO)
+
+
 def relogio() -> datetime:
     return auth.agora_utc()
 
@@ -98,6 +107,11 @@ def workspace_atual(
             409, {"code": "espaco_nao_escolhido", "message": "Escolha um espaço para continuar."}
         )
     request.state.workspace_id = espaco.id
+    if espaco.plan_state == "bloqueado" and not _livre_no_bloqueio(request.url.path):
+        raise HTTPException(
+            403, {"code": "conta_bloqueada",
+                  "message": "Seu acesso está bloqueado por causa de um estorno no pagamento. Veja em Seu plano."}
+        )
     return Contexto(sessao.user_id, espaco.id, espaco.papel, espaco.plan_state, auth.permissoes_do(espaco), sessao)
 
 

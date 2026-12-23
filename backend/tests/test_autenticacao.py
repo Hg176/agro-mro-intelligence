@@ -324,10 +324,10 @@ def test_email_unico_sem_diferenciar_maiusculas(app_engine: Engine) -> None:
 
 
 @pytest.mark.parametrize(("sql", "restricao"), [
-    ("INSERT INTO workspaces (name, plan_state) VALUES ('X', 'bloqueado')", "ck_workspaces_plan_state_valido"),
+    ("INSERT INTO workspaces (name, plan_state) VALUES ('X', 'cancelado')", "ck_workspaces_plan_state_valido"),
     ("INSERT INTO workspaces (name) VALUES ('X')", "plan_state"),
 ])
-def test_plan_state_sem_padrao_e_so_os_tres_estados(app_engine: Engine, sql: str, restricao: str) -> None:
+def test_plan_state_sem_padrao_e_so_os_estados_validos(app_engine: Engine, sql: str, restricao: str) -> None:
     with pytest.raises(IntegrityError, match=restricao):
         with app_engine.begin() as conn:
             conn.execute(text(sql))

@@ -13,6 +13,7 @@
 - ``ProtecaoCsrf`` (decisão do Hugo, 01/12/2026): em POST/PUT/PATCH/DELETE sob /api exige o
   cabeçalho ``X-Requested-With: agro-mro`` (403 ``csrf``) e, se vier o cabeçalho ``Origin``, que ele
   esteja em APP_ORIGENS (403 ``origem_recusada``). Sem CORS: o front é servido na mesma origem.
+  Exceção: o webhook do Asaas (SEM_CSRF), autenticado pelo token do cabeçalho.
 """
 
 from __future__ import annotations
@@ -33,6 +34,9 @@ _ID_VALIDO = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 MENSAGEM_ERRO_INTERNO = "Algo deu errado do nosso lado. Se continuar, envie este código ao suporte."
 
 ESCRITAS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+# Webhook do gateway: quem chama é o servidor do Asaas (sem navegador, sem cookie); a prova é o
+# token no cabeçalho asaas-access-token (app/api/pagamentos.py).
+SEM_CSRF = frozenset({"/api/v1/pagamentos/asaas"})
 VALOR_CSRF = b"agro-mro"
 
 
@@ -75,7 +79,7 @@ class ProtecaoCsrf:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if not _da_api(scope) or scope.get("method", "GET") not in ESCRITAS:
+        if not _da_api(scope) or scope.get("method", "GET") not in ESCRITAS or scope.get("path") in SEM_CSRF:
             await self.app(scope, receive, send)
             return
         cabecalhos = dict(scope.get("headers", []))

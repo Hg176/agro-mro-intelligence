@@ -42,6 +42,8 @@ def test_plano_ativo_no_formato_do_front(app_engine: Engine) -> None:
         "posicoes_importadas": 3,
         "assinatura_disponivel": False,
         "conclusao": {"tipo": "intelligence_ativo", "valores": {"itens_em_uso": 3, "itens_limite": 1000}},
+        "assinatura": None,
+        "faturas": [],
     }
 
 

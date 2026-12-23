@@ -34,7 +34,11 @@ export function permissoesDoMock(papel: Papel, estado: EstadoPlano): Permissoes 
         ? TODAS.filter((p) => p !== "gerenciar_espaco")
         : [];
   const corte: (keyof Permissoes)[] =
-    estado === "somente_leitura" ? TODAS : estado === "demonstracao" ? ["exportar_excel"] : [];
+    estado === "somente_leitura" || estado === "bloqueado"
+      ? TODAS
+      : estado === "demonstracao"
+        ? ["exportar_excel"]
+        : [];
   return Object.fromEntries(
     TODAS.map((p) => [p, doPapel.includes(p) && !corte.includes(p)]),
   ) as Permissoes;

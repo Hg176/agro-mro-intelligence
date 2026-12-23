@@ -51,7 +51,7 @@ def test_alembic_check_sem_diferenca_entre_metadata_e_banco() -> None:
 
 
 def test_um_unico_head() -> None:
-    assert code_head() == "0015"
+    assert code_head() == "0016"
 
 
 def test_migracoes_nao_fazem_grant() -> None:
@@ -91,6 +91,24 @@ def test_0014_ida_e_volta(owner_engine: Engine) -> None:
         unicos = {tuple(u["column_names"]) for u in inspect(owner_engine).get_unique_constraints("posicao_classes")}
         assert ("workspace_id", "data_version", "material_id") in unicos
     finally:
+        alembic_upgrade("head")
+
+
+def test_0016_ida_e_volta(owner_engine: Engine) -> None:
+    """Cobrança: descer apaga as 3 tabelas e volta bloqueado para somente leitura; subir recria."""
+    try:
+        with owner_engine.begin() as conn:
+            conn.execute(text("INSERT INTO workspaces (name, plan_state) VALUES ('Bloqueado 0016', 'bloqueado')"))
+        alembic_downgrade("0015")
+        assert not {"subscriptions", "subscription_invoices", "payment_webhook_events"} & _tabelas(owner_engine)
+        with owner_engine.begin() as conn:
+            assert conn.scalar(text("SELECT plan_state FROM workspaces WHERE name = 'Bloqueado 0016'")) \
+                == "somente_leitura"
+        alembic_upgrade("0016")
+        assert {"subscriptions", "subscription_invoices", "payment_webhook_events"} <= _tabelas(owner_engine)
+    finally:
+        with owner_engine.begin() as conn:
+            conn.execute(text("DELETE FROM workspaces WHERE name = 'Bloqueado 0016'"))
         alembic_upgrade("head")
 
 

@@ -90,6 +90,10 @@ class EspacoCompartilhado(Exception):
     """A pessoa é dona de um espaço em que há outras pessoas: exclusão só pelo suporte."""
 
 
+class AssinaturaAberta(Exception):
+    """Há uma assinatura no Asaas que não foi cancelada: cancelar antes (senão o Asaas segue cobrando)."""
+
+
 # --- leitura -----------------------------------------------------------------------------------
 
 
@@ -313,7 +317,7 @@ def data_de_apagar(pedido_em: datetime) -> datetime:
 def pedir_exclusao(db: Session, user_id: int, senha_atual: str, confirmacao: str, ip: str, *,
                    agora: datetime) -> datetime:
     """Bloqueia a conta na hora e devolve quando ela será apagada.
-    Erros: DadosInvalidos, EspacoCompartilhado, auth.Bloqueado, SenhaAtualIncorreta."""
+    Erros: DadosInvalidos, EspacoCompartilhado, AssinaturaAberta, auth.Bloqueado, SenhaAtualIncorreta."""
     if confirmacao.strip() != PALAVRA_EXCLUIR:
         raise DadosInvalidos("confirmacao_invalida", f"Para confirmar, escreva {PALAVRA_EXCLUIR}.")
     usuario = db.scalar(select(User).where(User.id == user_id).with_for_update())
@@ -321,6 +325,10 @@ def pedir_exclusao(db: Session, user_id: int, senha_atual: str, confirmacao: str
     _conferir_senha_atual(db, usuario, senha_atual, ip, agora=agora)
     if _espacos_compartilhados(db, user_id):
         raise EspacoCompartilhado()
+    from app.services.cobranca import tem_assinatura_aberta
+
+    if tem_assinatura_aberta(db, _espacos_do_dono(db, user_id)):
+        raise AssinaturaAberta()
     usuario.is_active = False
     usuario.deletion_requested_at = agora
     cancelar_troca_email(db, user_id, agora=agora)

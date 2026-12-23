@@ -1,7 +1,7 @@
 /**
  * Parâmetros de URL que forçam estados no mock. Dois assuntos separados, combináveis:
  *   ?mock=carregando | erro | vazio            → estado da tela (só a rota da tela)
- *   ?plano=demonstracao | ativo | somente_leitura → o que GET /me devolve (padrão: ativo)
+ *   ?plano=demonstracao | ativo | somente_leitura | bloqueado → o que GET /me devolve (padrão: ativo)
  *   ?sessao=expirada                            → GET /me responde 401
  * Ex.: /app/materiais?plano=somente_leitura&mock=vazio
  *
@@ -24,7 +24,9 @@ export function estadoTela(): EstadoTela {
 
 export function estadoPlano(): EstadoPlano {
   const valor = parametrosDaPagina().get("plano");
-  return valor === "demonstracao" || valor === "somente_leitura" ? valor : "ativo";
+  return valor === "demonstracao" || valor === "somente_leitura" || valor === "bloqueado"
+    ? valor
+    : "ativo";
 }
 
 export function sessaoExpirada(): boolean {
