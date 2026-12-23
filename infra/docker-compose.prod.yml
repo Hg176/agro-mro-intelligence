@@ -107,6 +107,9 @@ services:
       ASAAS_AMBIENTE: ${ASAAS_AMBIENTE:-sandbox}
       ASAAS_API_KEY: ${ASAAS_API_KEY:-}
       ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
+      # Vídeos da Academia no Bunny Stream (docs/operacao/academia.md). Vazias = aulas "em breve".
+      BUNNY_STREAM_BIBLIOTECA: ${BUNNY_STREAM_BIBLIOTECA:-}
+      BUNNY_STREAM_CHAVE_TOKEN: ${BUNNY_STREAM_CHAVE_TOKEN:-}
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"

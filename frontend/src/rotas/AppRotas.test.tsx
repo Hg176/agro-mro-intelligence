@@ -86,7 +86,7 @@ describe("casca do app", () => {
   });
 
   it("telas sem design mostram Em breve", async () => {
-    renderizarApp("/app/academia");
+    renderizarApp("/app/suporte");
     expect(await screen.findByRole("heading", { name: "Em breve", level: 2 })).toBeInTheDocument();
   });
 

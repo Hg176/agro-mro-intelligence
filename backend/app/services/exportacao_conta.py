@@ -41,6 +41,7 @@ NA_COPIA: dict[str, str] = {
     "nivel_servico_casos.csv": "service_level_rules",
     "nivel_servico_alteracoes.csv": "service_level_changes",
     "casos_controle_acoes.csv": "control_case_preferences",
+    "academia_aulas_concluidas.csv": "lesson_completions",
     "assinaturas.csv": "subscriptions",
     "faturas.csv": "subscription_invoices",
     "planejamento_casos.csv": "planning_cases",

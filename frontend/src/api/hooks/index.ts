@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { marcarAula, obterAcademia, obterVideoAula } from "@/api/academia";
 import { analisarMaterial } from "@/api/analiseMaterial";
 import { obterArmazenamento } from "@/api/armazenamento";
 import { obterCasosControle } from "@/api/casosControle";
@@ -37,6 +38,34 @@ export function useConta() {
 /** GET /plano (tela Seu plano). */
 export function usePlano() {
   return useQuery({ queryKey: chaves.plano, queryFn: ({ signal }) => obterPlano(signal) });
+}
+
+/** GET /academia (lista de aulas e progresso). */
+export function useAcademia() {
+  return useQuery({ queryKey: chaves.academia, queryFn: ({ signal }) => obterAcademia(signal) });
+}
+
+/**
+ * Endereço assinado do player. Pedido uma vez ao abrir a aula: sem cache depois que a página
+ * fecha e sem renovar em segundo plano, para o vídeo não recarregar no meio.
+ */
+export function useVideoAula(slug: string) {
+  return useQuery({
+    queryKey: chaves.videoAula(slug),
+    queryFn: ({ signal }) => obterVideoAula(slug, signal),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+export function useMarcarAula(slug: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (concluida: boolean) => marcarAula(slug, concluida),
+    onSuccess: (r) => cliente.setQueryData(chaves.academia, r),
+  });
 }
 
 /** Assinar: o front só leva o navegador para a página do Asaas; o plano muda pelo webhook. */

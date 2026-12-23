@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 
+import { handlersAcademia } from "./academia";
 import { handlersAnaliseMaterial } from "./analiseMaterial";
 import { handlersArmazenamento } from "./armazenamento";
 import { handlersBusca } from "./busca";
@@ -29,6 +30,7 @@ export const handlers = [
   ...handlersSessao,
   ...handlersConta,
   ...handlersPlano,
+  ...handlersAcademia,
   ...handlersBusca,
   ...handlersVisaoGeral,
   ...handlersMateriais,

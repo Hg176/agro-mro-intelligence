@@ -1,6 +1,7 @@
 """Modelos do produto. Importar este pacote registra todas as tabelas em Base.metadata
 (o Alembic e o guarda de workspace dependem disso)."""
 
+from app.models.academia import LessonCompletion
 from app.models.casos_controle import ControlCasePreference
 from app.models.cobranca import PaymentRecord, PaymentWebhookEvent, Subscription, SubscriptionInvoice
 from app.models.conta import (
@@ -42,6 +43,7 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "AccountDeletion",
+    "LessonCompletion",
     "PaymentRecord",
     "PaymentWebhookEvent",
     "Subscription",

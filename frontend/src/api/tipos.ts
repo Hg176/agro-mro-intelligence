@@ -1599,3 +1599,40 @@ export type CasosControle = {
   /** Alertas com ação ou observação do cliente. */
   personalizados: number;
 };
+
+/* ------------------------------------------------------------------------------------------
+ * Academia (GET /api/v1/academia e /academia/{slug}/...)
+ * ---------------------------------------------------------------------------------------- */
+
+/** em_breve = sem vídeo publicado; bloqueada = publicada, mas só no plano Intelligence. */
+export type SituacaoAula = "disponivel" | "bloqueada" | "em_breve";
+
+export type AulaAcademia = {
+  slug: string;
+  /** Posição na lista inteira (1, 2, 3...), de todas as trilhas. */
+  numero: number;
+  titulo: string;
+  resumo: string;
+  /** Duração em segundos; null = ainda não informada. */
+  duracao_s: number | null;
+  situacao: SituacaoAula;
+  /** A aula é do plano Intelligence e a conta não tem (vale também para "em breve"). */
+  exige_plano: boolean;
+  concluida_em: DataHoraIso | null;
+};
+
+export type Academia = {
+  trilhas: { nome: string; aulas: AulaAcademia[] }[];
+  /** Aulas do catálogo, publicadas ou não. */
+  total: number;
+  /** Aulas que esta conta pode assistir hoje: é a base do progresso. */
+  disponiveis: number;
+  concluidas: number;
+  /** 0 a 100; null = nenhuma aula disponível. */
+  percentual: number | null;
+  /** Primeira aula disponível ainda não concluída; null = não há. */
+  proxima: string | null;
+};
+
+/** Endereço do player já assinado pelo backend. Vale por pouco tempo: nunca guardar. */
+export type VideoAula = { url: string; expira_em: DataHoraIso };
