@@ -25,6 +25,7 @@ ALLOWLIST: dict[str, str] = {
     "account_deletions": "registro mínimo de conta já apagada (LGPD): a pessoa e os espaços não existem mais",
     "signup_requests": "o cadastro acontece antes de existir a pessoa e o workspace",
     "payment_webhook_events": "o evento do gateway chega sem sessão; o espaço é achado pela assinatura",
+    "payment_records": "pagamento guardado 5 anos depois que a conta e o espaço foram apagados",
 }
 
 

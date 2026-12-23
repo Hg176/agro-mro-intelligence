@@ -51,7 +51,7 @@ def test_alembic_check_sem_diferenca_entre_metadata_e_banco() -> None:
 
 
 def test_um_unico_head() -> None:
-    assert code_head() == "0016"
+    assert code_head() == "0017"
 
 
 def test_migracoes_nao_fazem_grant() -> None:
@@ -109,6 +109,19 @@ def test_0016_ida_e_volta(owner_engine: Engine) -> None:
     finally:
         with owner_engine.begin() as conn:
             conn.execute(text("DELETE FROM workspaces WHERE name = 'Bloqueado 0016'"))
+        alembic_upgrade("head")
+
+
+def test_0017_ida_e_volta(owner_engine: Engine) -> None:
+    """payment_records: descer apaga a tabela, subir recria vazia com o id da cobrança único."""
+    try:
+        alembic_downgrade("0016")
+        assert "payment_records" not in _tabelas(owner_engine)
+        alembic_upgrade("0017")
+        assert "payment_records" in _tabelas(owner_engine)
+        unicos = {tuple(u["column_names"]) for u in inspect(owner_engine).get_unique_constraints("payment_records")}
+        assert ("gateway_payment_id",) in unicos
+    finally:
         alembic_upgrade("head")
 
 

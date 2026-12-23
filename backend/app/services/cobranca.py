@@ -17,6 +17,9 @@ Regras (decisões do Hugo, 22/12/2026):
   evento de assinatura antiga rebaixava o cliente).
 - Chamada ao Asaas sem resposta (AsaasIncerto): nada de nova tentativa automática. A linha fica
   ``criando`` e a próxima tentativa do cliente procura no Asaas pela referência antes de criar.
+- Espaço apagado (exclusão da conta, limpeza da demonstração, ``apagar-espaco``): as faturas pagas
+  ou estornadas viram ``payment_records`` antes de sumirem, guardadas 5 anos (decisão do Hugo,
+  12/12/2026: "pagamentos/NF 5 anos"); a tarefa diária apaga as vencidas.
 """
 
 from __future__ import annotations
@@ -27,15 +30,17 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import PaymentWebhookEvent, Subscription, SubscriptionInvoice, User, Workspace
+from app.models import PaymentRecord, PaymentWebhookEvent, Subscription, SubscriptionInvoice, User, Workspace
+from app.models.cobranca import ESTADOS_GUARDADOS
 from app.services import asaas
 from app.services.plano import PRECO_INTELLIGENCE
 
 DESCRICAO = "Agro MRO Intelligence - plano mensal"
+ANOS_GUARDADOS = 5
 EVENTOS_PAGO = frozenset({"PAYMENT_CONFIRMED", "PAYMENT_RECEIVED"})
 EVENTOS_BLOQUEIO = frozenset({"PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE"})
 EVENTOS_FIM_ASSINATURA = frozenset({"SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED"})
@@ -112,6 +117,12 @@ def validar_documento(texto: str) -> tuple[str, str]:
 def mais_um_mes(d: date) -> date:
     ano, mes = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
     return date(ano, mes, min(d.day, calendar.monthrange(ano, mes)[1]))
+
+
+def mais_anos(d: date, anos: int) -> date:
+    """29/02 cai em 28/02 quando o ano de destino não é bissexto."""
+    ano = d.year + anos
+    return date(ano, d.month, min(d.day, calendar.monthrange(ano, d.month)[1]))
 
 
 def _data(valor: object) -> date | None:
@@ -451,3 +462,32 @@ def tem_assinatura_aberta(db: Session, ws_ids: list[int]) -> bool:
         return False
     return db.scalar(select(Subscription.id).where(Subscription.workspace_id.in_(ws_ids),
                                                    Subscription.status != "cancelada").limit(1)) is not None
+
+
+def guardar_pagamentos(db: Session, ws_id: int, *, agora: datetime) -> int:
+    """Antes de apagar o espaço: copia as faturas pagas ou estornadas para ``payment_records``,
+    guardadas 5 anos. Sem nome, e-mail ou usuário. Não faz commit. Devolve quantas copiou."""
+    linhas = db.execute(
+        select(SubscriptionInvoice, Subscription)
+        .join(Subscription, Subscription.id == SubscriptionInvoice.subscription_id)
+        .where(SubscriptionInvoice.workspace_id == ws_id, SubscriptionInvoice.status.in_(ESTADOS_GUARDADOS))
+        .order_by(SubscriptionInvoice.id)
+    ).all()
+    if not linhas:
+        return 0
+    guardar_ate = mais_anos(agora.date(), ANOS_GUARDADOS)
+    db.execute(insert(PaymentRecord).values([
+        {"gateway": sub.gateway, "gateway_payment_id": fatura.gateway_payment_id,
+         "gateway_subscription_id": sub.gateway_subscription_id, "gateway_customer_id": sub.customer_id,
+         "external_reference": sub.external_reference, "document_masked": sub.document_masked,
+         "value": fatura.value, "due_date": fatura.due_date, "paid_on": fatura.paid_on,
+         "status": fatura.status, "billing_type": fatura.billing_type,
+         "archived_at": agora, "keep_until": guardar_ate}
+        for fatura, sub in linhas
+    ]).on_conflict_do_nothing(index_elements=["gateway_payment_id"]))
+    return len(linhas)
+
+
+def apagar_pagamentos_vencidos(db: Session, *, hoje: date) -> int:
+    """Diário (limpar-demos): apaga os registros cujos 5 anos já passaram. Não faz commit."""
+    return db.execute(delete(PaymentRecord).where(PaymentRecord.keep_until < hoje)).rowcount or 0

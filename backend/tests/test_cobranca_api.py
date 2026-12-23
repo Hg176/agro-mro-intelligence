@@ -4,6 +4,7 @@ acesso cruzado e o que nunca pode acontecer (cobrar em dobro, evento antigo reba
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,8 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import relogio
 from app.main import create_app
-from app.models import PaymentWebhookEvent, Subscription, SubscriptionInvoice, Workspace
-from app.services import asaas, cobranca
+from app.models import PaymentRecord, PaymentWebhookEvent, Subscription, SubscriptionInvoice, Workspace
+from app.services import asaas, cobranca, demonstracao
 from tests.sessao_teste import cliente_logado
 
 AGORA = datetime(2026, 12, 22, 15, 0, tzinfo=UTC)
@@ -330,6 +331,42 @@ def test_evento_de_assinatura_antiga_nao_rebaixa(ligado: None, app_engine: Engin
     assert _estado(app_engine, ws) == "ativo"
     _evento(app, "PAYMENT_OVERDUE", _pagamento("sub_2", 7, vencimento="2027-01-22", status="OVERDUE"))
     assert _estado(app_engine, ws) == "ativo"
+
+
+def test_mais_anos_no_29_de_fevereiro() -> None:
+    assert cobranca.mais_anos(date(2028, 2, 29), 5) == date(2033, 2, 28)
+    assert cobranca.mais_anos(date(2026, 12, 23), 5) == date(2031, 12, 23)
+
+
+def test_espaco_apagado_guarda_os_pagamentos_por_5_anos(ligado: None, app_engine: Engine, tmp_path: Path) -> None:
+    """Decisão do Hugo (12/12/2026): pagamentos ficam 5 anos depois da exclusão da conta. Só as faturas
+    pagas ou estornadas, sem nome nem e-mail; a tarefa diária apaga depois dos 5 anos."""
+    falso = AsaasFalso()
+    app = _app(falso)
+    acesso, _ = _assinar(app, app_engine)
+    ws = acesso.workspace_id
+    _evento(app, "PAYMENT_CONFIRMED", _pagamento("sub_2", status="CONFIRMED"))
+    _evento(app, "PAYMENT_CREATED", _pagamento("sub_2", 2, vencimento="2027-01-22"))
+    with acesso.cliente as c:
+        assert c.post("/api/v1/plano/assinatura/cancelar").status_code == 200
+    with Session(app_engine) as db:
+        espaco = db.scalar(select(Workspace).where(Workspace.id == ws))
+        demonstracao.apagar_espaco(db, tmp_path, espaco, agora=AGORA, avisar=False)
+        db.commit()
+    with Session(app_engine) as db:
+        assert db.scalar(select(Workspace.id).where(Workspace.id == ws)) is None
+        assert db.scalar(select(Subscription.id).where(Subscription.workspace_id == ws)) is None
+        registros = list(db.scalars(select(PaymentRecord).where(PaymentRecord.external_reference.like(f"ws{ws}-%"))))
+        assert [(r.gateway_payment_id, r.status, str(r.value), r.paid_on) for r in registros] == [
+            ("pay_sub_2_1", "paga", "100.00", date(2026, 12, 22))]
+        r = registros[0]
+        assert r.document_masked == "***.982.247-**" and r.gateway_subscription_id == "sub_2"
+        assert r.gateway_customer_id == "cus_1" and r.keep_until == date(2031, 12, 22)
+        assert not {"name", "email", "user_id", "workspace_id"} & set(PaymentRecord.__table__.c.keys())
+        assert cobranca.apagar_pagamentos_vencidos(db, hoje=date(2031, 12, 22)) == 0
+        assert cobranca.apagar_pagamentos_vencidos(db, hoje=date(2031, 12, 23)) >= 1
+        db.commit()
+        assert db.scalar(select(PaymentRecord.id).where(PaymentRecord.gateway_payment_id == "pay_sub_2_1")) is None
 
 
 def test_assinatura_aberta_impede_excluir_conta(ligado: None, app_engine: Engine) -> None:

@@ -14,6 +14,11 @@
   entrega "pelo menos uma vez", então o repetido é ignorado). Sem o corpo do evento: só tipo,
   cobrança/assinatura e o que fizemos com ele. Fica fora do guarda de workspace (chega sem sessão;
   o espaço é achado pela assinatura).
+- ``payment_records`` (0017): cópia mínima de cada fatura paga ou estornada, feita quando o espaço é
+  apagado (exclusão da conta, limpeza da demonstração ou ``apagar-espaco``). Guardada 5 anos
+  (decisão do Hugo, 12/12/2026: "pagamentos/NF 5 anos") e apagada depois pela tarefa diária. Sem
+  nome, e-mail ou vínculo com usuário: só ids do Asaas, documento mascarado, valor e datas. Fica fora
+  do guarda de workspace (o espaço já não existe).
 """
 
 from __future__ import annotations
@@ -40,6 +45,8 @@ from app.db.types import DataHoraUTC
 
 ESTADOS_ASSINATURA = ("criando", "aguardando_pagamento", "ativa", "cancelada")
 ESTADOS_FATURA = ("pendente", "paga", "vencida", "estornada", "removida")
+# Faturas que viram registro guardado 5 anos quando o espaço é apagado: houve dinheiro.
+ESTADOS_GUARDADOS = ("paga", "estornada")
 
 
 class Subscription(WorkspaceScoped, Timestamps, Base):
@@ -97,3 +104,27 @@ class PaymentWebhookEvent(Base):
     # O que fizemos: aplicado, ignorado_desconhecida (assinatura que não é nossa), ignorado_evento.
     result: Mapped[str] = mapped_column(Text, nullable=False)
     received_at: Mapped[datetime] = mapped_column(DataHoraUTC, server_default=text("now()"), nullable=False)
+
+
+class PaymentRecord(Base):
+    __tablename__ = "payment_records"
+    __table_args__ = (
+        CheckConstraint("status IN ('paga', 'estornada')", name="status_valido"),
+        Index("ix_payment_records_keep_until", "keep_until"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    gateway: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'asaas'"))
+    gateway_payment_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    gateway_subscription_id: Mapped[str | None] = mapped_column(Text)
+    gateway_customer_id: Mapped[str | None] = mapped_column(Text)
+    # ws<espaço>-a<id>: liga o registro à cobrança no Asaas (o espaço em si já foi apagado).
+    external_reference: Mapped[str] = mapped_column(Text, nullable=False)
+    document_masked: Mapped[str] = mapped_column(Text, nullable=False)
+    value: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    due_date: Mapped[date] = mapped_column(Date, nullable=False)
+    paid_on: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    billing_type: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime] = mapped_column(DataHoraUTC, nullable=False)
+    keep_until: Mapped[date] = mapped_column(Date, nullable=False)
