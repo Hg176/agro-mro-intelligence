@@ -93,7 +93,7 @@ export function Sino({
         <SheetContent
           side="right"
           showCloseButton={false}
-          className="w-[400px] max-w-[92vw] gap-0 bg-branco p-0 sm:max-w-[400px]"
+          className="w-[400px] max-w-[92vw] gap-0 bg-branco p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] sm:max-w-[400px]"
         >
           <Painel fechar={() => setAbertoEm(null)} />
         </SheetContent>
