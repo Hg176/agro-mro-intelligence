@@ -2,7 +2,8 @@
  * Academia (base: print 12 do protótipo do Sander, "Aprenda enquanto analisa").
  * GET /api/v1/academia traz as trilhas, a situação de cada aula e o progresso prontos; o front
  * não decide acesso nem calcula o percentual. Sem vídeo publicado, a aula aparece como "Em
- * breve" e não abre.
+ * breve" e não abre. Sem assinatura em dia (acesso ≠ liberado), a tela inteira fica bloqueada: o
+ * aviso toma o lugar do progresso e nenhuma aula abre.
  * Leis: Zeigarnik (progresso e "Continuar"), Von Restorff (uma faixa escura), Hick (uma ação
  * principal), Fitts (a linha inteira da aula é o alvo).
  */
@@ -18,7 +19,14 @@ import { Esqueleto } from "@/componentes/Esqueleto";
 import { Destaque, FaixaConclusao } from "@/componentes/FaixaConclusao";
 import { inteiro } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { duracao, linkAula, ROTULO, SeloAula, todasAsAulas } from "@/telas/academia/comum";
+import {
+  BloqueioAcademia,
+  duracao,
+  linkAula,
+  ROTULO,
+  SeloAula,
+  todasAsAulas,
+} from "@/telas/academia/comum";
 
 const cabecalho = (
   <CabecalhoPagina
@@ -80,7 +88,7 @@ function Progresso({ dados }: { dados: Academia }) {
 }
 
 function LinhaAula({ aula }: { aula: AulaAcademia }) {
-  const abre = aula.situacao !== "em_breve";
+  const abre = aula.situacao === "disponivel";
   const conteudo = (
     <>
       <span
@@ -119,32 +127,14 @@ function LinhaAula({ aula }: { aula: AulaAcademia }) {
   );
 }
 
-/** Só aparece quando existe aula publicada que o plano atual não abre. */
-function ConvitePlano() {
-  return (
-    <section
-      aria-labelledby="t-plano-academia"
-      className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-borda bg-branco p-esp-24"
-    >
-      <div className="min-w-0 flex-[1_1_320px]">
-        <h2 id="t-plano-academia" className="text-titulo-s text-tinta-900">
-          A Academia completa faz parte do plano Intelligence
-        </h2>
-        <p className="mt-1 text-corpo-m text-tinta-600">
-          No seu acesso atual, as primeiras aulas continuam abertas.
-        </p>
-      </div>
-      <Botao asChild variant="cta">
-        <Link to="/app/plano">Ver o plano</Link>
-      </Botao>
-    </section>
-  );
-}
-
 function Conteudo({ dados }: { dados: Academia }) {
   return (
     <>
-      <Progresso dados={dados} />
+      {dados.acesso === "liberado" ? (
+        <Progresso dados={dados} />
+      ) : (
+        <BloqueioAcademia acesso={dados.acesso} />
+      )}
       {dados.trilhas.map((t, i) => (
         <section key={t.nome} aria-labelledby={`t-trilha-${i}`}>
           <h2 id={`t-trilha-${i}`} className="mb-3 text-rotulo uppercase text-tinta-600">
@@ -162,7 +152,6 @@ function Conteudo({ dados }: { dados: Academia }) {
           </ol>
         </section>
       ))}
-      {todasAsAulas(dados).some((a) => a.situacao === "bloqueada") && <ConvitePlano />}
     </>
   );
 }

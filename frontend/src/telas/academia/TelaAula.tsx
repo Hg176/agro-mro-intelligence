@@ -4,7 +4,7 @@
  * não é guardado nem renovado em segundo plano (renovar recarregaria o vídeo no meio da aula).
  * A CSP do Nginx só deixa abrir o player do Bunny Stream (infra/nginx/snippets/agro-seguranca.conf).
  */
-import { ArrowLeft, Clock, Lock } from "lucide-react";
+import { ArrowLeft, Clock } from "lucide-react";
 import { useParams, Link } from "react-router";
 
 import { ApiErro } from "@/api/cliente";
@@ -16,7 +16,14 @@ import { ErroDaTela } from "@/componentes/ErroDaTela";
 import { Esqueleto } from "@/componentes/Esqueleto";
 import { EstadoVazio } from "@/componentes/EstadoVazio";
 import { dataDoInstante } from "@/lib/formato";
-import { duracao, linkAula, ROTULO, SeloAula, todasAsAulas } from "@/telas/academia/comum";
+import {
+  BloqueioAcademia,
+  duracao,
+  linkAula,
+  ROTULO,
+  SeloAula,
+  todasAsAulas,
+} from "@/telas/academia/comum";
 import { NaoEncontrada } from "@/telas/provisorias";
 
 const MARCAR_INCERTO =
@@ -111,22 +118,13 @@ function Conteudo({ dados, aula }: { dados: Academia; aula: AulaAcademia }) {
           </span>
         }
       />
-      {aula.situacao === "disponivel" ? (
+      {dados.acesso !== "liberado" ? (
+        <BloqueioAcademia acesso={dados.acesso} />
+      ) : aula.situacao === "disponivel" ? (
         <>
           <Player key={aula.slug} aula={aula} />
           <Conclusao key={`c-${aula.slug}`} aula={aula} proxima={proxima} />
         </>
-      ) : aula.situacao === "bloqueada" ? (
-        <EstadoVazio
-          icone={Lock}
-          titulo="Esta aula faz parte do plano Intelligence"
-          texto="Com o plano ativo, todas as aulas da Academia ficam abertas."
-          acao={
-            <Botao asChild variant="cta">
-              <Link to="/app/plano">Ver o plano</Link>
-            </Botao>
-          }
-        />
       ) : (
         <EstadoVazio
           icone={Clock}

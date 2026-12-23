@@ -5,8 +5,8 @@ GET    /api/v1/academia/{slug}/video         endereço do player, assinado e com
 PUT    /api/v1/academia/{slug}/conclusao     marca a aula como concluída.
 DELETE /api/v1/academia/{slug}/conclusao     desmarca.
 
-Erros: 404 aula inexistente; 403 aula do plano pago; 409 aula ainda sem vídeo. O progresso é da
-pessoa e não toca nos dados do espaço: qualquer papel marca as aulas a que pode assistir.
+Erros: 404 aula inexistente; 403 sem assinatura em dia; 409 aula ainda sem vídeo. O progresso é da
+pessoa e não toca nos dados do espaço: qualquer papel marca as aulas.
 """
 
 from __future__ import annotations
@@ -34,9 +34,9 @@ def _traduzir[T](acao: Callable[[], T]) -> T:
         return acao()
     except servico.AulaNaoEncontrada:
         raise HTTPException(404, {"code": "aula_nao_encontrada", "message": "Aula não encontrada."}) from None
-    except servico.AulaBloqueada:
-        raise HTTPException(403, {"code": "aula_do_plano",
-                                  "message": "Esta aula faz parte do plano Intelligence."}) from None
+    except servico.AcademiaBloqueada:
+        raise HTTPException(403, {"code": "academia_bloqueada",
+                                  "message": "A Academia é só para assinantes. Veja em Seu plano."}) from None
     except servico.AulaSemVideo:
         raise HTTPException(409, {"code": "aula_sem_video",
                                   "message": "Esta aula ainda não foi publicada."}) from None
@@ -68,6 +68,7 @@ def concluir(slug: str, request: Request, contexto: Membro, db: Banco, agora: Ag
 
 @router.delete("/{slug}/conclusao")
 def desfazer(slug: str, request: Request, contexto: Membro, db: Banco) -> dict[str, Any]:
-    _traduzir(lambda: servico.desfazer(db, contexto.workspace_id, contexto.user_id, slug))
+    _traduzir(lambda: servico.desfazer(db, contexto.workspace_id, contexto.user_id,
+                                       contexto.plan_state, slug))
     db.commit()
     return _ler(request, contexto, db)

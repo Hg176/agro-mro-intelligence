@@ -178,8 +178,8 @@ function ComparePlanos({ p }: { p: ResumoPlano }) {
           <ul className="mt-5 flex flex-col gap-2.5 text-[14px]">
             <ItemLista>Até {inteiro(demo.itens_limite)} itens (material + local)</ItemLista>
             <ItemLista>Classificação e parâmetros completos</ItemLista>
-            <ItemLista>Academia: primeiras aulas</ItemLista>
             <ItemLista fora>Sem exportação para o ERP</ItemLista>
+            <ItemLista fora>Sem acesso à Academia</ItemLista>
           </ul>
         </div>
         <div className="rounded-xl border-2 border-verde-700 bg-branco p-[27px]">
@@ -312,7 +312,7 @@ function AvisoLeitura({ podeAssinar, cancelada }: { podeAssinar: boolean; cancel
         <div className="mt-3.5 flex flex-wrap gap-x-6 gap-y-2 text-[14px]">
           <span className="flex flex-wrap items-center gap-2">
             <b className="font-semibold text-status-ruptura-texto">Parado:</b>
-            {["Importar", "Simular e validar", "Baixar Excel"].map((acao) => (
+            {["Importar", "Simular e validar", "Baixar Excel", "Academia"].map((acao) => (
               <span
                 key={acao}
                 className="inline-flex items-center gap-1.5 rounded-full bg-branco px-2.5 py-0.5 text-tinta-600"

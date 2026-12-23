@@ -819,6 +819,7 @@ O que ainda depende do Sander ou de dados reais antes de recomendação comercia
 Regras:
 
 - Libera em `PAYMENT_CONFIRMED` ou `PAYMENT_RECEIVED`. Vencida (`PAYMENT_OVERDUE`) → Somente leitura. Estorno ou contestação (`PAYMENT_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`) → Bloqueado; só abrem Seu plano e Minha conta; desbloqueio manual (`app.cli desbloquear-conta`).
+- **Academia só para assinantes (Hugo, 23/12/2026):** Gratuito e Somente leitura veem a Academia bloqueada, com o aviso para assinar ou regularizar. É a exceção ao "vê tudo" do Somente leitura.
 - Pagou a vencida → volta para Ativo.
 - **Duas faturas vencidas: precisa pagar as duas** para voltar a Ativo (pagou uma, segue em leitura).
 - Cartão recusado não libera; continua Gratuito.

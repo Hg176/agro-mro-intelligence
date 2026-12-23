@@ -1604,7 +1604,7 @@ export type CasosControle = {
  * Academia (GET /api/v1/academia e /academia/{slug}/...)
  * ---------------------------------------------------------------------------------------- */
 
-/** em_breve = sem vídeo publicado; bloqueada = publicada, mas só no plano Intelligence. */
+/** em_breve = sem vídeo publicado; bloqueada = a conta não tem assinatura em dia. */
 export type SituacaoAula = "disponivel" | "bloqueada" | "em_breve";
 
 export type AulaAcademia = {
@@ -1616,12 +1616,17 @@ export type AulaAcademia = {
   /** Duração em segundos; null = ainda não informada. */
   duracao_s: number | null;
   situacao: SituacaoAula;
-  /** A aula é do plano Intelligence e a conta não tem (vale também para "em breve"). */
-  exige_plano: boolean;
   concluida_em: DataHoraIso | null;
 };
 
+/**
+ * liberado = assinatura em dia. Fora disso, o que a pessoa precisa fazer: assinar (demonstração),
+ * regularizar (pagamento em aberto) ou assinar_de_novo (cancelou e o período pago acabou).
+ */
+export type AcessoAcademia = "liberado" | "assinar" | "regularizar" | "assinar_de_novo";
+
 export type Academia = {
+  acesso: AcessoAcademia;
   trilhas: { nome: string; aulas: AulaAcademia[] }[];
   /** Aulas do catálogo, publicadas ou não. */
   total: number;

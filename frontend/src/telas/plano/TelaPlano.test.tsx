@@ -53,7 +53,7 @@ describe("Seu plano", () => {
     await abrir("?plano=somente_leitura&cobranca=desligada");
     const aviso = await screen.findByRole("alert");
     expect(aviso).toHaveTextContent("Sua conta está em somente leitura");
-    expect(aviso).toHaveTextContent("Parado:ImportarSimular e validarBaixar Excel");
+    expect(aviso).toHaveTextContent("Parado:ImportarSimular e validarBaixar ExcelAcademia");
     expect(screen.getAllByText("Sua conta está em somente leitura")).toHaveLength(1);
     expect(screen.queryByRole("region", { name: "Conclusão" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Intelligence" })).toHaveTextContent(

@@ -10,8 +10,9 @@ import { useSessao } from "@/sessao/contexto";
 export function AvisoSomenteLeitura() {
   const { plano } = useSessao();
   const { pathname } = useLocation();
-  // Na própria tela Seu plano o aviso é o da tela (com o que fica parado); não repete aqui.
-  if (plano.estado !== "somente_leitura" || pathname === "/app/plano") return null;
+  // Em Seu plano e na Academia (bloqueada sem assinatura em dia) o aviso é o da própria tela.
+  const avisoNaTela = pathname === "/app/plano" || /^\/app\/academia(\/|$)/.test(pathname);
+  if (plano.estado !== "somente_leitura" || avisoNaTela) return null;
 
   return (
     <section
