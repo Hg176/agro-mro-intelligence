@@ -26,6 +26,8 @@ ALLOWLIST: dict[str, str] = {
     "signup_requests": "o cadastro acontece antes de existir a pessoa e o workspace",
     "payment_webhook_events": "o evento do gateway chega sem sessão; o espaço é achado pela assinatura",
     "payment_records": "pagamento guardado 5 anos depois que a conta e o espaço foram apagados",
+    "news": "novidade do Agro MRO publicada pela equipe para todas as pessoas, de qualquer espaço",
+    "news_reads": "a novidade lida é da pessoa (identidade global); a novidade não é de espaço nenhum",
 }
 
 

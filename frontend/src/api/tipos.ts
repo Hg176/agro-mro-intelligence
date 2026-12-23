@@ -1636,3 +1636,29 @@ export type Academia = {
 
 /** Endereço do player já assinado pelo backend. Vale por pouco tempo: nunca guardar. */
 export type VideoAula = { url: string; expira_em: DataHoraIso };
+
+/** Origem do aviso do sino: alerta de Casos de controle, plano (fatura, vencimento) ou novidade do Agro MRO. */
+export type TipoNotificacao = "casos" | "plano" | "novidade";
+
+export type Notificacao = {
+  /** "a12" (aviso da pessoa) ou "n3" (novidade): é o que vai em POST /notificacoes/{id}/lida. */
+  id: string;
+  tipo: TipoNotificacao;
+  titulo: string;
+  texto: string;
+  /** Tela do app ("/app/...") ou endereço https; null = sem link. */
+  link: string | null;
+  criada_em: DataHoraIso;
+  lida: boolean;
+};
+
+export type Notificacoes = {
+  /** Mais nova primeiro (até 30 avisos e 10 novidades). */
+  itens: Notificacao[];
+  nao_lidas: number;
+};
+
+export type PreferenciasNotificacao = {
+  /** Alertas de Casos de controle que avisam no sino (ligado é o padrão). */
+  casos: { codigo: string; nome: string; ligado: boolean }[];
+};

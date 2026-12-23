@@ -391,3 +391,20 @@ def test_acesso_cruzado_outro_espaco_nao_ve_nem_cancela(ligado: None, app_engine
     with Session(app_engine) as db:
         assert db.scalar(select(Subscription.status).where(Subscription.workspace_id == a.workspace_id)) \
             == "aguardando_pagamento"
+
+
+def test_sino_avisa_o_dono_de_fatura_vencida_e_paga_uma_vez(ligado: None, app_engine: Engine) -> None:
+    from app.models import Notification
+
+    app = _app(AsaasFalso())
+    acesso, _ = _assinar(app, app_engine)
+    _evento(app, "PAYMENT_CONFIRMED", _pagamento("sub_2", 1, status="CONFIRMED"), eid="e1")
+    _evento(app, "PAYMENT_OVERDUE", _pagamento("sub_2", 2, vencimento="2027-01-22", status="OVERDUE"), eid="e2")
+    _evento(app, "PAYMENT_OVERDUE", _pagamento("sub_2", 2, vencimento="2027-01-22", status="OVERDUE"), eid="e3")
+    with Session(app_engine) as db:
+        avisos = list(db.scalars(select(Notification).where(Notification.workspace_id == acesso.workspace_id)
+                                 .order_by(Notification.id)))
+    assert [(a.title, a.user_id, a.link) for a in avisos] == [
+        ("Pagamento confirmado", acesso.pessoa.user_id, "/app/plano"),
+        ("Fatura vencida", acesso.pessoa.user_id, "/app/plano")]
+    assert avisos[1].body.startswith("A fatura de R$ 100,00 venceu em 22/01/2027.")

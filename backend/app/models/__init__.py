@@ -30,6 +30,7 @@ from app.models.material import (
     PipelineOrder,
     PlanningParameter,
 )
+from app.models.notificacoes import AlertState, News, NewsRead, Notification, NotificationPreference
 from app.models.planejamento import (
     PlanningCase,
     PlanningEvent,
@@ -43,6 +44,11 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "AccountDeletion",
+    "AlertState",
+    "News",
+    "NewsRead",
+    "Notification",
+    "NotificationPreference",
     "LessonCompletion",
     "PaymentRecord",
     "PaymentWebhookEvent",
