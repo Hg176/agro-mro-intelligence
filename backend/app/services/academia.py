@@ -7,9 +7,8 @@
   (bunny.net/docs/stream/token-authentication). A chave fica só na API.
 - Sem BUNNY_STREAM_* configurado, TODA aula é "em breve", mesmo com ``video_id``: a tela nunca
   oferece um vídeo que não abre.
-- Acesso: plano ativo assiste a tudo. Nos outros planos, só as aulas com
-  ``aberta_na_demonstracao`` (Academia só para pagantes, Hugo 01/12/2026; a tela Seu plano
-  promete "primeiras aulas" na demonstração).
+- Acesso: só com a assinatura em dia (Hugo, 23/12/2026). Nos outros planos a Academia inteira fica
+  bloqueada, com vídeo ou sem, e ``acesso`` diz à tela qual aviso mostrar.
 """
 
 from __future__ import annotations
@@ -29,20 +28,21 @@ from sqlalchemy.orm import Session
 
 from app.core.config import AppSettings
 from app.models import LessonCompletion
+from app.services import cobranca
 from app.services.importacao import iso_utc
 
 ARQUIVO = Path(__file__).resolve().parents[1] / "data" / "academia.json"
 PLAYER = "https://player.mediadelivery.net/embed"
 # O player confere o token ao abrir. 2 horas cobrem a aula com folga; link copiado morre logo.
 VALIDADE = timedelta(hours=2)
-PLANOS_COM_TUDO = frozenset({"ativo"})
+PLANOS_COM_ACADEMIA = frozenset({"ativo"})
 
 
 class AulaNaoEncontrada(Exception):
     pass
 
 
-class AulaBloqueada(Exception):
+class AcademiaBloqueada(Exception):
     pass
 
 
@@ -55,7 +55,6 @@ class Aula(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)
     titulo: str = Field(min_length=1, max_length=180)
     resumo: str = Field(min_length=1, max_length=400)
-    aberta_na_demonstracao: bool
     duracao_s: int | None = Field(ge=1, le=4 * 3600)
     # Id do vídeo no Bunny Stream (GUID). null = aula ainda sem vídeo.
     video_id: str | None = Field(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
@@ -97,8 +96,20 @@ def _aula(slug: str) -> Aula:
     raise AulaNaoEncontrada(slug)
 
 
-def _liberada(aula: Aula, plano: str) -> bool:
-    return plano in PLANOS_COM_TUDO or aula.aberta_na_demonstracao
+def _exigir_assinatura(plano: str) -> None:
+    if plano not in PLANOS_COM_ACADEMIA:
+        raise AcademiaBloqueada(plano)
+
+
+def _acesso(db: Session, ws: int, plano: str) -> str:
+    """liberado, ou o que a pessoa precisa fazer: assinar (demonstração), regularizar (pagamento em
+    aberto) ou assinar_de_novo (cancelou e o período pago acabou; mesma regra da tela Seu plano)."""
+    if plano in PLANOS_COM_ACADEMIA:
+        return "liberado"
+    if plano == "demonstracao":
+        return "assinar"
+    assinatura = cobranca.assinatura_atual(db, ws)
+    return "assinar_de_novo" if assinatura is not None and assinatura.status == "cancelada" else "regularizar"
 
 
 def _publicada(aula: Aula, settings: AppSettings) -> bool:
@@ -106,10 +117,9 @@ def _publicada(aula: Aula, settings: AppSettings) -> bool:
 
 
 def _para_assistir(settings: AppSettings, plano: str, slug: str) -> Aula:
-    """A aula, se a pessoa pode assistir agora. O plano vem antes do vídeo."""
+    """A aula, se a pessoa pode assistir agora. A assinatura vem antes do vídeo."""
     aula = _aula(slug)
-    if not _liberada(aula, plano):
-        raise AulaBloqueada(slug)
+    _exigir_assinatura(plano)
     if not _publicada(aula, settings):
         raise AulaSemVideo(slug)
     return aula
@@ -118,16 +128,17 @@ def _para_assistir(settings: AppSettings, plano: str, slug: str) -> Aula:
 def ler(db: Session, settings: AppSettings, ws: int, user_id: int, plano: str) -> dict[str, Any]:
     feitas = dict(db.execute(select(LessonCompletion.lesson_slug, LessonCompletion.completed_at).where(
         LessonCompletion.workspace_id == ws, LessonCompletion.user_id == user_id)).tuples().all())
+    acesso = _acesso(db, ws, plano)
     trilhas, disponiveis, numero = [], [], 0
     for trilha in catalogo().trilhas:
         aulas = []
         for aula in trilha.aulas:
             numero += 1
-            liberada, publicada = _liberada(aula, plano), _publicada(aula, settings)
-            situacao = "em_breve" if not publicada else "disponivel" if liberada else "bloqueada"
+            situacao = ("bloqueada" if acesso != "liberado"
+                        else "disponivel" if _publicada(aula, settings) else "em_breve")
             item = {
                 "slug": aula.slug, "numero": numero, "titulo": aula.titulo, "resumo": aula.resumo,
-                "duracao_s": aula.duracao_s, "situacao": situacao, "exige_plano": not liberada,
+                "duracao_s": aula.duracao_s, "situacao": situacao,
                 "concluida_em": iso_utc(feitas[aula.slug]) if aula.slug in feitas else None,
             }
             aulas.append(item)
@@ -136,6 +147,7 @@ def ler(db: Session, settings: AppSettings, ws: int, user_id: int, plano: str) -
         trilhas.append({"nome": trilha.nome, "aulas": aulas})
     concluidas = sum(1 for a in disponiveis if a["concluida_em"])
     return {
+        "acesso": acesso,
         "trilhas": trilhas,
         "total": numero,
         # Só o que a pessoa pode assistir hoje entra na conta do progresso.
@@ -168,8 +180,9 @@ def concluir(db: Session, settings: AppSettings, ws: int, user_id: int, plano: s
                .on_conflict_do_nothing(constraint="uq_lesson_completions_workspace_id_user_id_lesson_slug"))
 
 
-def desfazer(db: Session, ws: int, user_id: int, slug: str) -> None:
+def desfazer(db: Session, ws: int, user_id: int, plano: str, slug: str) -> None:
     _aula(slug)
+    _exigir_assinatura(plano)
     db.execute(delete(LessonCompletion).where(LessonCompletion.workspace_id == ws,
                                               LessonCompletion.user_id == user_id,
                                               LessonCompletion.lesson_slug == slug))

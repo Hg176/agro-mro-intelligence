@@ -1,9 +1,10 @@
-/** Academia: em breve, publicada, bloqueada pelo plano, player, concluir, estados e a11y. */
-import { screen, waitFor, within } from "@testing-library/react";
+/** Academia: em breve, publicada, bloqueada sem assinatura, player, concluir, estados e a11y. */
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 
 import { reiniciarAcademia } from "@/mocks/handlers/academia";
-import { duracao } from "@/telas/academia/comum";
+import { BloqueioAcademia, duracao } from "@/telas/academia/comum";
 import { violacoesSerias } from "../../../tests/utils/acessibilidade";
 import { renderizarApp } from "../../../tests/utils/renderizar";
 
@@ -61,23 +62,36 @@ describe("Academia", () => {
     ).toBeInTheDocument();
   });
 
-  it.each(["demonstracao", "somente_leitura"])(
-    "?plano=%s abre as primeiras aulas e leva as outras para o plano",
-    async (plano) => {
-      renderizarApp("/app/academia", { pagina: `${NO_AR}&plano=${plano}` });
+  it.each([
+    ["demonstracao", "A Academia é só para assinantes", "Assinar o plano"],
+    ["somente_leitura", "A Academia está bloqueada", "Regularizar assinatura"],
+  ])("?plano=%s bloqueia a lista e a aula, com ou sem vídeo", async (plano, titulo, botao) => {
+    for (const pagina of [`?plano=${plano}`, `${NO_AR}&plano=${plano}`]) {
+      const { unmount } = renderizarApp("/app/academia", { pagina });
       const aulas = await lista();
-      expect(aulas.getAllByText("Plano Intelligence")).toHaveLength(1);
-      expect(screen.getByRole("link", { name: "Ver o plano" })).toHaveAttribute(
-        "href",
-        "/app/plano",
-      );
-      await userEvent.click(aulas.getByText("Parâmetros de planejamento"));
-      expect(
-        await screen.findByRole("heading", { name: "Esta aula faz parte do plano Intelligence" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByTitle(/^Vídeo da aula/)).not.toBeInTheDocument();
-    },
-  );
+      expect(aulas.getAllByText("Bloqueada")).toHaveLength(4);
+      expect(aulas.queryByRole("link")).not.toBeInTheDocument();
+      const aviso = within(screen.getByRole("region", { name: titulo }));
+      expect(aviso.getByRole("link", { name: botao })).toHaveAttribute("href", "/app/plano");
+      // O aviso geral ("você continua vendo tudo") não aparece junto.
+      expect(screen.queryByText("Sua conta está em somente leitura")).not.toBeInTheDocument();
+      unmount();
+    }
+    renderizarApp("/app/academia/primeiros-passos", { pagina: `${NO_AR}&plano=${plano}` });
+    expect(await screen.findByRole("heading", { name: titulo })).toBeInTheDocument();
+    expect(screen.queryByTitle(/^Vídeo da aula/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Marcar como concluída" })).not.toBeInTheDocument();
+  });
+
+  it("assinatura cancelada, com o período pago encerrado: assinar de novo", () => {
+    render(
+      <MemoryRouter>
+        <BloqueioAcademia acesso="assinar_de_novo" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("region")).toHaveTextContent("Sua assinatura foi cancelada");
+    expect(screen.getByRole("link", { name: "Assinar de novo" })).toBeInTheDocument();
+  });
 
   it("endereço direto: aula sem vídeo avisa e aula inexistente é 404", async () => {
     const { unmount } = renderizarApp("/app/academia/giro-e-cobertura", { pagina: NO_AR });

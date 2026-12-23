@@ -7,7 +7,6 @@
           "slug": "primeiros-passos",
           "titulo": "Primeiros passos",
           "resumo": "Como organizar materiais e preparar uma análise confiável.",
-          "aberta_na_demonstracao": true,
           "duracao_s": null,
           "video_id": null
         },
@@ -15,7 +14,6 @@
           "slug": "fundamentos-de-estoque",
           "titulo": "Fundamentos de estoque",
           "resumo": "Saldo, entradas, saídas, consumo e custo médio.",
-          "aberta_na_demonstracao": true,
           "duracao_s": null,
           "video_id": null
         },
@@ -23,7 +21,6 @@
           "slug": "parametros-de-planejamento",
           "titulo": "Parâmetros de planejamento",
           "resumo": "Estoque de segurança, ponto de reposição e estoque máximo.",
-          "aberta_na_demonstracao": false,
           "duracao_s": null,
           "video_id": null
         },
@@ -31,7 +28,6 @@
           "slug": "giro-e-cobertura",
           "titulo": "Giro e cobertura",
           "resumo": "Como interpretar velocidade e autonomia do estoque.",
-          "aberta_na_demonstracao": false,
           "duracao_s": null,
           "video_id": null
         }

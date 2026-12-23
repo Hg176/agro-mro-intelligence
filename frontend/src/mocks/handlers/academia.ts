@@ -2,7 +2,7 @@
  * Academia no mock — mesmas rotas do backend (backend/app/api/academia.py).
  * Padrão: nenhuma aula publicada (como em produção até os vídeos entrarem no Bunny Stream).
  * - ?academia=publicada → 3 das 4 aulas com vídeo (uma página de exemplo no lugar do player).
- * - ?plano=demonstracao | somente_leitura → só as aulas abertas na demonstração.
+ * - ?plano=demonstracao | somente_leitura → Academia bloqueada.
  * - ?mock=carregando | erro → GET /api/v1/academia.
  */
 import { http, HttpResponse } from "msw";
@@ -17,7 +17,6 @@ const BASE = [
     titulo: "Primeiros passos",
     resumo: "Como organizar materiais e preparar uma análise confiável.",
     duracao_s: 420,
-    demo: true,
     video: true,
   },
   {
@@ -25,7 +24,6 @@ const BASE = [
     titulo: "Fundamentos de estoque",
     resumo: "Saldo, entradas, saídas, consumo e custo médio.",
     duracao_s: 555,
-    demo: true,
     video: true,
   },
   {
@@ -33,7 +31,6 @@ const BASE = [
     titulo: "Parâmetros de planejamento",
     resumo: "Estoque de segurança, ponto de reposição e estoque máximo.",
     duracao_s: 610,
-    demo: false,
     video: true,
   },
   {
@@ -41,7 +38,6 @@ const BASE = [
     titulo: "Giro e cobertura",
     resumo: "Como interpretar velocidade e autonomia do estoque.",
     duracao_s: null,
-    demo: false,
     video: false,
   },
 ];
@@ -60,9 +56,10 @@ const publicada = () =>
   new URLSearchParams(globalThis.location?.search ?? "").get("academia") === "publicada";
 
 function resposta(): Academia {
-  const comTudo = estadoPlano() === "ativo";
+  const plano = estadoPlano();
+  const acesso =
+    plano === "ativo" ? "liberado" : plano === "demonstracao" ? "assinar" : "regularizar";
   const aulas = BASE.map((b, i): AulaAcademia => {
-    const liberada = comTudo || b.demo;
     const noAr = publicada() && b.video;
     return {
       slug: b.slug,
@@ -70,14 +67,14 @@ function resposta(): Academia {
       titulo: b.titulo,
       resumo: b.resumo,
       duracao_s: noAr ? b.duracao_s : null,
-      situacao: !noAr ? "em_breve" : liberada ? "disponivel" : "bloqueada",
-      exige_plano: !liberada,
+      situacao: acesso !== "liberado" ? "bloqueada" : noAr ? "disponivel" : "em_breve",
       concluida_em: feitas[b.slug] ?? null,
     };
   });
   const disponiveis = aulas.filter((a) => a.situacao === "disponivel");
   const concluidas = disponiveis.filter((a) => a.concluida_em).length;
   return {
+    acesso,
     trilhas: [{ nome: "Trilha essencial", aulas }],
     total: aulas.length,
     disponiveis: disponiveis.length,
@@ -92,8 +89,8 @@ function recusa(slug: string) {
   const erro = (status: number, code: string, message: string) =>
     HttpResponse.json({ detail: { code, message } }, { status });
   if (!aula) return erro(404, "aula_nao_encontrada", "Aula não encontrada.");
-  if (aula.exige_plano)
-    return erro(403, "aula_do_plano", "Esta aula faz parte do plano Intelligence.");
+  if (aula.situacao === "bloqueada")
+    return erro(403, "academia_bloqueada", "A Academia é só para assinantes. Veja em Seu plano.");
   if (aula.situacao === "em_breve")
     return erro(409, "aula_sem_video", "Esta aula ainda não foi publicada.");
   return null;
@@ -121,7 +118,10 @@ export const handlersAcademia = [
   }),
   http.delete("/api/v1/academia/:slug/conclusao", async ({ params }) => {
     await latencia();
-    delete feitas[String(params.slug)];
+    const slug = String(params.slug);
+    const parada = recusa(slug);
+    if (parada) return parada;
+    delete feitas[slug];
     return HttpResponse.json(resposta());
   }),
 ];

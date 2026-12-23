@@ -1,6 +1,6 @@
 # Academia: como funciona e como colocar os vídeos no ar
 
-Tela `/app/academia` (lista) e `/app/academia/<aula>` (player). Desde 23/12/2026. Enquanto não há vídeo, todas as aulas aparecem como "Em breve".
+Tela `/app/academia` (lista) e `/app/academia/<aula>` (player). Desde 23/12/2026. Enquanto não há vídeo, o assinante vê todas as aulas como "Em breve".
 
 ## Como funciona
 
@@ -15,11 +15,12 @@ Ao abrir uma aula, o backend confere sessão, plano e se há vídeo, e devolve o
 
 | Plano | O que abre |
 |---|---|
-| Intelligence ativo | todas as aulas com vídeo |
-| Demonstração e somente leitura | só as aulas com `"aberta_na_demonstracao": true` |
-| Bloqueado | nada (como o resto do sistema) |
+| Intelligence ativo (inclui quem cancelou, até o fim do período pago) | todas as aulas com vídeo |
+| Demonstração | nada: aviso "A Academia é só para assinantes" |
+| Somente leitura (pagamento em aberto ou assinatura encerrada) | nada: aviso para regularizar ou assinar de novo |
+| Bloqueado (estorno) | nada: o sistema leva para Seu plano |
 
-Para mudar essa regra: `PLANOS_COM_TUDO`, em `app/services/academia.py`.
+Regra do Hugo (23/12/2026): só pagantes. O progresso fica guardado e volta quando a pessoa paga. O link de um vídeo já aberto vale até o fim das 2 horas. Para mudar a regra: `PLANOS_COM_ACADEMIA`, em `app/services/academia.py`.
 
 ## Ligar o Bunny Stream (uma vez)
 
@@ -52,7 +53,7 @@ Em `frontend/`, `VITE_API_MODO=mock npm run dev` e abra:
 
 - `/app/academia`: como está hoje, tudo "Em breve";
 - `/app/academia?academia=publicada`: com três aulas publicadas (página de exemplo no lugar do vídeo);
-- `/app/academia?academia=publicada&plano=demonstracao`: como a demonstração vê.
+- `/app/academia?academia=publicada&plano=somente_leitura` (ou `demonstracao`): a tela bloqueada.
 
 ## Se o vídeo não abrir
 
