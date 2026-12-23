@@ -14,8 +14,9 @@ const rotaAtual = () => screen.getByTestId("rota-atual").textContent;
 
 /** Há dois sinos (barra superior e barra verde do celular); o jsdom não esconde nenhum. */
 async function sino(nome: string | RegExp) {
-  const botoes = await screen.findAllByRole("button", { name: nome }, { timeout: 15_000 });
-  return botoes[0];
+  const [primeiro] = await screen.findAllByRole("button", { name: nome }, { timeout: 15_000 });
+  if (!primeiro) throw new Error("sino não encontrado");
+  return primeiro;
 }
 
 async function abrirPainel(pagina = "", nome: string | RegExp = /^Notificações/) {
@@ -46,10 +47,17 @@ describe("Sino de notificações", () => {
       "Pagamento confirmado",
     ];
     expect(itens).toHaveLength(4);
-    itens.forEach((li, i) => expect(li.textContent?.startsWith(titulos[i])).toBe(true));
+    expect(itens.map((li, i) => li.textContent?.startsWith(titulos[i] ?? "-"))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(within(painel).getByText("3 não lidas")).toBeInTheDocument();
-    expect(within(itens[0]).getByText("Não lida")).toBeInTheDocument();
-    expect(within(itens[3]).queryByText("Não lida")).toBeNull();
+    const [primeiro, , , ultimo] = itens;
+    if (!primeiro || !ultimo) throw new Error("lista incompleta");
+    expect(within(primeiro).getByText("Não lida")).toBeInTheDocument();
+    expect(within(ultimo).queryByText("Não lida")).toBeNull();
     expect(
       within(painel).getByRole("link", { name: "Escolher quais alertas avisam" }),
     ).toHaveAttribute("href", "/app/conta#avisos");
