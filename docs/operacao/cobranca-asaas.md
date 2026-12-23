@@ -16,6 +16,7 @@ comercial e o webhook responde 401.
 | Dono cancela | assinatura apagada no Asaas (nenhuma nova cobrança); plano segue ativo até o fim do mês pago, depois `somente_leitura` sem prazo; dados ficam até excluir a conta |
 | Evento de uma assinatura antiga | ignorado (não rebaixa o plano atual) |
 | Excluir a conta com assinatura aberta | recusado: cancele antes em Seu plano |
+| Conta excluída ou espaço apagado | faturas pagas e estornadas viram `payment_records` (ids do Asaas, documento mascarado, valor e datas; sem nome nem e-mail), guardadas 5 anos (decisão de 12/12/2026) e apagadas depois pela tarefa diária (§6) |
 
 Chamada ao Asaas que não responde **não é repetida sozinha** (gravação incerta). A próxima tentativa
 do dono procura a assinatura no Asaas pela referência (`ws{espaço}-a{id}`) antes de criar outra:
@@ -42,15 +43,21 @@ A API não sobe se só uma das duas estiver preenchida, se a chave não for do a
    openssl rand -hex 24
    ```
 3. Edite o `.env` (`nano .env`) e acrescente as três linhas da §2.
-4. Recrie a API para ler o `.env`: `infra/vps/deploy.sh` (ou `infra/vps/dc up -d api`).
-5. No painel do Asaas: **Integrações → Webhooks → Adicionar webhook**:
+4. **Antes de reiniciar**, confira o `.env` num contêiner descartável (a API em uso não é tocada):
+   ```bash
+   infra/vps/dc run --rm -T --no-deps api python -c "from app.core.config import load_settings; s = load_settings(); print('Asaas ligado:', s.cobranca_ativa(), s.ASAAS_AMBIENTE)"
+   ```
+   Tem que sair `Asaas ligado: True producao` (ou `sandbox`). Se sair erro, corrija o `.env`: com a
+   configuração recusada a API não sobe, e o `deploy.sh` não desfaz nada sozinho.
+5. Recrie a API para ler o `.env`: `infra/vps/dc up -d --no-deps api`.
+6. No painel do Asaas: menu do usuário, **Integrações**, **Webhooks**, **Criar Webhook**:
    - URL: `https://agromro.com.br/api/v1/pagamentos/asaas`
    - Versão da API: v3; tipo de envio: **sequencial**
    - Token de autenticação: o mesmo `ASAAS_WEBHOOK_TOKEN`
    - E-mail de aviso de falha: o do Hugo
    - Eventos: todos de **Cobranças** (`PAYMENT_*`) e de **Assinaturas** (`SUBSCRIPTION_*`)
    - Webhook ativo e fila ativa
-6. Confira: a tela Seu plano (na demonstração) passa a mostrar o campo "CPF ou CNPJ para a nota
+7. Confira: a tela Seu plano (na demonstração) passa a mostrar o campo "CPF ou CNPJ para a nota
    fiscal". Logs: `infra/vps/dc logs --tail 50 api | grep cobranca` (só o tipo do evento e o
    resultado; nunca o corpo).
 
@@ -62,11 +69,22 @@ pausa: depois de corrigir, reative a fila no painel (os eventos represados chega
 Use uma conta de sandbox (`https://sandbox.asaas.com`) com `ASAAS_AMBIENTE=sandbox` e chave
 `$aact_hmlg_`. Para o webhook chegar, a API precisa estar num endereço público (a VPS). Roteiro:
 
-1. Num espaço de teste em demonstração, entre como dono e assine com um CPF de teste válido.
-2. Na página da fatura do sandbox, pague com o cartão de teste do Asaas (ou, no painel do sandbox,
-   confirme o recebimento da cobrança). O plano deve virar **ativo** sozinho.
-3. Cancele em Seu plano: o plano segue ativo e aparece "Ativo até".
-4. Volte para produção trocando as três variáveis e o webhook (URL igual, token novo).
+1. Chave: no painel do sandbox, menu do usuário, **Integrações**, **Chaves de API**. A chave aparece
+   uma vez só (até 10 por conta; desativada depois de 3 meses sem uso).
+2. Espaço de teste em demonstração, com você como dono (N = id que o primeiro comando mostrar):
+   ```bash
+   infra/vps/dc run --rm -T api python -m app.cli criar-espaco --nome "Teste Asaas" --plano demonstracao
+   infra/vps/dc run --rm -T api python -m app.cli adicionar-membro --email SEU_EMAIL --workspace-id N --papel dono
+   ```
+   Escolha esse espaço ao entrar e assine com o seu próprio CPF ou CNPJ (o sandbox pede para não
+   usar dados de terceiros e pode mandar e-mail de verdade).
+3. Na página da fatura do sandbox, pague com o cartão de teste (pela documentação do Asaas:
+   4444 4444 4444 4444, CVV 123, validade futura) ou confirme o recebimento da cobrança no painel.
+   O plano deve virar **ativo** sozinho.
+4. Cancele em Seu plano: o plano segue ativo e aparece "Ativo até".
+5. Enquanto estiver no sandbox, qualquer conta em demonstração vê o Assinar (nada é cobrado de
+   verdade). Ao terminar, apague o espaço de teste (`apagar-espaco`, ver vps.md §4) e volte para
+   produção trocando as três variáveis e o webhook (URL igual, token novo).
 
 ## 5. Desbloquear depois de um estorno
 
@@ -83,7 +101,8 @@ O estado volta pelo que as faturas dizem (ativo, ou somente leitura se houver ve
 ## 6. Tarefa diária
 
 O timer `agro-demos` (13:00 UTC) também passa para somente leitura as assinaturas canceladas cujo
-período pago terminou. Não precisa de nada novo no servidor.
+período pago terminou e apaga os `payment_records` com mais de 5 anos. Não precisa de nada novo no
+servidor.
 
 ## 7. O que não está feito
 

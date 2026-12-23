@@ -15,7 +15,8 @@ Regras (Hugo, 17/12/2026, escopo "completo"; exclusão aprovada em 12/12/2026):
   15 dias, ``apagar_contas_excluidas`` (rodado pelo ``python -m app.cli limpar-demos``, 1 vez por
   dia) apaga os espaços de que a pessoa é dona, com tudo dentro, tira a pessoa dos outros espaços e
   apaga a conta. Fica só o registro mínimo em ``account_deletions`` (sha256 do e-mail, termos,
-  datas) por 5 anos. Cópias de segurança somem em até 45 dias (retenção do backup).
+  datas) por 5 anos, e as faturas pagas ou estornadas em ``payment_records`` (sem nome nem e-mail),
+  também por 5 anos. Cópias de segurança somem em até 45 dias (retenção do backup).
 - Dona de um espaço em que há outras pessoas: a exclusão pela tela é recusada (apagaria o trabalho
   dos outros). Vai pelo suporte. Assinatura é por CPF e cada pessoa tem o próprio espaço, então
   isso só acontece no espaço interno da equipe.

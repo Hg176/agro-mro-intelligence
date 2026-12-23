@@ -196,11 +196,13 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
 
     with Session(motor) as s2:
         encerradas = cobranca.encerrar_periodos_pagos(s2, hoje=_hoje_local(agora))
+        vencidos = cobranca.apagar_pagamentos_vencidos(s2, hoje=_hoje_local(agora))
         s2.commit()
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s). "
              f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s). "
-             f"Assinaturas canceladas que passaram a somente leitura: {encerradas}.")
+             f"Assinaturas canceladas que passaram a somente leitura: {encerradas}. "
+             f"Registros de pagamento com mais de 5 anos apagados: {vencidos}.")
     if r.falhas or x.falhas:
         raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto

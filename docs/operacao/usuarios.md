@@ -112,7 +112,8 @@ O que a pessoa faz sozinha (regras em `backend/app/services/conta.py`):
 O `limpar-demos` (timer `agro-demos`, 1 vez por dia, ver `cadastro.md`) também apaga as contas com
 exclusão pedida há 15 dias ou mais: os espaços de que a pessoa é dona (com dados, cargas, arquivos
 e fotos), o vínculo com outros espaços e a conta. Fica só o registro mínimo em
-`account_deletions` (sha256 do e-mail, termos aceitos e datas), por 5 anos. A pessoa recebe o
+`account_deletions` (sha256 do e-mail, termos aceitos e datas), por 5 anos, e as faturas pagas ou
+estornadas em `payment_records` (sem nome nem e-mail; `cobranca-asaas.md`), também por 5 anos. A pessoa recebe o
 e-mail "sua conta foi apagada". Os backups somem sozinhos em até 45 dias.
 
 **O timer precisa estar ligado na VPS** (`systemctl list-timers 'agro-demos*'`). Sem ele, a conta

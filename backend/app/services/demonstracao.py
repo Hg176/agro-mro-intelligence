@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from app.correio import fila
 from app.db.base import Base
 from app.models import User, Workspace, WorkspaceMember
-from app.services.cobranca import tem_assinatura_aberta
+from app.services.cobranca import guardar_pagamentos, tem_assinatura_aberta
 
 LOG = logging.getLogger("agro_mro.demonstracao")
 
@@ -85,6 +85,7 @@ def apagar_espaco(db: Session, upload_dir: Path, ws: Workspace, *, agora: dateti
         fila.enfileirar(db, tipo="demo_apagada", para=dono.email, user_id=None, agora=agora,
                         dados={"nome": dono.name, "espaco": ws.name},
                         chave=f"demo_apagada:{ws.id}", expira_em=agora + timedelta(days=3))
+    guardar_pagamentos(db, ws.id, agora=agora)  # faturas pagas ficam 5 anos (decisão de 12/12/2026)
     for tabela in _tabelas_do_espaco():
         db.execute(delete(tabela).where(tabela.c.workspace_id == ws.id))
     sozinhos = [uid for uid in membros if not db.scalar(
