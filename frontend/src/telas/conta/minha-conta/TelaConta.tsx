@@ -7,14 +7,14 @@
  *   "Sair de todos os outros". O modelo exato do aparelho não vem do navegador.
  * - Privacidade (LGPD): cópia dos dados (.zip, só o dono) e excluir conta. Excluir fica no fim,
  *   longe das ações comuns (Fitts), e só libera com a senha e a palavra EXCLUIR.
- * Sem CPF e sem avisos por e-mail por enquanto: o CPF entra com a cobrança e os avisos ainda
- * não têm definição.
+ * - Avisos no sino: quais alertas de Casos de controle avisam esta pessoa (AvisosSino).
+ * Sem avisos por e-mail por enquanto (decisão do Hugo, 23/12/2026: só o sino).
  * Toda escrita vai uma vez só; 5xx/rede mostram "não sabemos se salvou" (sem retry).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, LogOut, Monitor, Smartphone, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
 
 import { chaves } from "@/api/chaves";
 import { ApiErro } from "@/api/cliente";
@@ -37,6 +37,7 @@ import { dataComHora, dataDoInstante, inteiro } from "@/lib/formato";
 import { salvarArquivo } from "@/lib/salvarArquivo";
 import { useSessao } from "@/sessao/contexto";
 
+import { AvisosSino } from "./AvisosSino";
 import { Aviso, BlocoEmail, JanelaExcluir, SecaoSenha } from "./Secoes";
 import { mensagemDeEscrita, SECOES } from "./textos";
 
@@ -149,6 +150,11 @@ function ListaDeAparelhos({ aparelhos }: { aparelhos: AparelhoConectado[] }) {
 
 function Conteudo({ conta }: { conta: DadosConta }) {
   const sessao = useSessao();
+  // Link com #parte (ex.: "Escolher quais alertas avisam", no sino): rola até a parte.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.();
+  }, [hash]);
   const cliente = useQueryClient();
   const [nome, setNome] = useState(conta.nome);
   const [erroNome, setErroNome] = useState<string | null>(null);
@@ -304,6 +310,14 @@ function Conteudo({ conta }: { conta: DadosConta }) {
               </div>
             )}
             {sessoes.isError && <Aviso tipo="erro">{mensagemDeEscrita(sessoes.error)}</Aviso>}
+          </Secao>
+
+          <Secao
+            id="avisos"
+            titulo="Avisos no sino"
+            descricao="Escolha os alertas de Casos de controle que aparecem no sino para você."
+          >
+            <AvisosSino />
           </Secao>
 
           <Secao

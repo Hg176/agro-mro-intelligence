@@ -7,7 +7,7 @@
  * mandou e, quando a contagem não existe, o motivo.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
@@ -289,6 +289,13 @@ function Conteudo({ dados }: { dados: CasosControle }) {
         <b className="font-semibold text-tinta-900">Como ler o código:</b> AM é Agro MRO, a sigla do
         meio é a família (EST estoque, REP reposição, DAD dados, COB cobertura, GIR giro, PAR
         parâmetros) e o número não muda. AM-EST-001 é sempre “Saldo negativo”.
+      </p>
+      <p className="m-0 flex flex-wrap items-center gap-x-2 text-corpo-s text-tinta-600">
+        <Bell aria-hidden="true" className="size-4 text-tinta-500" />
+        Quando um alerta ganha posições novas, o sino avisa você.
+        <Link to="/app/conta#avisos" className="font-medium text-verde-700">
+          Escolher quais alertas avisam
+        </Link>
       </p>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {dados.casos.map((c) => (

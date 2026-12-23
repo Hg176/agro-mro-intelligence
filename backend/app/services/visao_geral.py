@@ -465,8 +465,21 @@ def obter(novo_db: Callable[[], Session], workspace_id: int, partes: tuple[str, 
                                       "payload": conteudo}))
         escrita.execute(delete(VisaoGeralLeitura).where(VisaoGeralLeitura.workspace_id == workspace_id,
                                                         VisaoGeralLeitura.data_version < versao_lida))
+        _avisar(escrita, workspace_id, versao_lida, conteudo["posicoes"], calculado_em)
         escrita.commit()
     return conteudo
+
+
+def _avisar(db: Session, workspace_id: int, versao: int, posicoes: list[dict[str, Any]], agora_: datetime) -> None:
+    """Avisos do sino das posições que entraram nos alertas (app.services.notificacoes). Num
+    savepoint: uma falha aqui nunca derruba a leitura calculada (fica só o log)."""
+    from app.services import notificacoes
+
+    try:
+        with db.begin_nested():
+            notificacoes.registrar_calculo(db, workspace_id, versao, posicoes, agora=agora_)
+    except Exception:
+        LOG.exception("avisos do sino não gravados", extra={"workspace_id": workspace_id})
 
 
 def com_pedidos(novo_db: Callable[[], Session], workspace_id: int, visao: dict[str, Any]) -> dict[str, Any]:

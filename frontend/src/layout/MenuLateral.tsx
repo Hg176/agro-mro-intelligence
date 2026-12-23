@@ -8,6 +8,7 @@ import { limparBuscasRecentes } from "@/componentes/busca/recentes";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { AvatarConta } from "@/layout/BarraSuperior";
 import { BuscaCelular } from "@/layout/BuscaCelular";
+import { Sino } from "@/layout/Sino";
 import { CartaoPlano } from "@/layout/CartaoPlano";
 import { cn } from "@/lib/utils";
 import { GRUPOS_MENU, telasDoMenu } from "@/rotas/mapa";
@@ -85,6 +86,7 @@ export function BarraMenuCelular({ busca, gaveta }: { busca?: ReactNode; gaveta:
         <Marca />
       </span>
       {busca ? <BuscaCelular busca={busca} /> : <span className="ml-auto" />}
+      <Sino variante="verde" />
       <AvatarConta className="mr-1" />
       <Sheet open={aberto} onOpenChange={setAberto}>
         <SheetContent
