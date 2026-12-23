@@ -16,6 +16,8 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   cota de fotos + planilhas por espaço; FOTOS_ARMAZENAMENTO (disco | r2, padrão disco) e, no
   modo r2, R2_FOTOS_CONTA (id da conta Cloudflare), R2_FOTOS_BUCKET (padrão agro-mro-fotos),
   R2_FOTOS_CHAVE_ID e R2_FOTOS_CHAVE_SECRETA (token só deste bucket; não é o do backup).
+  Academia (23/12/2026): BUNNY_STREAM_BIBLIOTECA + BUNNY_STREAM_CHAVE_TOKEN (os dois ou nenhum).
+  Sem eles, todas as aulas aparecem como "em breve".
 - ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
   DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
   EMAIL_REMETENTE e, no modo smtp, SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA, SMTP_USUARIO e
@@ -160,6 +162,11 @@ class AppSettings(_Base):
     ASAAS_AMBIENTE: Literal["sandbox", "producao"] = "sandbox"
     ASAAS_API_KEY: SecretStr | None = None
     ASAAS_WEBHOOK_TOKEN: SecretStr | None = None
+    # Vídeos da Academia no Bunny Stream (app/services/academia.py; docs/operacao/academia.md).
+    # BIBLIOTECA = número da biblioteca de vídeos. CHAVE_TOKEN = "Token authentication key" da aba
+    # Security da biblioteca (NÃO é a API key: esta aplicação não envia nem apaga vídeo).
+    BUNNY_STREAM_BIBLIOTECA: str | None = None
+    BUNNY_STREAM_CHAVE_TOKEN: SecretStr | None = None
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -245,6 +252,19 @@ class AppSettings(_Base):
             if not 32 <= len(token) <= 255 or any(c.isspace() for c in token):
                 raise ValueError("ASAAS_WEBHOOK_TOKEN: de 32 a 255 caracteres, sem espaços")
         return self
+
+    @model_validator(mode="after")
+    def bunny_completo(self) -> AppSettings:
+        biblioteca = (self.BUNNY_STREAM_BIBLIOTECA or "").strip()
+        chave = self.BUNNY_STREAM_CHAVE_TOKEN.get_secret_value().strip() if self.BUNNY_STREAM_CHAVE_TOKEN else ""
+        if bool(biblioteca) != bool(chave):
+            raise ValueError("BUNNY_STREAM_BIBLIOTECA e BUNNY_STREAM_CHAVE_TOKEN vão juntos (os dois ou nenhum)")
+        if biblioteca and not re.fullmatch(r"[0-9]{1,12}", biblioteca):
+            raise ValueError("BUNNY_STREAM_BIBLIOTECA: use só o número da biblioteca")
+        return self
+
+    def academia_ativa(self) -> bool:
+        return bool((self.BUNNY_STREAM_BIBLIOTECA or "").strip())
 
     def cobranca_ativa(self) -> bool:
         return self.ASAAS_API_KEY is not None and bool(self.ASAAS_API_KEY.get_secret_value().strip())

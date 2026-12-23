@@ -48,7 +48,8 @@ Os caminhos de componente são relativos a `frontend/src/`. Estados de uma mesma
 |---|---|---|---|
 | Casca do app (menu lateral, barra superior, cabeçalho, faixa de conclusão, sessão e plano) | `/app/*` | `layout/LayoutApp.tsx`, `sessao/` | F1-4 |
 | Casos de controle (sem design próprio; base: print 11 do protótipo do Sander) | `/app/casos-controle` | `telas/casos-controle/TelaCasosControle.tsx` | 22/12/2026 |
-| Academia, Suporte (no menu, sem design) | `/app/academia`, `/app/suporte` | página "Em breve" | F1-4 |
+| Academia (sem design próprio; base: print 12 do protótipo do Sander) | `/app/academia`, `/app/academia/:slug` | `telas/academia/TelaAcademia.tsx`, `TelaAula.tsx` (`?academia=publicada` no mock) | 23/12/2026 |
+| Suporte (no menu, sem design) | `/app/suporte` | página "Em breve" | F1-4 |
 | Página não encontrada | qualquer outra | página 404 própria | F1-4 |
 | Fundamentos (tokens e componentes em todos os estados; só no dev) | `/_fundamentos` | `telas/fundamentos/TelaFundamentos.tsx` | F1-5 |
 

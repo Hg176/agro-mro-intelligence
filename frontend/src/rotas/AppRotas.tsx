@@ -23,6 +23,7 @@ const TELAS: Record<string, ComponentType> = {
   "/app/regras": lazy(() => import("@/telas/regras/TelaRegras")),
   "/app/saude-dados": lazy(() => import("@/telas/saude-dados/TelaSaudeDados")),
   "/app/nivel-servico": lazy(() => import("@/telas/nivel-servico/TelaNivelServico")),
+  "/app/academia": lazy(() => import("@/telas/academia/TelaAcademia")),
   "/app/casos-controle": lazy(() => import("@/telas/casos-controle/TelaCasosControle")),
 };
 
@@ -59,6 +60,7 @@ const TelaCriarConta = lazy(() => import("@/telas/conta/TelaCriarConta"));
 const TelaConfirmarCadastro = lazy(() => import("@/telas/conta/TelaConfirmarCadastro"));
 const TelaConfirmarEmail = lazy(() => import("@/telas/conta/TelaConfirmarEmail"));
 const TelaConta = lazy(() => import("@/telas/conta/minha-conta/TelaConta"));
+const TelaAula = lazy(() => import("@/telas/academia/TelaAula"));
 const TelaPlano = lazy(() => import("@/telas/plano/TelaPlano"));
 const TelaDocumentoLegal = lazy(() => import("@/telas/conta/TelaDocumentoLegal"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
@@ -232,6 +234,16 @@ export function AppRotas() {
               <ComTitulo titulo="Analisar material">
                 <Suspense fallback={<p role="status">Carregando a análise…</p>}>
                   <TelaAnaliseMaterial />
+                </Suspense>
+              </ComTitulo>
+            }
+          />
+          <Route
+            path="/app/academia/:slug"
+            element={
+              <ComTitulo titulo="Aula da Academia">
+                <Suspense fallback={<CarregandoTela />}>
+                  <TelaAula />
                 </Suspense>
               </ComTitulo>
             }

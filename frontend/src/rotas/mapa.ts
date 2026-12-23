@@ -138,8 +138,8 @@ const TODAS: TelaDoMenu[] = [
     titulo: "Academia",
     grupo: "Aprender e ajuda",
     icone: GraduationCap,
-    palavras: "aulas cursos aprender",
-    emBreve: true,
+    palavras: "aulas cursos aprender videos treinamento",
+    emBreve: false,
     recurso: null,
   },
   {
