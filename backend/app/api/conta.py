@@ -226,6 +226,11 @@ def pedir_troca_email(corpo: EmailIn, request: Request, ctx: Ctx, db: Banco, ago
     except servico.DadosInvalidos as exc:
         db.rollback()
         raise _invalido(exc) from None
+    except servico.ContaDaEquipe:
+        db.rollback()
+        raise HTTPException(409, {"code": "conta_da_equipe", "message": (
+            "Esta conta abre o painel da equipe, então o e-mail dela não muda por aqui. Tire a marca de "
+            "equipe no servidor (desmarcar-equipe), troque o e-mail e marque de novo.")}) from None
     except auth.Bloqueado as exc:
         db.rollback()
         return _bloqueado(exc)

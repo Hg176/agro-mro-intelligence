@@ -1,16 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Navigate, Outlet, useLocation } from "react-router";
 
-import { aoExpirarSessao, ApiErro } from "@/api/cliente";
+import { ApiErro } from "@/api/cliente";
 import { useConsultaSessao } from "@/api/hooks";
 import { CascaCarregando } from "@/layout/CascaCarregando";
 import { ContextoSessao } from "@/sessao/contexto";
-
-/** "/entrar?volta=/app/materiais%3Fq%3D..." a partir da rota atual. */
-export function caminhoEntrar(volta: string): string {
-  return `/entrar?volta=${encodeURIComponent(volta)}`;
-}
+import { caminhoEntrar, useSairAoExpirar } from "@/sessao/useSairAoExpirar";
 
 /** "/escolher-espaco?volta=..." a partir da rota atual. */
 export function caminhoEscolherEspaco(volta: string): string {
@@ -27,25 +21,9 @@ export function caminhoEscolherEspaco(volta: string): string {
  */
 export function RotaProtegida() {
   const consulta = useConsultaSessao();
-  const cliente = useQueryClient();
-  const navegar = useNavigate();
   const local = useLocation();
   const rotaAtual = `${local.pathname}${local.search}`;
-
-  const rotaRef = useRef(rotaAtual);
-  useEffect(() => {
-    rotaRef.current = rotaAtual;
-  }, [rotaAtual]);
-
-  useEffect(
-    () =>
-      aoExpirarSessao(() => {
-        const volta = rotaRef.current;
-        cliente.clear();
-        void navegar(caminhoEntrar(volta), { replace: true });
-      }),
-    [cliente, navegar],
-  );
+  useSairAoExpirar(rotaAtual);
 
   if (consulta.isPending) {
     return <CascaCarregando />;

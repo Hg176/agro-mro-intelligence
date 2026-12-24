@@ -81,7 +81,6 @@ describe("Seu plano", () => {
     vi.stubGlobal("location", { ...original, origin: original.origin, assign: ir });
     try {
       const usuario = userEvent.setup();
-      // O campo remonta a cada erro novo (tremida): buscar de novo a cada passo.
       const campo = () => screen.getByLabelText("CPF ou CNPJ para a nota fiscal");
       const assinar = screen.getByRole("button", { name: "Assinar por R$ 100/mês" });
       await usuario.type(campo(), "123");

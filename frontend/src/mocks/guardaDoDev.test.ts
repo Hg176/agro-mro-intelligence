@@ -61,6 +61,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/academia",
       "/notificacoes",
       "/suporte",
+      "/admin",
     ]);
     expect(rotasReaisDoModo("misto", ["/busca", "/me"])).toEqual([
       "/sessao",
@@ -81,6 +82,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/academia",
       "/notificacoes",
       "/suporte",
+      "/admin",
     ]);
     expect(rotasReaisDoModo("mock", ["/busca"])).toEqual(["/busca"]);
   });
@@ -121,6 +123,7 @@ describe("modo da API no dev (VITE_API_MODO)", () => {
       "/academia",
       "/notificacoes",
       "/suporte",
+      "/admin",
     ]);
   });
 });

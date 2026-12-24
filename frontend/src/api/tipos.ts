@@ -314,6 +314,8 @@ export type Sessao = {
   papel: Papel;
   /** Mostra "Trocar de espaço" no menu do usuário. */
   tem_outros_espacos: boolean;
+  /** Da equipe Agro MRO: mostra o atalho do painel (o acesso é conferido no backend). */
+  equipe: boolean;
 };
 
 export type FormaPagamento = "pix" | "boleto" | "cartao";

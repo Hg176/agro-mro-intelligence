@@ -7,11 +7,12 @@ suporte para liberar.
 
 Avisos (sempre na mesma transação da mensagem, pela fila de e-mail e pelo sino):
 - a pessoa abriu ou respondeu → e-mail para a equipe (``SUPORTE_EMAIL``), sem o texto da mensagem;
-- a equipe respondeu (``responder``, comando da VPS) → sino e e-mail para a pessoa.
+- a equipe respondeu (``responder``, painel ou comando da VPS) → sino e e-mail para a pessoa.
 Com o e-mail desligado, o chamado é gravado do mesmo jeito e aparece em ``listar-chamados``.
 
 As funções da equipe (``listar_da_equipe``, ``ler_da_equipe``, ``responder``, ``resolver_pela_equipe``)
-atravessam espaços de propósito e só podem ser chamadas pelo ``app.cli``, nunca por uma rota.
+atravessam espaços de propósito: só o ``app.cli`` e o painel da equipe (``app/api/admin.py``, que exige
+a marca de equipe e a confirmação por e-mail) podem chamar. Nenhuma outra rota.
 Nenhuma função daqui faz commit.
 """
 
@@ -136,6 +137,10 @@ def _avisar_equipe(db: Session, t: SupportTicket, m: SupportMessage, *, para: st
 def _escrever(db: Session, t: SupportTicket, autor: str, texto: str, estado: str, agora: datetime) -> SupportMessage:
     m = SupportMessage(workspace_id=t.workspace_id, ticket_id=t.id, author=autor, body=texto, created_at=agora)
     db.add(m)
+    if estado != "aberto":
+        t.waiting_since = None
+    elif t.status != "aberto" or t.waiting_since is None:
+        t.waiting_since = agora  # quem já esperava continua esperando desde antes
     t.status, t.updated_at = estado, agora
     db.flush()
     return m
@@ -149,7 +154,7 @@ def abrir(db: Session, ws: int, user_id: int, *, assunto: str, titulo: str, mens
     mensagem = _texto(mensagem, "A mensagem", TAMANHO_MENSAGEM)
     _frear(ABERTURAS_POR_HORA, user_id)
     t = SupportTicket(workspace_id=ws, user_id=user_id, topic=assunto, title=titulo, status="aberto",
-                      created_at=agora, updated_at=agora)
+                      created_at=agora, updated_at=agora, waiting_since=agora)
     db.add(t)
     db.flush()
     m = _escrever(db, t, "cliente", mensagem, "aberto", agora)
@@ -173,10 +178,10 @@ def escrever(db: Session, ws: int, user_id: int, chamado_id: int, *, mensagem: s
 def resolver(db: Session, ws: int, user_id: int, chamado_id: int, *, agora: datetime) -> None:
     t = _buscar(db, ws, user_id, chamado_id, travar=True)
     if t.status != "resolvido":
-        t.status, t.updated_at = "resolvido", agora
+        t.status, t.updated_at, t.waiting_since = "resolvido", agora, None
 
 
-# --- a equipe (só app.cli) ------------------------------------------------------------------------
+# --- a equipe (app.cli e app/api/admin.py) --------------------------------------------------------
 
 def _da_equipe(db: Session, chamado_id: int, *, travar: bool = False) -> tuple[SupportTicket, User]:
     consulta = select(SupportTicket).where(SupportTicket.id == chamado_id)
@@ -189,12 +194,14 @@ def _da_equipe(db: Session, chamado_id: int, *, travar: bool = False) -> tuple[S
 
 
 def listar_da_equipe(db: Session, *, todos: bool = False) -> list[tuple[SupportTicket, User]]:
-    """Os que esperam a equipe, o mais antigo primeiro. ``todos``: os 100 mais recentes, em qualquer estado."""
+    """Os que esperam a equipe, quem espera há mais tempo primeiro. ``todos``: os 100 mais recentes, em
+    qualquer estado."""
     consulta = select(SupportTicket, User).join(User, User.id == SupportTicket.user_id)
     if todos:
         consulta = consulta.order_by(SupportTicket.updated_at.desc()).limit(100)
     else:
-        consulta = consulta.where(SupportTicket.status == "aberto").order_by(SupportTicket.updated_at)
+        consulta = consulta.where(SupportTicket.status == "aberto").order_by(SupportTicket.waiting_since,
+                                                                                   SupportTicket.id)
     return [(t, u) for t, u in db.execute(consulta)]
 
 
@@ -220,5 +227,5 @@ def responder(db: Session, chamado_id: int, *, texto: str, por_email: bool, agor
 def resolver_pela_equipe(db: Session, chamado_id: int, *, agora: datetime) -> SupportTicket:
     t, _ = _da_equipe(db, chamado_id, travar=True)
     if t.status != "resolvido":
-        t.status, t.updated_at = "resolvido", agora
+        t.status, t.updated_at, t.waiting_since = "resolvido", agora, None
     return t

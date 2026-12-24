@@ -30,6 +30,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +60,9 @@ class User(Timestamps, Base):
     # Exclusão pedida na tela Minha conta (0012): a conta fica bloqueada (is_active = false) na hora
     # e tudo é apagado 15 dias depois (python -m app.cli limpar-demos). NULL = sem pedido.
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # Da equipe Agro MRO (0021): abre o painel /admin. Marcado SÓ pelo comando marcar-equipe na VPS;
+    # nenhuma rota liga isto.
+    is_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
 
 
 # E-mail único sem diferenciar maiúsculas (índice funcional).
@@ -94,6 +98,8 @@ class UserSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
     # Rótulo do aparelho tirado do User-Agent no login ("Chrome no Windows"); nunca o UA inteiro.
     device_label: Mapped[str | None] = mapped_column(Text)
+    # Painel da equipe (0021): até quando o acesso confirmado pelo link do e-mail vale NESTA sessão.
+    staff_until: Mapped[datetime | None] = mapped_column(DataHoraUTC)
 
 
 class LoginAttempt(Base):

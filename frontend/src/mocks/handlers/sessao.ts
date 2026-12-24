@@ -21,6 +21,7 @@
  *   ?espacos=varios   → o usuário tem 2 espaços: login sem espaço escolhido e /me 409 até
  *                       escolher (PUT /sessao/espaco)
  *   ?papel=analista | leitura  → papel do usuário em /me (padrão: dono)
+ *   ?equipe=sim       → /me com equipe: true (atalho do painel no menu; ver handlers/admin.ts)
  *   ?sessao=deslogado → começa sem sessão (/me 401) até POST /sessao
  *   ?sessao=expirada · ?plano=...   (como antes; veja cenario.ts)
  * Estado em memória: logado (começa logado, para as telas abrirem direto no dev; DELETE sai,
@@ -89,6 +90,7 @@ export const handlersSessao = [
         ? (ESPACOS_VARIOS.find((e) => e.id === escolhido)?.papel ?? "dono")
         : papelDaPagina(),
       outrosEspacos: varios(),
+      equipe: pagina().get("equipe") === "sim",
     });
     if (varios()) {
       sessao.espaco.nome =

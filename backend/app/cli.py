@@ -30,6 +30,11 @@
     python -m app.cli responder-chamado --id N --texto "T"  (ou --texto-stdin; avisa a pessoa no sino e
                                                               por e-mail; docs/operacao/suporte.md)
     python -m app.cli resolver-chamado --id N               (fecha sem escrever)
+    python -m app.cli marcar-equipe --email E               (libera o painel /admin para a pessoa; ela
+                                                              confirma pelo link enviado ao e-mail)
+    python -m app.cli desmarcar-equipe --email E            (tira o acesso ao painel, na hora)
+    python -m app.cli listar-equipe                         (quem abre o painel;
+                                                              docs/operacao/painel-admin.md)
     python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
                                                             (apaga o espaço inteiro, sem volta e sem
                                                               e-mail; ex.: espaços de teste)
@@ -202,9 +207,7 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     agora = agora_utc()
     r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
     x = conta.apagar_contas_excluidas(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
-    from app.services import cobranca
-
-    from app.services import notificacoes
+    from app.services import cobranca, equipe, notificacoes
 
     with Session(motor) as s2:
         encerradas = cobranca.encerrar_periodos_pagos(s2, hoje=_hoje_local(agora))
@@ -212,13 +215,15 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
         s2.commit()
     with Session(motor) as s3:
         sino = notificacoes.rotina_diaria(s3, hoje=_hoje_local(agora), agora=agora)
+        registros = equipe.apagar_antigos(s3, agora=agora)
         s3.commit()
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s). "
              f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s). "
              f"Assinaturas canceladas que passaram a somente leitura: {encerradas}. "
              f"Registros de pagamento com mais de 5 anos apagados: {vencidos}. "
-             f"Sino: {sino.vencimentos} aviso(s) de vencimento, {sino.apagadas} aviso(s) antigo(s) apagado(s).")
+             f"Sino: {sino.vencimentos} aviso(s) de vencimento, {sino.apagadas} aviso(s) antigo(s) apagado(s). "
+             f"Painel: {registros} registro(s) de acesso com mais de 1 ano apagado(s).")
     if r.falhas or x.falhas:
         raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto
@@ -267,7 +272,8 @@ def apagar_espaco(db: Session, args: argparse.Namespace, _entrada: TextIO) -> st
         raise ErroDoComando(f"Para confirmar, passe --confirmar-nome com o nome exato do espaço {ws.id}. "
                             "Nada foi apagado.")
     nome = ws.name
-    contas = demonstracao.apagar_espaco(db, settings.UPLOAD_DIR, ws, agora=agora_utc(), avisar=False)
+    contas = demonstracao.apagar_espaco(db, settings.UPLOAD_DIR, ws, agora=agora_utc(), avisar=False,
+                                         registrar=False)
     db.commit()
     demonstracao.apagar_arquivos(settings.UPLOAD_DIR, args.workspace_id)
     return f"Espaço {args.workspace_id} ({nome}) apagado; {contas} conta(s) sem outro espaço apagada(s)."
@@ -302,6 +308,37 @@ def remover_novidade(db: Session, args: argparse.Namespace, _entrada: TextIO) ->
     return f"Novidade {n.id} removida do sino: {n.title}"
 
 
+def marcar_equipe(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import equipe
+
+    usuario = _usuario(db, args.email)
+    if not usuario.is_active:
+        raise ErroDoComando("Esta conta está desativada.")
+    if not equipe.marcar(db, usuario):
+        raise ErroDoComando(f"O usuário {usuario.id} já é da equipe.")
+    return (f"Usuário {usuario.id} ({usuario.name}) agora é da equipe. O painel fica em /admin e pede "
+            "a confirmação pelo e-mail da conta.")
+
+
+def desmarcar_equipe(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import equipe
+
+    usuario = _usuario(db, args.email)
+    if not equipe.desmarcar(db, usuario, agora=agora_utc()):
+        raise ErroDoComando(f"O usuário {usuario.id} não é da equipe.")
+    return f"Usuário {usuario.id} ({usuario.name}) saiu da equipe; o painel já não abre para essa conta."
+
+
+def listar_equipe(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import equipe
+
+    pessoas = equipe.listar(db)
+    if not pessoas:
+        return "Ninguém está marcado como equipe."
+    return "\n".join(f"{u.id}  {u.email}  {u.name}" + ("" if u.is_active else "  (conta desativada)")
+                     for u in pessoas)
+
+
 def _limpo(texto: str) -> str:
     """Texto escrito por cliente, sem caractere de controle: não pode mexer no terminal de quem lê."""
     return "".join(c if c == "\n" or c.isprintable() else "?" for c in texto)
@@ -313,7 +350,7 @@ def listar_chamados(db: Session, args: argparse.Namespace, _entrada: TextIO) -> 
     lista = suporte.listar_da_equipe(db, todos=args.todos)
     if not lista:
         return "Nenhum chamado." if args.todos else "Nenhum chamado esperando resposta."
-    return "\n".join(f"{t.id}  {t.updated_at:%Y-%m-%d %H:%M} UTC  {t.status}  [{suporte.ROTULOS[t.topic]}]  "
+    return "\n".join(f"{t.id}  {t.waiting_since or t.updated_at:%Y-%m-%d %H:%M} UTC  {t.status}  [{suporte.ROTULOS[t.topic]}]  "
                      f"{_limpo(t.title)}  ({_limpo(u.name)})" for t, u in lista)
 
 
@@ -550,6 +587,17 @@ def _parser() -> argparse.ArgumentParser:
     rn = sub.add_parser("remover-novidade", help="tira uma novidade do sino de todos")
     rn.add_argument("--id", type=int, required=True)
     rn.set_defaults(funcao=remover_novidade)
+
+    me = sub.add_parser("marcar-equipe", help="libera o painel /admin para uma pessoa da equipe")
+    me.add_argument("--email", required=True)
+    me.set_defaults(funcao=marcar_equipe)
+
+    de = sub.add_parser("desmarcar-equipe", help="tira o acesso de uma pessoa ao painel /admin")
+    de.add_argument("--email", required=True)
+    de.set_defaults(funcao=desmarcar_equipe)
+
+    le = sub.add_parser("listar-equipe", help="lista quem abre o painel /admin")
+    le.set_defaults(funcao=listar_equipe)
 
     lc = sub.add_parser("listar-chamados", help="chamados de suporte esperando resposta")
     lc.add_argument("--todos", action="store_true", help="os 100 mais recentes, em qualquer estado")

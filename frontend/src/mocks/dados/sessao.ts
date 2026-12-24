@@ -56,7 +56,11 @@ export const ESPACOS_VARIOS: EspacoDoUsuario[] = [
 
 export function sessaoPorEstado(
   estado: EstadoPlano,
-  { papel = "dono", outrosEspacos = false }: { papel?: Papel; outrosEspacos?: boolean } = {},
+  {
+    papel = "dono",
+    outrosEspacos = false,
+    equipe = false,
+  }: { papel?: Papel; outrosEspacos?: boolean; equipe?: boolean } = {},
 ): Sessao {
   return {
     usuario: { nome: "Hugo dos Santos", email: "hugo@exemplo.test", iniciais: "HS" },
@@ -79,6 +83,7 @@ export function sessaoPorEstado(
     permissoes: permissoesDoMock(papel, estado),
     papel,
     tem_outros_espacos: outrosEspacos,
+    equipe,
   };
 }
 

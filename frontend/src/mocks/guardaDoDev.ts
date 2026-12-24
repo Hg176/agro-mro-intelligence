@@ -31,6 +31,7 @@ export const ROTAS_NO_BACKEND: readonly string[] = [
   "/academia",
   "/notificacoes",
   "/suporte",
+  "/admin",
 ];
 
 /**

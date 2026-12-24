@@ -18,6 +18,7 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   R2_FOTOS_CHAVE_ID e R2_FOTOS_CHAVE_SECRETA (token só deste bucket; não é o do backup).
   Academia (23/12/2026): BUNNY_STREAM_BIBLIOTECA + BUNNY_STREAM_CHAVE_TOKEN (os dois ou nenhum).
   Sem eles, todas as aulas aparecem como "em breve".
+  Painel da equipe (24/12/2026): ESTADO_DIR (pasta com a anotação do último backup; opcional).
 - ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
   DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
   EMAIL_REMETENTE e, no modo smtp, SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA, SMTP_USUARIO e
@@ -169,6 +170,14 @@ class AppSettings(_Base):
     # Security da biblioteca (NÃO é a API key: esta aplicação não envia nem apaga vídeo).
     BUNNY_STREAM_BIBLIOTECA: str | None = None
     BUNNY_STREAM_CHAVE_TOKEN: SecretStr | None = None
+    # Pasta onde o backup_diario.sh anota o último backup completo (arquivo "backup"), só leitura
+    # aqui. Vazia ou sem o arquivo = o painel da equipe mostra "sem informação".
+    ESTADO_DIR: Path | None = None
+
+    @field_validator("ESTADO_DIR", mode="before")
+    @classmethod
+    def estado_vazio(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("DATABASE_URL")
     @classmethod

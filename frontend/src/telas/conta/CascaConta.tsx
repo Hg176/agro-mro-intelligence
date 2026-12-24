@@ -11,11 +11,13 @@ export function CascaConta({
   rotulo,
   titulo,
   descricao,
+  voltar = { para: "/entrar", texto: "Voltar para Entrar" },
   children,
 }: {
   rotulo: string;
   titulo: string;
   descricao: ReactNode;
+  voltar?: { para: string; texto: string };
   children: ReactNode;
 }) {
   return (
@@ -32,11 +34,11 @@ export function CascaConta({
           <span className="text-[17px] font-semibold">Agro MRO</span>
         </Link>
         <Link
-          to="/entrar"
+          to={voltar.para}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-tinta-600 no-underline hover:text-tinta-900"
         >
           <ChevronLeft aria-hidden="true" className="size-4" />
-          Voltar para Entrar
+          {voltar.texto}
         </Link>
       </div>
       <main className="mx-auto mt-10 w-full max-w-[480px] rounded-2xl border border-borda bg-branco p-esp-24 sm:p-10">

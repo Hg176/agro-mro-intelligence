@@ -14,7 +14,7 @@ import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiErro } from "@/api/cliente";
 import { encerrarSessao, escolherEspaco, listarEspacos } from "@/api/sessao";
 import type { EspacoDoUsuario } from "@/api/tipos";
-import { caminhoEntrar } from "@/sessao/RotaProtegida";
+import { caminhoEntrar } from "@/sessao/useSairAoExpirar";
 import { PAPEL_TEXTO } from "@/sessao/textos";
 
 import { voltaSegura } from "../entrar/volta";

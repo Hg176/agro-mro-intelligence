@@ -7,6 +7,7 @@ APP="${AGRO_APP_DIR:-/srv/agro-mro/app}"   # clone do repositório (com o .env n
 BASE="$(dirname "$APP")"                   # /srv/agro-mro
 BACKUPS="$BASE/backups"
 UPLOADS="$BASE/uploads"
+ESTADO="$BASE/estado"                      # anotações que o painel da equipe lê (sem segredo nem dado)
 DC="$APP/infra/vps/dc"
 IMAGEM_API="agro-mro-api:local"
 # Imagem do build do front. Node 22 como o CI (.github/workflows/ci.yml), tag exata.

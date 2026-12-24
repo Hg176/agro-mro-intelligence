@@ -40,6 +40,7 @@ from app.models import (
     PasswordResetRequest,
     PasswordResetToken,
     SignupRequest,
+    StaffAccessToken,
 )
 from app.models.conta import TIPOS_EMAIL
 
@@ -154,6 +155,8 @@ def limpar(db: Session, *, agora: datetime) -> dict[str, int]:
                                            PasswordResetRequest.created_at < agora - GUARDAR_PEDIDOS_SENHA),
         "password_reset_tokens": _apagar(PasswordResetToken,
                                          PasswordResetToken.expires_at < agora - GUARDAR_TOKENS_VENCIDOS),
+        "staff_access_tokens": _apagar(StaffAccessToken,
+                                       StaffAccessToken.expires_at < agora - GUARDAR_TOKENS_VENCIDOS),
         "google_login_requests": _apagar(GoogleLoginRequest,
                                          GoogleLoginRequest.expires_at < agora - GUARDAR_IDAS_GOOGLE),
         # Pedido de cadastro guarda nome, e-mail e hash da senha: some 1 dia depois de vencer.

@@ -1,6 +1,7 @@
 /** Campo, CampoSenha e Confirmacao (inclusive a variante que exige digitar EXCLUIR). */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 
 import { Campo, CampoSenha } from "@/componentes/Campo";
 import { Confirmacao } from "@/componentes/Confirmacao";
@@ -18,6 +19,24 @@ describe("Campo", () => {
     expect(campo).toHaveAccessibleDescription("E-mail inválido.");
     expect(campo).toHaveClass("aria-invalid:border-status-ruptura");
     expect(container.innerHTML).toContain("motion-safe:animate-tremida");
+  });
+
+  it("corrigir depois do erro não perde o foco: dá para digitar tudo de uma vez", async () => {
+    function Formulario() {
+      const [nome, setNome] = useState("");
+      return (
+        <Campo
+          rotulo="Nome"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          erro={nome ? null : "Escreva o nome."}
+        />
+      );
+    }
+    render(<Formulario />);
+    await userEvent.type(screen.getByLabelText("Nome"), "Marina");
+    expect(screen.getByLabelText("Nome")).toHaveValue("Marina");
+    expect(screen.getByLabelText("Nome")).toHaveFocus();
   });
 
   it("ajuda vira descrição acessível", () => {

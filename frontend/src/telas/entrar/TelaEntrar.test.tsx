@@ -37,6 +37,10 @@ describe("voltaSegura", () => {
   it.each([
     ["/app/materiais?q=1", "/app/materiais?q=1"],
     ["/app/materiais/3/analise", "/app/materiais/3/analise"],
+    ["/admin/chamados/3", "/admin/chamados/3"],
+    ["/admin", DESTINO_PADRAO],
+    ["/administrar/x", DESTINO_PADRAO],
+    ["/admin//mal.exemplo.test", DESTINO_PADRAO],
     [null, DESTINO_PADRAO],
     ["", DESTINO_PADRAO],
     ["/app", DESTINO_PADRAO],

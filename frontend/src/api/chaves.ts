@@ -11,6 +11,12 @@ export const chaves = {
   preferenciasNotificacao: ["preferencias-notificacao"] as const,
   suporte: ["suporte"] as const,
   chamado: (id: string) => ["suporte", "chamado", id] as const,
+  acessoPainel: ["acesso-painel"] as const,
+  /** Tudo que o painel da equipe lê (menos o acesso). */
+  painel: ["painel"] as const,
+  chamadoDaEquipe: (id: string) => ["painel", "chamado", id] as const,
+  clienteDoPainel: (id: string) => ["painel", "cliente", id] as const,
+  novidadesDoPainel: ["painel", "novidades"] as const,
   videoAula: (slug: string) => ["academia-video", slug] as const,
   opcoesEntrar: ["opcoes-entrar"] as const,
   busca: (q: string) => ["busca", q] as const,

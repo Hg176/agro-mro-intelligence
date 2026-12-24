@@ -4,11 +4,13 @@
  * CampoSenha: o mesmo, com o olho para mostrar/ocultar.
  */
 import { Eye, EyeOff } from "lucide-react";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+
+const TREMIDA = "motion-safe:animate-tremida";
 
 type PropsCampo = Omit<ComponentProps<"input">, "id"> & {
   rotulo: string;
@@ -26,16 +28,21 @@ export function Campo({ rotulo, erro, ajuda, adorno, id, className, ...input }: 
   const idCampo = id ?? gerado;
   const idErro = `${idCampo}-erro`;
   const idAjuda = `${idCampo}-ajuda`;
+  // A tremida recomeça a cada erro novo sem trocar o elemento: remontar o campo tiraria o foco de
+  // quem está digitando para corrigir.
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!erro || !caixa.current) return;
+    caixa.current.classList.remove(TREMIDA);
+    void caixa.current.offsetWidth;
+    caixa.current.classList.add(TREMIDA);
+  }, [erro]);
   const descritores = [erro ? idErro : null, ajuda ? idAjuda : null].filter(Boolean).join(" ");
 
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <Label htmlFor={idCampo}>{rotulo}</Label>
-      <div
-        // key muda quando o erro muda: a tremida roda de novo a cada erro novo.
-        key={erro ?? "sem-erro"}
-        className={cn("relative", erro && "motion-safe:animate-tremida")}
-      >
+      <div ref={caixa} className={cn("relative", erro && TREMIDA)}>
         <Input
           id={idCampo}
           aria-invalid={erro ? true : undefined}

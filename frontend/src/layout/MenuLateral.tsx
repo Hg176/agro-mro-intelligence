@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Leaf, LogOut, X } from "lucide-react";
+import { ArrowLeftRight, Leaf, LogOut, ShieldCheck, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
@@ -15,23 +15,23 @@ import { GRUPOS_MENU, telasDoMenu } from "@/rotas/mapa";
 import { useSessao } from "@/sessao/contexto";
 import { caminhoEscolherEspaco } from "@/sessao/RotaProtegida";
 
-const ITEM =
+export const ITEM_MENU =
   "flex h-11 items-center gap-3 rounded-md px-3 text-corpo-m no-underline transition-colors motion-reduce:transition-none";
 
-const NAV =
+export const CLASSE_MENU =
   "rolagem-escura flex flex-col overflow-y-auto bg-verde-900 px-esp-16 pt-7 pb-esp-24 text-verde-100";
 
-/** Marca do topo do menu (folha + Agro MRO INTELLIGENCE). */
-function Marca() {
+/** Marca do topo do menu (folha + Agro MRO INTELLIGENCE). O painel da equipe troca a assinatura. */
+export function Marca({ para = "/", assinatura = "INTELLIGENCE" }) {
   return (
-    <Link to="/" className="flex items-center gap-3 px-2 text-branco no-underline">
+    <Link to={para} className="flex items-center gap-3 px-2 text-branco no-underline">
       <span className="grid size-10 place-items-center rounded-[11px] bg-ouro-500 text-verde-950">
         <Leaf aria-hidden="true" className="size-5" />
       </span>
       <span className="flex flex-col leading-none">
         <span className="text-[17px] font-semibold">Agro MRO</span>
         <span className="mt-1 text-[9px] font-semibold tracking-[0.24em] text-ouro-300">
-          INTELLIGENCE
+          {assinatura}
         </span>
       </span>
     </Link>
@@ -47,7 +47,7 @@ export function MenuLateral() {
   return (
     <nav
       aria-label="Menu do sistema"
-      className={cn(NAV, "sticky top-0 hidden h-screen w-[248px] shrink-0 lg:flex")}
+      className={cn(CLASSE_MENU, "sticky top-0 hidden h-screen w-[248px] shrink-0 lg:flex")}
     >
       <ConteudoMenu />
     </nav>
@@ -96,7 +96,7 @@ export function BarraMenuCelular({ busca, gaveta }: { busca?: ReactNode; gaveta:
         >
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Telas do sistema e saída</SheetDescription>
-          <nav aria-label="Menu do sistema" className={cn(NAV, "min-h-full")}>
+          <nav aria-label="Menu do sistema" className={cn(CLASSE_MENU, "min-h-full")}>
             <ConteudoMenu
               fechar={
                 <button
@@ -121,7 +121,7 @@ function ConteudoMenu({ fechar }: { fechar?: ReactNode }) {
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const local = useLocation();
-  const { tem_outros_espacos: temOutrosEspacos } = useSessao();
+  const { tem_outros_espacos: temOutrosEspacos, equipe } = useSessao();
 
   // "Sair de todos os aparelhos" segue o mesmo caminho do Sair; sem confirmação, porque a única
   // consequência é pedir login de novo nos outros aparelhos (Fitts: alvo de 44 px; Von Restorff:
@@ -162,7 +162,7 @@ function ConteudoMenu({ fechar }: { fechar?: ReactNode }) {
                     to={t.caminho}
                     className={({ isActive }) =>
                       cn(
-                        ITEM,
+                        ITEM_MENU,
                         isActive
                           ? "bg-verde-700 font-semibold text-branco"
                           : "font-medium text-verde-100 hover:bg-verde-800",
@@ -180,10 +180,19 @@ function ConteudoMenu({ fechar }: { fechar?: ReactNode }) {
 
       <div className="min-h-10 flex-1" />
       <CartaoPlano />
+      {equipe && (
+        <Link
+          to="/admin/chamados"
+          className={cn(ITEM_MENU, "mt-3 font-medium text-verde-100 hover:bg-verde-800")}
+        >
+          <ShieldCheck aria-hidden="true" className="size-[18px] shrink-0" />
+          Painel da equipe
+        </Link>
+      )}
       {temOutrosEspacos && (
         <Link
           to={caminhoEscolherEspaco(`${local.pathname}${local.search}`)}
-          className={cn(ITEM, "mt-3 font-medium text-verde-100 hover:bg-verde-800")}
+          className={cn(ITEM_MENU, "mt-3 font-medium text-verde-100 hover:bg-verde-800")}
         >
           <ArrowLeftRight aria-hidden="true" className="size-[18px] shrink-0" />
           Trocar de espaço
@@ -193,7 +202,7 @@ function ConteudoMenu({ fechar }: { fechar?: ReactNode }) {
         type="button"
         onClick={() => void sair()}
         className={cn(
-          ITEM,
+          ITEM_MENU,
           "mt-3 w-full cursor-pointer border-0 bg-transparent text-left font-medium text-verde-100 hover:bg-verde-800",
         )}
       >

@@ -27,6 +27,9 @@ ALLOWLIST: dict[str, str] = {
     "payment_webhook_events": "o evento do gateway chega sem sessão; o espaço é achado pela assinatura",
     "payment_records": "pagamento guardado 5 anos depois que a conta e o espaço foram apagados",
     "news": "novidade do Agro MRO publicada pela equipe para todas as pessoas, de qualquer espaço",
+    "staff_access_tokens": "link de acesso ao painel: é da pessoa da equipe, não de um espaço",
+    "staff_log": "o que a equipe fez no painel; o número da conta fica sem FK para o registro sobreviver ao apagamento",
+    "closed_accounts": "só as datas de contas já apagadas, para os números do negócio; o espaço não existe mais",
     "news_reads": "a novidade lida é da pessoa (identidade global); a novidade não é de espaço nenhum",
 }
 

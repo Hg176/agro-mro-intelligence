@@ -7,6 +7,7 @@
   fracao_uso e renova_em = null por enquanto (limite e cobrança são outro passo; null é "não
   declarado", não zero). Na demonstração: itens_usados = linhas do MD (item + local),
   itens_limite = 10 e fracao_uso = usados/10 (regra do Sander, 10/12/2026);
+- equipe: mostra o atalho do painel da equipe (o acesso é conferido em /api/v1/admin, não aqui);
 - permissoes (papel ∩ plano, só no backend), papel e tem_outros_espacos.
 """
 
@@ -86,4 +87,5 @@ def me(
         "permissoes": contexto.permissoes,
         "papel": contexto.papel,
         "tem_outros_espacos": outros > 1,
+        "equipe": s.equipe,
     }

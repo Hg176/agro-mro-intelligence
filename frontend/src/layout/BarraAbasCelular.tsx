@@ -1,9 +1,11 @@
 import { Box, ClipboardList, LayoutDashboard, Menu, Upload, type LucideIcon } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 
+import { inteiro } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
-type Aba = { caminho: string; titulo: string; icone: LucideIcon };
+/** contagem: o que pede ação naquela tela (painel da equipe). Zero não aparece. */
+export type Aba = { caminho: string; titulo: string; icone: LucideIcon; contagem?: number };
 
 /**
  * As quatro telas de uso diário. Nomes curtos porque cabem embaixo do ícone (as mesmas telas do
@@ -20,7 +22,15 @@ const ITEM =
   "group flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 border-0 bg-transparent px-1 pt-1.5 pb-1 text-[11px] leading-none font-semibold no-underline select-none";
 
 /** Pílula atrás do ícone: some na aba inativa, cresce do centro na ativa. */
-function Icone({ icone: IconeAba, ativa }: { icone: LucideIcon; ativa: boolean }) {
+function Icone({
+  icone: IconeAba,
+  ativa,
+  contagem = 0,
+}: {
+  icone: LucideIcon;
+  ativa: boolean;
+  contagem?: number;
+}) {
   return (
     <span className="relative grid h-8 w-14 place-items-center">
       <span
@@ -34,6 +44,14 @@ function Icone({ icone: IconeAba, ativa }: { icone: LucideIcon; ativa: boolean }
         aria-hidden="true"
         className="relative size-[22px] motion-safe:transition-transform motion-safe:duration-150 group-active:scale-90"
       />
+      {contagem > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 right-1 grid h-[18px] min-w-[18px] place-items-center rounded-pill bg-status-ruptura px-1 text-[10px] leading-none font-semibold text-branco tabular-nums"
+        >
+          {inteiro(contagem)}
+        </span>
+      )}
     </span>
   );
 }
@@ -44,14 +62,16 @@ function Icone({ icone: IconeAba, ativa }: { icone: LucideIcon; ativa: boolean }
  * altura; Hick: quatro telas do dia a dia e "Mais", que abre o menu completo).
  */
 export function BarraAbasCelular({
+  abas = ABAS,
   abrirMenu,
   menuAberto,
 }: {
+  abas?: readonly Aba[];
   abrirMenu: () => void;
   menuAberto: boolean;
 }) {
   const { pathname } = useLocation();
-  const emAba = ABAS.some((a) => pathname === a.caminho || pathname.startsWith(`${a.caminho}/`));
+  const emAba = abas.some((a) => pathname === a.caminho || pathname.startsWith(`${a.caminho}/`));
 
   return (
     <nav
@@ -59,7 +79,7 @@ export function BarraAbasCelular({
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-branco/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(11_42_32/0.06)] backdrop-blur lg:hidden"
     >
       <ul className="mx-auto my-0 flex max-w-xl list-none py-0 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
-        {ABAS.map((aba) => (
+        {abas.map((aba) => (
           <li key={aba.caminho} className="flex flex-1">
             <NavLink
               to={aba.caminho}
@@ -69,8 +89,14 @@ export function BarraAbasCelular({
             >
               {({ isActive }) => (
                 <>
-                  <Icone icone={aba.icone} ativa={isActive} />
+                  <Icone icone={aba.icone} ativa={isActive} contagem={aba.contagem} />
                   {aba.titulo}
+                  {aba.contagem ? (
+                    <>
+                      {" "}
+                      <span className="sr-only">({inteiro(aba.contagem)})</span>
+                    </>
+                  ) : null}
                 </>
               )}
             </NavLink>

@@ -49,6 +49,7 @@ Atalhos no `~/.ssh/config` do PC: `agro-hugo` (User hugo) e `agro-deploy` (User 
 | `/srv/agro-mro/app/.env` | segredos do servidor (gerado por `infra/vps/gerar_env.sh`) | deploy, 600 |
 | `/srv/agro-mro/uploads` | fotos dos materiais (montada em `/data/uploads` na API) | 10001:10001, 750 |
 | `/srv/agro-mro/www` | front publicado (`www.anterior` = versão anterior) | deploy, legível pelo www-data |
+| `/srv/agro-mro/estado` | `backup`: data do último backup completo, para o painel da equipe (montada só leitura em `/data/estado` na API; criada pelo `backup_diario.sh`) | deploy, 755 |
 | `/srv/agro-mro/backups/AAAA-MM-DD/` | dump + `SHA256SUMS` (tar.gz das fotos só sem R2; com R2 os arquivos vão incrementais, `fotos-r2.md`); `ULTIMO_OK` na raiz | deploy, 700 |
 | volume Docker `agro-mro_agro_pgdata` | dados do PostgreSQL | — |
 | `/etc/nginx/sites-available/agro-mro.conf` | site renderizado de `infra/nginx/agro-mro.conf.template` | root |
@@ -102,6 +103,9 @@ O `-T` é obrigatório para o stdin chegar ao comando. Detalhes em [usuarios.md]
 
 Fila de e-mail e Google: `docs/operacao/email.md` (serviço `email` do compose, sobe só com
 `EMAIL_ATIVO=true`; `infra/vps/dc logs --tail 50 email`).
+
+Painel da equipe (`/admin`: chamados, clientes, saúde; quem entra e como):
+`docs/operacao/painel-admin.md`.
 
 Cobrança das assinaturas (Asaas: chave, token do webhook, desbloquear conta):
 `docs/operacao/cobranca-asaas.md`.
