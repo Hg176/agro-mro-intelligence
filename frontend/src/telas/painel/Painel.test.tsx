@@ -339,6 +339,28 @@ describe("Cobrança, saúde, números, registro e novidades", () => {
     expect(screen.queryByText("0%")).toBeNull();
   });
 
+  it("uso: online, ativos, telas, quem parou e o caminho até a assinatura; vazio não quebra", async () => {
+    const { unmount } = abrir("/admin/uso");
+    const online = await screen.findByRole("list", { name: "Pessoas online" });
+    expect(online).toHaveTextContent("Marina Campos");
+    expect(online).toHaveTextContent("há 2 min");
+    expect(screen.getByRole("list", { name: "Telas mais usadas" })).toHaveTextContent(
+      "Visão geral412 · 38%",
+    );
+    expect(screen.getByRole("heading", { name: "2 contas pararam de entrar" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Contas que pararam de entrar" })).toHaveTextContent(
+      "Parado há 18 dias",
+    );
+    expect(screen.getByText("Visitas na página inicial").nextSibling).toHaveTextContent("486");
+    unmount();
+    abrir("/admin/uso", "?mock=vazio");
+    expect(
+      await screen.findByText(/Ninguém usou o sistema nos últimos 10 minutos/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ninguém parou de entrar" })).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma tela aberta no período.")).toBeInTheDocument();
+  });
+
   it("registro: diz quem fez o quê e aguenta conta já apagada", async () => {
     abrir("/admin/registro");
     const lista = await screen.findByRole("list", { name: "Registro" });
@@ -382,6 +404,7 @@ const TELAS = [
   ["/admin/cobranca", "Cobrança"],
   ["/admin/saude", "Saúde do sistema"],
   ["/admin/numeros", "Números do negócio"],
+  ["/admin/uso", "Uso do sistema"],
   ["/admin/novidades", "Novidades"],
   ["/admin/registro", "Registro"],
 ] as const;

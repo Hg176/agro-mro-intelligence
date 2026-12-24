@@ -5,7 +5,8 @@ workspace em nenhum ambiente, nem atalho de teste aqui.
 
 - ``sessao_atual``: lê o cookie ``agro_sessao``, valida a sessão no banco e renova o last_seen
   (no máximo a cada 5 min). Faltou ou expirou: 401 ``sessao_expirada``. Também guarda o registro de
-  acesso (IP, porta, data e hora) por 6 meses (services/registros_acesso.py).
+  acesso (IP, porta, data e hora) por 6 meses (services/registros_acesso.py) e, junto da renovação,
+  o dia de uso da tela Uso do painel (services/uso.py; sem IP).
 - ``workspace_atual``: exige espaço escolhido na sessão E confere, a cada requisição, que o
   usuário ainda é membro (tirar alguém do espaço vale na hora). Sem espaço (ou não é mais
   membro): 409 ``espaco_nao_escolhido``. Devolve o ``Contexto`` (user, workspace, papel, plano,
@@ -25,6 +26,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -33,7 +35,7 @@ from app.core.monitoramento import marcar_usuario
 from app.core.permissoes import PERMISSOES
 from app.db.base import get_db
 from app.services import autenticacao as auth
-from app.services import demonstracao, registros_acesso
+from app.services import demonstracao, registros_acesso, uso
 
 COOKIE_SESSAO = "agro_sessao"
 
@@ -61,12 +63,19 @@ def endereco(request: Request) -> tuple[str, int | None]:
     return request.client.host, request.client.port or None
 
 
+def fuso_de(request: Request) -> ZoneInfo:
+    return ZoneInfo(request.app.state.settings.APP_DISPLAY_TIMEZONE)
+
+
 def concluir_login(db: Session, request: Request, token: str, *, agora: datetime) -> None:
-    """Sessão recém-aberta (senha, Google ou cadastro): rótulo do aparelho e registro de acesso.
-    Quem chama faz o commit."""
+    """Sessão recém-aberta (senha, Google ou cadastro): rótulo do aparelho, registro de acesso e dia
+    de uso (tela Uso do painel). Quem chama faz o commit."""
     auth.rotular_sessao(db, token, request.headers.get("user-agent"))
     ip, porta = endereco(request)
     registros_acesso.registrar_login(db, token, ip=ip, porta=porta, agora=agora)
+    lido = auth.ler_sessao(db, token, agora=agora)
+    if lido is not None and not lido[1].is_staff:
+        uso.registrar_dia(db, lido[1].id, agora=agora, fuso=fuso_de(request))
 
 
 @dataclass(frozen=True)
@@ -105,6 +114,9 @@ def sessao_atual(
     request.state.user_id = usuario.id  # linha de acesso (agro_mro.acesso); nada de e-mail ou nome
     marcar_usuario(user_id=usuario.id)  # Sentry: só o número
     renovou = auth.renovar(sessao, agora=agora)
+    if renovou and not usuario.is_staff:
+        # Dia de uso (tela Uso do painel): vai junto da renovação, no máximo a cada 5 minutos.
+        uso.registrar_dia(db, usuario.id, agora=agora, fuso=fuso_de(request))
     ip, porta = endereco(request)
     registrou = registros_acesso.registrar(db, sessao_id=sessao.id, user_id=usuario.id, email=usuario.email, ip=ip,
                                            porta=porta, agora=agora)

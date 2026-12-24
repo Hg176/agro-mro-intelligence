@@ -19,6 +19,7 @@ GET    /admin/clientes/{conta_id}
 POST   /admin/clientes/{conta_id}/desbloquear
 POST   /admin/clientes/{conta_id}/cancelar-exclusao
 GET    /admin/cobranca · /admin/saude · /admin/numeros · /admin/registro?pagina=
+GET    /admin/uso                             online agora, ativos, telas, quem parou, landing → assinatura.
 GET    /admin/novidades · POST /admin/novidades {titulo, texto, link} · DELETE /admin/novidades/{id}
 
 Não existe rota para ver dado de estoque de cliente, entrar como o cliente, apagar conta, trocar
@@ -43,7 +44,7 @@ from app.core.config import AppSettings
 from app.db.base import get_db
 from app.models import News
 from app.models.suporte import TAMANHO_MENSAGEM
-from app.services import cobranca, conta, equipe, notificacoes, painel, suporte
+from app.services import cobranca, conta, equipe, notificacoes, painel, suporte, uso
 from app.services.importacao import iso_utc
 
 router = APIRouter(prefix="/admin", tags=["painel da equipe"])
@@ -300,6 +301,12 @@ def ler_numeros(request: Request, _quem: Quem, db: Banco, agora: Agora) -> dict[
         return painel.numeros(db, hoje=_hoje(request, agora), fuso=_fuso(request))
     finally:
         db.rollback()
+
+
+@router.get("/uso")
+def ler_uso(request: Request, quem: Quem, db: Banco, agora: Agora) -> dict[str, Any]:
+    # Mostra nome e e-mail de clientes (online e quem parou): fica no registro, como Clientes.
+    return _lendo(db, quem, "viu_uso", agora, lambda: uso.resumo(db, agora=agora, fuso=_fuso(request)))
 
 
 @router.get("/registro")

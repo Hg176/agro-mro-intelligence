@@ -43,6 +43,7 @@ from app.models.planejamento import (
 from app.models.registro_acesso import AccessRecord, AccessRecordView
 from app.models.suporte import SupportMessage, SupportTicket
 from app.models.usuario import LoginAttempt, User, UserSession, WorkspaceMember
+from app.models.uso import ScreenViewDay, SiteVisitDay, UsageDay
 from app.models.workspace import Workspace
 
 __all__ = [
@@ -95,4 +96,7 @@ __all__ = [
     "PlanningCase",
     "PlanningEvent",
     "PlanningExportBatch",
+    "UsageDay",
+    "ScreenViewDay",
+    "SiteVisitDay",
 ]

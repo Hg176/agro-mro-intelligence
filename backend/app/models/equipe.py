@@ -28,7 +28,7 @@ from app.db.types import DataHoraUTC
 ACOES_EQUIPE = (
     "entrou", "saiu", "viu_chamados", "viu_chamado", "respondeu_chamado", "resolveu_chamado", "viu_clientes",
     "viu_cliente", "desbloqueou_conta", "cancelou_exclusao", "viu_cobranca", "publicou_novidade",
-    "removeu_novidade",
+    "removeu_novidade", "viu_uso",
 )
 
 
@@ -52,7 +52,7 @@ class StaffLog(Base):
         CheckConstraint(
             "action IN ('entrou', 'saiu', 'viu_chamados', 'viu_chamado', 'respondeu_chamado', 'resolveu_chamado', "
             "'viu_clientes', 'viu_cliente', 'desbloqueou_conta', 'cancelou_exclusao', 'viu_cobranca', "
-            "'publicou_novidade', 'removeu_novidade')", name="acao_valida"),
+            "'publicou_novidade', 'removeu_novidade', 'viu_uso')", name="acao_valida"),
         Index("ix_staff_log_created_at", "created_at"),
     )
 

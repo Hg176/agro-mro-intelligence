@@ -259,7 +259,9 @@ describe("Planejamento: fila com o mock", () => {
   it("Cancelar na confirmação não registra nada", async () => {
     const posts: string[] = [];
     servidorMock.events.on("request:start", ({ request }) => {
-      if (request.method === "POST") posts.push(request.url);
+      // A contagem de tela aberta (api/uso.ts) não é registro do planejamento.
+      if (request.method === "POST" && !request.url.includes("/api/v1/uso/"))
+        posts.push(request.url);
     });
     await abrirComFila();
     const usuario = userEvent.setup();

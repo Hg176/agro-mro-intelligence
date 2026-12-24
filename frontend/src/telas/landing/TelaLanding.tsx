@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { variantesBotao } from "@/componentes/Botao";
+import { useContarVisita } from "@/lib/contarUso";
 import { cn } from "@/lib/utils";
 
 import { BarraLanding } from "./BarraLanding";
@@ -503,6 +504,7 @@ function Rodape() {
 }
 
 export default function TelaLanding() {
+  useContarVisita("landing");
   return (
     <div className="bg-branco font-sans text-tinta-900">
       <a

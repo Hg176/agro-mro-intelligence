@@ -19,6 +19,7 @@ import { handlersRegras } from "./regras";
 import { handlersSaudeDados } from "./saudeDados";
 import { handlersSessao } from "./sessao";
 import { handlersSuporte } from "./suporte";
+import { handlersUso } from "./uso";
 import { handlersVisaoGeral } from "./visaoGeral";
 
 /** Rota /api/v1 sem mock ainda: responde 501 em vez de ir para a rede. */
@@ -37,6 +38,7 @@ export const handlers = [
   ...handlersNotificacoes,
   ...handlersSuporte,
   ...handlersAdmin,
+  ...handlersUso,
   ...handlersBusca,
   ...handlersVisaoGeral,
   ...handlersMateriais,

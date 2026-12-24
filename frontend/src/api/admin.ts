@@ -170,6 +170,47 @@ export type NumerosPainel = {
   };
 };
 
+/** Tela Uso (GET /admin/uso). Tudo dos últimos 30 dias, menos "online" (últimos 10 minutos). */
+export type UsoPainel = {
+  online: {
+    total: number;
+    minutos: number;
+    /** Até 50; a sessão mais recente de cada pessoa. conta_id null = ainda não escolheu o espaço. */
+    pessoas: {
+      conta_id: number | null;
+      nome: string;
+      plano: EstadoPlano | null;
+      visto_em: DataHoraIso;
+      visto_ha: string;
+    }[];
+  };
+  ativos: { hoje: number; dias_7: number; dias_30: number };
+  /** Do mais antigo ao de hoje, com zeros. */
+  por_dia: { dia: DataIso; ativos: number }[];
+  /** Mais aberta primeiro. fracao = parte do total de aberturas ("0" a "1"). */
+  telas: { tela: string; nome: string; aberturas: number; fracao: Decimal }[];
+  pararam: {
+    total: number;
+    dias: number;
+    itens: {
+      conta_id: number;
+      nome: string;
+      email: string | null;
+      plano: EstadoPlano;
+      ultimo_acesso: DataHoraIso;
+      parado_ha: string;
+    }[];
+  };
+  funil: {
+    visitas_landing: number;
+    visitas_criar_conta: number;
+    contas_novas: number;
+    assinaram: number;
+  };
+  janela_dias: number;
+  desde: DataIso;
+};
+
 export type AcaoEquipe =
   | "entrou"
   | "saiu"
@@ -183,7 +224,8 @@ export type AcaoEquipe =
   | "cancelou_exclusao"
   | "viu_cobranca"
   | "publicou_novidade"
-  | "removeu_novidade";
+  | "removeu_novidade"
+  | "viu_uso";
 
 export type PaginaRegistro = Paginada<{
   id: number;
@@ -267,6 +309,7 @@ export const cancelarExclusao = (id: number) =>
 export const obterCobranca = ler<CobrancaPainel>("/cobranca");
 export const obterSaude = ler<SaudePainel>("/saude");
 export const obterNumeros = ler<NumerosPainel>("/numeros");
+export const obterUso = ler<UsoPainel>("/uso");
 export const listarRegistro = (pagina: number) => ler<PaginaRegistro>("/registro", { pagina });
 
 export const listarNovidades = ler<{ itens: NovidadePublicada[] }>("/novidades");
