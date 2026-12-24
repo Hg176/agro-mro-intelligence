@@ -4,7 +4,8 @@ O workspace vem SÓ da sessão (D11-A01, decisão do Hugo 01/12/2026). Não exis
 workspace em nenhum ambiente, nem atalho de teste aqui.
 
 - ``sessao_atual``: lê o cookie ``agro_sessao``, valida a sessão no banco e renova o last_seen
-  (no máximo a cada 5 min). Faltou ou expirou: 401 ``sessao_expirada``.
+  (no máximo a cada 5 min). Faltou ou expirou: 401 ``sessao_expirada``. Também guarda o registro de
+  acesso (IP, porta, data e hora) por 6 meses (services/registros_acesso.py).
 - ``workspace_atual``: exige espaço escolhido na sessão E confere, a cada requisição, que o
   usuário ainda é membro (tirar alguém do espaço vale na hora). Sem espaço (ou não é mais
   membro): 409 ``espaco_nao_escolhido``. Devolve o ``Contexto`` (user, workspace, papel, plano,
@@ -31,7 +32,7 @@ from sqlalchemy.orm import Session
 from app.core.permissoes import PERMISSOES
 from app.db.base import get_db
 from app.services import autenticacao as auth
-from app.services import demonstracao
+from app.services import demonstracao, registros_acesso
 
 COOKIE_SESSAO = "agro_sessao"
 
@@ -49,6 +50,22 @@ def _livre_no_bloqueio(caminho: str) -> bool:
 
 def relogio() -> datetime:
     return auth.agora_utc()
+
+
+def endereco(request: Request) -> tuple[str, int | None]:
+    """(IP, porta de origem) de quem chamou. Atrás do Nginx, os dois vêm do X-Forwarded-For que ele
+    escreve; porta 0 é o proxy sem informar."""
+    if request.client is None:
+        return "desconhecido", None
+    return request.client.host, request.client.port or None
+
+
+def concluir_login(db: Session, request: Request, token: str, *, agora: datetime) -> None:
+    """Sessão recém-aberta (senha, Google ou cadastro): rótulo do aparelho e registro de acesso.
+    Quem chama faz o commit."""
+    auth.rotular_sessao(db, token, request.headers.get("user-agent"))
+    ip, porta = endereco(request)
+    registros_acesso.registrar_login(db, token, ip=ip, porta=porta, agora=agora)
 
 
 @dataclass(frozen=True)
@@ -86,9 +103,12 @@ def sessao_atual(
     sessao, usuario = lido
     request.state.user_id = usuario.id  # linha de acesso (agro_mro.acesso); nada de e-mail ou nome
     renovou = auth.renovar(sessao, agora=agora)
+    ip, porta = endereco(request)
+    registrou = registros_acesso.registrar(db, sessao_id=sessao.id, user_id=usuario.id, email=usuario.email, ip=ip,
+                                           porta=porta, agora=agora)
     dados = SessaoAtual(sessao.id, usuario.id, sessao.workspace_id, usuario.name, usuario.email,
                         equipe=usuario.is_staff, painel_ate=sessao.staff_until)
-    if renovou:
+    if renovou or registrou:
         db.commit()
     else:
         db.rollback()

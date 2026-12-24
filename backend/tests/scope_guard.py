@@ -30,6 +30,8 @@ ALLOWLIST: dict[str, str] = {
     "staff_access_tokens": "link de acesso ao painel: é da pessoa da equipe, não de um espaço",
     "staff_log": "o que a equipe fez no painel; o número da conta fica sem FK para o registro sobreviver ao apagamento",
     "closed_accounts": "só as datas de contas já apagadas, para os números do negócio; o espaço não existe mais",
+    "access_records": "registro de acesso da pessoa (Marco Civil): sobrevive à conta e ao espaço apagados",
+    "access_record_views": "inventário de quem consultou os registros de acesso; não é dado de espaço",
     "news_reads": "a novidade lida é da pessoa (identidade global); a novidade não é de espaço nenhum",
 }
 

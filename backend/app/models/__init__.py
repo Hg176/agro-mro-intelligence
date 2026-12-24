@@ -40,11 +40,14 @@ from app.models.planejamento import (
     ServiceLevelMatrix,
     ServiceLevelRule,
 )
+from app.models.registro_acesso import AccessRecord, AccessRecordView
 from app.models.suporte import SupportMessage, SupportTicket
 from app.models.usuario import LoginAttempt, User, UserSession, WorkspaceMember
 from app.models.workspace import Workspace
 
 __all__ = [
+    "AccessRecord",
+    "AccessRecordView",
     "AccountDeletion",
     "ClosedAccount",
     "StaffAccessToken",

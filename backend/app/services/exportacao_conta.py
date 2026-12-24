@@ -6,6 +6,7 @@
 - Tabelas com ``material_id`` ganham as colunas ``sku`` e ``local`` (o id sozinho não diz nada).
 - Toda consulta filtra pelo workspace da sessão. Linhas lidas aos poucos (``yield_per``) e o .zip
   vai para um arquivo temporário (memória só até 16 MB): um espaço grande não derruba a API.
+- ``acessos.csv``: os registros de acesso da própria pessoa (só dela, mesmo se o espaço tiver mais gente).
 - Fora da cópia (``FORA_DA_COPIA``): o que é cálculo refeito sozinho ou controle interno. Fotos
   vão só como lista (nome, tamanho, data), sem o arquivo da imagem.
 Um teste falha se aparecer tabela nova de espaço sem estar na cópia ou em ``FORA_DA_COPIA``.
@@ -28,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.api.visao_geral import texto_seguro
 from app.db.base import Base
-from app.models import Material, User, Workspace
+from app.models import AccessRecord, Material, User, Workspace
 
 # arquivo no .zip → tabela
 NA_COPIA: dict[str, str] = {
@@ -79,6 +80,7 @@ Gerada em {gerado_em} (UTC) para a conta de {nome}.
   essas colunas como Texto.
 - Texto que começava com = + - ou @ ganhou um apóstrofo na frente, para não virar fórmula.
 - As fotos vão como lista (fotos_lista.csv), sem a imagem. Peça as imagens ao suporte se precisar.
+- acessos.csv traz a data, a hora e o endereço de internet (IP) dos seus acessos nos últimos 6 meses.
 - Resultados de cálculo (Visão geral) não vão: o sistema refaz a partir destes dados.
 """
 
@@ -144,6 +146,10 @@ def gerar(db: Session, *, user_id: int, workspace_id: int, papel: str, agora: da
                         usuario.terms_accepted_at, usuario.created_at, usuario.last_login_at]])
         _escrever_csv(zipado, "plano.csv", ["plano", "criado_em"],
                       [[espaco.plan_state, espaco.created_at]])
+        acessos = select(AccessRecord.first_at, AccessRecord.last_at, AccessRecord.ip, AccessRecord.port).where(
+            AccessRecord.user_ref == user_id).order_by(AccessRecord.first_at, AccessRecord.id)
+        _escrever_csv(zipado, "acessos.csv", ["primeiro_uso_em", "ultimo_uso_em", "ip", "porta"],
+                      db.execute(acessos.execution_options(yield_per=2000)))
         tabelas = Base.metadata.tables
         for nome, tabela in NA_COPIA.items():
             _tabela(db, zipado, nome, tabelas[tabela], workspace_id)

@@ -9,7 +9,8 @@ security.py (token HMAC próprio e PBKDF2). Aqui:
 - ``workspace_members``: o vínculo usuário × workspace com papel (dono | analista | leitura).
   É dado do workspace (WorkspaceScoped).
 - ``user_sessions``: sessão no servidor. O banco guarda só sha256 do token do cookie. workspace_id
-  é NULL até o usuário escolher o espaço. Sem IP e sem user agent (não precisamos; LGPD).
+  é NULL até o usuário escolher o espaço. Sem IP e sem user agent (o IP fica em
+  ``access_records``, por 6 meses).
 - ``login_attempts``: tentativas para o bloqueio (5 por e-mail, 30 por IP, em 15 min). O e-mail é
   guardado só como sha256 do e-mail normalizado, nunca em claro.
 """

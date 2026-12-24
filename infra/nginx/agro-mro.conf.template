@@ -23,6 +23,13 @@ map $request_method $fotos_envio_chave {
 }
 limit_req_zone $fotos_envio_chave zone=fotos_envio:10m rate=60r/m;
 
+# IP e porta de origem de quem chama, no formato que o uvicorn lê (IPv6 entre colchetes). A porta vai
+# para os registros de acesso (docs/operacao/registros-acesso.md). Usado em snippets/agro-proxy.conf.
+map $remote_addr $agro_cliente {
+    "~:"    "[$remote_addr]:$remote_port";
+    default "$remote_addr:$remote_port";
+}
+
 # Quem chega pelo IP ou por outro nome não recebe nada (nem o site, nem o certificado).
 server {
     listen 80 default_server;
