@@ -69,11 +69,6 @@ describe("casca do app", () => {
     await waitFor(() => expect(rotaAtual()).toBe("/app/visao-geral"));
   });
 
-  it("telas sem design mostram Em breve", async () => {
-    renderizarApp("/app/suporte");
-    expect(await screen.findByRole("heading", { name: "Em breve", level: 2 })).toBeInTheDocument();
-  });
-
   it("rota inexistente mostra 404 próprio (dentro e fora do app)", async () => {
     renderizarApp("/app/nao-existe");
     expect(

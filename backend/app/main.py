@@ -17,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api import (academia, armazenamento, cadastro, casos_controle, conta, google, health, importacao, materiais, material_images, materials, me, notificacoes, pagamentos,
-                     nivel_servico, planejamento, plano, regras, saude, saude_dados, senha, sessao, visao_geral)
+                     nivel_servico, planejamento, plano, regras, saude, saude_dados, senha, sessao, suporte, visao_geral)
 from app.api.middlewares import CachePrivado, ProtecaoCsrf, RequestId
 from app.core.config import AppSettings, load_settings
 from app.core.logs import configurar_logs
@@ -86,6 +86,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.include_router(casos_controle.router, prefix=API_PREFIX)
     app.include_router(academia.router, prefix=API_PREFIX)
     app.include_router(notificacoes.router, prefix=API_PREFIX)
+    app.include_router(suporte.router, prefix=API_PREFIX)
     app.include_router(plano.router, prefix=API_PREFIX)
     app.include_router(pagamentos.router, prefix=API_PREFIX)
     # O último adicionado é o mais externo: o cache privado cobre também os 403 do CSRF, e o

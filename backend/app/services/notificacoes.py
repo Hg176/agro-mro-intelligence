@@ -11,6 +11,7 @@ O que a pessoa recebe:
   e AM-DAD-002 ficam de fora: a regra ainda não marca posição nenhuma.
 - **Plano** (só os donos): fatura vencida e pagamento confirmado (webhook do Asaas), e o lembrete
   de vencimento da assinatura 5 dias e 1 dia antes (rotina diária, comando ``limpar-demos``).
+- **Suporte**: a equipe respondeu o chamado da pessoa (app.services.suporte), só para ela.
 - **Novidades do Agro MRO**: a equipe publica pelo comando ``python -m app.cli publicar-novidade``;
   aparece para todas as pessoas, em qualquer espaço, por 180 dias.
 
@@ -143,6 +144,13 @@ def avisar_donos(db: Session, ws: int, *, chave: str, titulo: str, texto: str, l
                  agora: datetime) -> int:
     return _gravar(db, ws, _membros(db, ws, so_donos=True), tipo="plano", chave=chave, titulo=titulo,
                    texto=texto, link=link, agora=agora)
+
+
+def avisar_pessoa(db: Session, ws: int, user_id: int, *, tipo: str, chave: str, titulo: str, texto: str,
+                  link: str | None, agora: datetime) -> int:
+    """Um aviso só para esta pessoa, se ela for membro ativo do espaço. Não faz commit."""
+    destino = [uid for uid in _membros(db, ws) if uid == user_id]
+    return _gravar(db, ws, destino, tipo=tipo, chave=chave, titulo=titulo, texto=texto, link=link, agora=agora)
 
 
 def _desligados(db: Session, ws: int) -> set[tuple[int, str]]:

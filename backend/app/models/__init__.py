@@ -39,6 +39,7 @@ from app.models.planejamento import (
     ServiceLevelMatrix,
     ServiceLevelRule,
 )
+from app.models.suporte import SupportMessage, SupportTicket
 from app.models.usuario import LoginAttempt, User, UserSession, WorkspaceMember
 from app.models.workspace import Workspace
 
@@ -49,6 +50,8 @@ __all__ = [
     "NewsRead",
     "Notification",
     "NotificationPreference",
+    "SupportMessage",
+    "SupportTicket",
     "LessonCompletion",
     "PaymentRecord",
     "PaymentWebhookEvent",

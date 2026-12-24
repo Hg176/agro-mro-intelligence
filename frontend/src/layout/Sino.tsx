@@ -10,7 +10,7 @@
  * - O rodapé leva a Minha conta, onde a pessoa escolhe quais alertas avisam.
  * Falha ao carregar: o sino fica sem número e o painel mostra o erro com "Tentar de novo".
  */
-import { AlertTriangle, Bell, CreditCard, ExternalLink, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Bell, CreditCard, ExternalLink, LifeBuoy, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
@@ -25,12 +25,14 @@ import { cn } from "@/lib/utils";
 const ICONE: Record<TipoNotificacao, typeof Bell> = {
   casos: AlertTriangle,
   plano: CreditCard,
+  suporte: LifeBuoy,
   novidade: Sparkles,
 };
 
 const ROTULO_TIPO: Record<TipoNotificacao, string> = {
   casos: "Casos de controle",
   plano: "Seu plano",
+  suporte: "Suporte",
   novidade: "Novidade do Agro MRO",
 };
 
@@ -213,7 +215,7 @@ function Item({ aviso, marcar }: { aviso: Notificacao; marcar: (id: string) => v
           "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full",
           aviso.tipo === "casos"
             ? "bg-status-alerta-bg text-status-alerta-texto"
-            : aviso.tipo === "plano"
+            : aviso.tipo === "plano" || aviso.tipo === "suporte"
               ? "bg-verde-50 text-verde-800"
               : "bg-ouro-100 text-ouro-700",
         )}

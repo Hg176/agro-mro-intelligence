@@ -8,8 +8,8 @@ Plano:
 - somente_leitura: todas falsas (fatura vencida: vê tudo, não altera; CONTEXTO §16.1);
 - demonstracao: exportar_excel falsa (demonstração sem emissão de Excel; §20.1 item 5);
 - ativo: sem corte;
-- bloqueado (estorno ou contestação no cartão): todas falsas, e a API só deixa ver /me, /plano e
-  /conta (app/api/deps.py).
+- bloqueado (estorno ou contestação no cartão): todas falsas, e a API só deixa usar /me, /plano,
+  /conta, /notificacoes e /suporte (app/api/deps.py).
 
 ``editar_fotos`` é proposta do Hugo: quem pode enviar foto é pergunta ABERTA ao Sander. Até a
 resposta, dono e analista podem (em plano que permite escrita).

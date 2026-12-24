@@ -34,9 +34,10 @@ from app.services import demonstracao
 COOKIE_SESSAO = "agro_sessao"
 
 
-# Conta bloqueada (estorno ou contestação; CONTEXTO §16.1): só a sessão, o plano, a conta e o sino
-# (que traz os avisos do plano) respondem.
-ROTAS_DO_BLOQUEADO = ("/api/v1/me", "/api/v1/plano", "/api/v1/conta", "/api/v1/notificacoes")
+# Conta bloqueada (estorno ou contestação; CONTEXTO §16.1): só a sessão, o plano, a conta, o sino
+# (que traz os avisos do plano) e o suporte (é ele que libera) respondem.
+ROTAS_DO_BLOQUEADO = ("/api/v1/me", "/api/v1/plano", "/api/v1/conta", "/api/v1/notificacoes",
+                      "/api/v1/suporte")
 
 
 def _livre_no_bloqueio(caminho: str) -> bool:

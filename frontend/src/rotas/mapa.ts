@@ -147,8 +147,8 @@ const TODAS: TelaDoMenu[] = [
     titulo: "Suporte",
     grupo: "Aprender e ajuda",
     icone: LifeBuoy,
-    palavras: "ajuda chamado contato",
-    emBreve: true,
+    palavras: "ajuda chamado contato duvida problema falar equipe",
+    emBreve: false,
     recurso: null,
   },
 ];

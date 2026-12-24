@@ -510,7 +510,7 @@ O Sander resumiu o que deve ficar: **Visão geral, Materiais (catálogo), Planej
 | **Ficha do SKU + Local** | Classes e NS com origem (editável), saldo, ES/PP/EM efetivos, estatística física, "Como chegamos aos parâmetros" com memória de cálculo de cada método, cenários, pedidos pendentes, **Trilha do estoque** (diário, mensal, recorte de período), Forecast (experimental), "Testar uma alternativa". |
 | **Planejamento** | "Meu plano de estoque": carteira/fila de trabalho (em análise, aplicação, descartados), ciclos com responsável, motivo, próxima revisão, simulações, validação, seleção para emissão, Baixar Excel, declarar aplicação. |
 | **Regras** | Explicação de ABC/PQR/XYZ/Comprabilidade/N com cortes editáveis e "restaurar padrão", matriz NS 75, matriz TMER, regras de lotes, fórmulas do motor (falhou ao carregar na demo), pontos de controle (alertas AM-*) com ação e observação interna por grupo, "regras em estudo". |
-| **Academia / Suporte** | Placeholder. Academia = 20 a 40 horas-aula. |
+| **Academia / Suporte** | Placeholder. Academia = 20 a 40 horas-aula. No produto (24/12/2026), Suporte = chamados e conversa em `/app/suporte`; a equipe responde por comando (`docs/operacao/suporte.md`). |
 
 ### 10.2 Alertas de controle (encaminhamentos)
 
