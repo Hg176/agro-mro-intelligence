@@ -35,6 +35,7 @@ Precisa do envio de e-mail ligado (`EMAIL_ATIVO=true`, `email.md`). Desligado, o
 | Cobrança | faturas vencidas e o que vence nos próximos 7 dias | abrir a conta do cliente |
 | Saúde | fila de e-mail, fila de cálculo, último backup, espaço em disco | só leitura |
 | Números | contas novas, demonstrações que viraram assinatura e cancelamentos, nos últimos 6 meses | só leitura |
+| Uso | online agora, ativos hoje/7/30 dias, telas mais usadas, contas que pararam de entrar e visitas da landing até a assinatura | só leitura (fica no Registro como "viu o uso do sistema") |
 | Novidades | o que foi publicado no sino de todo mundo | publicar e tirar do ar (`notificacoes.md`) |
 | Registro | quem da equipe entrou, viu ou fez o quê, e quando | só leitura |
 
@@ -50,6 +51,20 @@ Os comandos antigos (`responder-chamado`, `desbloquear-conta`, `cancelar-exclusa
 - **Último backup:** "atenção" depois de 26 horas (a rotina é diária) ou se a cópia externa (R2) não foi feita. "Sem informação" = o arquivo de situação não existe ou não deu para ler; não quer dizer que está tudo bem.
 - **Disco:** "atenção" a partir de 80%.
 - **Números do negócio:** contas da equipe ficam de fora. A porcentagem é das contas abertas nos últimos 6 meses (quantas delas já pagaram) e só aparece se houve alguma. Contas apagadas antes do painel não deixaram registro e não entram.
+
+## Tela Uso (migração 0023)
+
+Feita em casa: sem Google Analytics, sem cookie novo e sem IP. Código: `backend/app/services/uso.py`.
+
+- **Online agora:** sessão viva que renovou nos últimos 10 minutos (`user_sessions.last_seen_at` anda no máximo a cada 5).
+- **Ativos:** pessoas diferentes que usaram o sistema logadas no dia (horário de Cuiabá). Tabela `usage_days`: uma linha por pessoa por dia, sem hora e sem tela. Grava no login e na renovação da sessão. Some quando a pessoa apaga a conta (FK em cascata) e vai no "Baixar meus dados" (`dias_de_uso.csv`).
+- **Telas mais usadas:** o app avisa a cada troca de tela (`POST /api/v1/uso/tela`, só a chave da tela). `screen_views_daily` guarda o total por tela e por dia, sem dizer quem abriu.
+- **Da página inicial até a assinatura:** a landing e Criar conta avisam ao abrir (`POST /api/v1/uso/visita`, sem login). `site_visits_daily` guarda só o total do dia: sem cookie, a mesma pessoa voltando conta de novo. Contas criadas e "pagaram a 1ª fatura" vêm das tabelas de sempre.
+- **Pararam de entrar:** assinantes e demonstrações com `workspaces.last_access_at` (ou a criação) há mais de 14 dias. Mostra as 50 que pararam há menos tempo.
+- Contas da equipe não são gravadas nem somadas. Os registros de acesso com IP (`access_records`, Marco Civil) não alimentam esta tela.
+- Guardado 13 meses (400 dias); o `limpar-demos` diário apaga o resto.
+- A visita é uma rota pública: alguém de fora com um script consegue inflar o número de visitas (não consegue ler nada). Se acontecer, dá para pôr limite no Nginx.
+- O uso de antes da migração 0023 não existe: os números começam do zero no dia do deploy.
 
 ## De onde vem a situação do backup
 

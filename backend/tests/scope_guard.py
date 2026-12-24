@@ -32,6 +32,9 @@ ALLOWLIST: dict[str, str] = {
     "closed_accounts": "só as datas de contas já apagadas, para os números do negócio; o espaço não existe mais",
     "access_records": "registro de acesso da pessoa (Marco Civil): sobrevive à conta e ao espaço apagados",
     "access_record_views": "inventário de quem consultou os registros de acesso; não é dado de espaço",
+    "usage_days": "dia de uso da pessoa (tela Uso do painel); some com a conta",
+    "screen_views_daily": "total de aberturas de cada tela por dia, sem dizer quem nem de qual espaço",
+    "site_visits_daily": "total de visitas da landing por dia, sem login e sem espaço",
     "news_reads": "a novidade lida é da pessoa (identidade global); a novidade não é de espaço nenhum",
 }
 

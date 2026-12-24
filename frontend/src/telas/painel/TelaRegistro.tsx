@@ -24,6 +24,7 @@ const ACOES: Record<AcaoEquipe, (r: Item) => string> = {
   viu_cobranca: () => "viu a cobrança",
   publicou_novidade: (r) => `publicou a novidade ${r.item_id}`,
   removeu_novidade: (r) => `tirou do sino a novidade ${r.item_id}`,
+  viu_uso: () => "viu o uso do sistema",
 };
 
 function deQuem(r: Item): ReactNode {

@@ -13,6 +13,7 @@ import { TelaNovidades } from "@/telas/painel/TelaNovidades";
 import { TelaNumeros } from "@/telas/painel/TelaNumeros";
 import { TelaRegistro } from "@/telas/painel/TelaRegistro";
 import { TelaSaude } from "@/telas/painel/TelaSaude";
+import { TelaUso } from "@/telas/painel/TelaUso";
 import { NaoEncontrada } from "@/telas/provisorias";
 
 const TELAS: readonly [caminho: string, titulo: string, tela: ReactNode][] = [
@@ -23,6 +24,7 @@ const TELAS: readonly [caminho: string, titulo: string, tela: ReactNode][] = [
   ["cobranca", "Cobrança", <TelaCobranca />],
   ["saude", "Saúde do sistema", <TelaSaude />],
   ["numeros", "Números do negócio", <TelaNumeros />],
+  ["uso", "Uso do sistema", <TelaUso />],
   ["novidades", "Novidades", <TelaNovidades />],
   ["registro", "Registro", <TelaRegistro />],
   ["*", "Página não encontrada", <NaoEncontrada dentroDoApp />],

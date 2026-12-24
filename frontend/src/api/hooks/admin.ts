@@ -77,6 +77,15 @@ export function useSaudePainel() {
   });
 }
 
+/** Online muda rápido: relê a cada minuto enquanto a tela está aberta. */
+export function useUso() {
+  return useQuery({
+    queryKey: [...chaves.painel, "uso"],
+    queryFn: ({ signal }) => admin.obterUso(signal),
+    refetchInterval: MINUTO,
+  });
+}
+
 export function useNumeros() {
   return useQuery({
     queryKey: [...chaves.painel, "numeros"],

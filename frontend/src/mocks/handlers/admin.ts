@@ -20,6 +20,7 @@ import type {
   NumerosPainel,
   PaginaRegistro,
   SaudePainel,
+  UsoPainel,
 } from "@/api/admin";
 import type { EstadoChamado } from "@/api/tipos";
 
@@ -372,6 +373,81 @@ const SEM_NUMEROS: NumerosPainel = {
   },
 };
 
+const ATIVOS_POR_DIA = [
+  2, 3, 1, 4, 5, 3, 0, 2, 4, 6, 5, 3, 1, 2, 5, 7, 6, 4, 2, 3, 6, 8, 7, 5, 3, 4, 7, 9, 8, 6,
+];
+
+const USO: UsoPainel = {
+  online: {
+    total: 2,
+    minutos: 10,
+    pessoas: [
+      {
+        conta_id: 21,
+        nome: "Marina Campos",
+        plano: "ativo",
+        visto_em: iso("2026-12-24T11:30:00Z"),
+        visto_ha: "2 min",
+      },
+      {
+        conta_id: 22,
+        nome: "Otávio Reis",
+        plano: "demonstracao",
+        visto_em: iso("2026-12-24T11:25:00Z"),
+        visto_ha: "7 min",
+      },
+    ],
+  },
+  ativos: { hoje: 6, dias_7: 11, dias_30: 17 },
+  por_dia: ATIVOS_POR_DIA.map((ativos, n) => ({
+    dia: dia(`2026-${n < 6 ? "11" : "12"}-${String(n < 6 ? 25 + n : n - 5).padStart(2, "0")}`),
+    ativos,
+  })),
+  telas: [
+    { tela: "visao_geral", nome: "Visão geral", aberturas: 412, fracao: d("0.380") },
+    { tela: "materiais", nome: "Materiais", aberturas: 251, fracao: d("0.232") },
+    { tela: "ficha_material", nome: "Ficha do material", aberturas: 198, fracao: d("0.183") },
+    { tela: "planejamento", nome: "Planejamento", aberturas: 121, fracao: d("0.112") },
+    { tela: "importar", nome: "Importar dados", aberturas: 64, fracao: d("0.059") },
+    { tela: "suporte", nome: "Suporte", aberturas: 37, fracao: d("0.034") },
+  ],
+  pararam: {
+    total: 2,
+    dias: 14,
+    itens: [
+      {
+        conta_id: 24,
+        nome: "Paulo Nunes",
+        email: "paulo@exemplo.test",
+        plano: "demonstracao",
+        ultimo_acesso: iso("2026-12-05T14:00:00Z"),
+        parado_ha: "18 dias",
+      },
+      {
+        conta_id: 25,
+        nome: "Rita Lopes",
+        email: "rita@exemplo.test",
+        plano: "ativo",
+        ultimo_acesso: iso("2026-11-20T10:00:00Z"),
+        parado_ha: "34 dias",
+      },
+    ],
+  },
+  funil: { visitas_landing: 486, visitas_criar_conta: 73, contas_novas: 9, assinaram: 2 },
+  janela_dias: 30,
+  desde: dia("2026-11-25"),
+};
+
+const SEM_USO: UsoPainel = {
+  ...USO,
+  online: { total: 0, minutos: 10, pessoas: [] },
+  ativos: { hoje: 0, dias_7: 0, dias_30: 0 },
+  por_dia: USO.por_dia.map(({ dia: d0 }) => ({ dia: d0, ativos: 0 })),
+  telas: [],
+  pararam: { total: 0, dias: 14, itens: [] },
+  funil: { visitas_landing: 0, visitas_criar_conta: 0, contas_novas: 0, assinaram: 0 },
+};
+
 const acao = (
   id: number,
   nomeDaAcao: AcaoEquipe,
@@ -584,6 +660,10 @@ export const handlersAdmin = [
   http.get(
     `${BASE}/numeros`,
     protegida(() => HttpResponse.json(vazio() ? SEM_NUMEROS : NUMEROS), true),
+  ),
+  http.get(
+    `${BASE}/uso`,
+    protegida(() => HttpResponse.json(vazio() ? SEM_USO : USO), true),
   ),
   http.get(
     `${BASE}/registro`,

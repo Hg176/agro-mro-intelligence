@@ -22,6 +22,7 @@ import { linkCriarContaComGoogle, pedirCadastro } from "@/api/sessao";
 import { Botao, variantesBotao } from "@/componentes/Botao";
 import { Campo, CampoSenha } from "@/componentes/Campo";
 import { LogoGoogle } from "@/componentes/LogoGoogle";
+import { useContarVisita } from "@/lib/contarUso";
 import { cn } from "@/lib/utils";
 
 import { CascaConta } from "./CascaConta";
@@ -39,6 +40,7 @@ function codigoDoDetalhe(e: unknown): string | null {
 }
 
 export default function TelaCriarConta() {
+  useContarVisita("criar_conta");
   const consulta = useOpcoesEntrar();
   const [busca] = useSearchParams();
   const opcoes = consulta.data;

@@ -1,11 +1,12 @@
 /**
  * Casca do painel da equipe: a mesma do app (menu verde à esquerda; no celular, barra no topo e
  * abas embaixo), com a assinatura "PAINEL DA EQUIPE" para nunca confundir com a tela do cliente.
- * Os números do menu são o que pede ação agora. Leis: Jakob, Miller (7 itens), Von Restorff (só o
+ * Os números do menu são o que pede ação agora. Leis: Jakob, Miller (8 itens, em blocos de leitura curtos), Von Restorff (só o
  * que pede ação ganha número).
  */
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   ArrowLeft,
   ChartColumn,
   CreditCard,
@@ -45,6 +46,7 @@ const ITENS: readonly Item[] = [
   { caminho: "/admin/cobranca", titulo: "Cobrança", icone: CreditCard, conta: "cobranca" },
   { caminho: "/admin/saude", titulo: "Saúde", icone: HeartPulse, conta: "saude" },
   { caminho: "/admin/numeros", titulo: "Números", icone: ChartColumn },
+  { caminho: "/admin/uso", titulo: "Uso", icone: Activity },
   { caminho: "/admin/novidades", titulo: "Novidades", icone: Megaphone },
   { caminho: "/admin/registro", titulo: "Registro", icone: ScrollText },
 ];
