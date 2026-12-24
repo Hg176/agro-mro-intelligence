@@ -169,8 +169,10 @@ export function TelaConfirmarAcesso() {
   const { mutate } = confirmar;
 
   useEffect(() => {
-    if (local.hash) void navegar(local.pathname, { replace: true });
-  }, [local.hash, local.pathname, navegar]);
+    // Sem token (link cortado) quem limpa o endereço é o Navigate abaixo: os dois juntos deixavam a
+    // página em branco.
+    if (token && local.hash) void navegar(local.pathname, { replace: true });
+  }, [token, local.hash, local.pathname, navegar]);
 
   useEffect(() => {
     // Uma vez só: o link funciona uma vez.
