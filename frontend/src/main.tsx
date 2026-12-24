@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { criarClienteConsultas } from "@/api/consultas";
 import App from "@/App";
 import "@/index.css";
+import { aoErroDoReact, iniciarMonitoramento } from "@/monitoramento/iniciar";
 
 /**
  * Mock (MSW) só no dev e fora do modo "real" (VITE_API_MODO=real ou VITE_API_MOCK=false; veja
@@ -31,8 +32,16 @@ if (!raiz) {
 
 const clienteConsultas = criarClienteConsultas();
 
+/**
+ * Sentry só no build de produção e só se o servidor tiver SENTRY_DSN_FRONT
+ * (src/monitoramento/iniciar.ts). Não segura a primeira tela: carrega em paralelo.
+ */
+if (import.meta.env.PROD) {
+  void iniciarMonitoramento();
+}
+
 void prepararMock().then(() => {
-  createRoot(raiz).render(
+  createRoot(raiz, { onCaughtError: aoErroDoReact, onRecoverableError: aoErroDoReact }).render(
     <StrictMode>
       <QueryClientProvider client={clienteConsultas}>
         <App />

@@ -28,6 +28,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.monitoramento import marcar_usuario
 from app.core.permissoes import PERMISSOES
 from app.db.base import get_db
 from app.services import autenticacao as auth
@@ -85,6 +86,7 @@ def sessao_atual(
         )
     sessao, usuario = lido
     request.state.user_id = usuario.id  # linha de acesso (agro_mro.acesso); nada de e-mail ou nome
+    marcar_usuario(user_id=usuario.id)  # Sentry: só o número
     renovou = auth.renovar(sessao, agora=agora)
     dados = SessaoAtual(sessao.id, usuario.id, sessao.workspace_id, usuario.name, usuario.email,
                         equipe=usuario.is_staff, painel_ate=sessao.staff_until)
@@ -114,6 +116,7 @@ def workspace_atual(
             409, {"code": "espaco_nao_escolhido", "message": "Escolha um espaço para continuar."}
         )
     request.state.workspace_id = espaco.id
+    marcar_usuario(workspace_id=espaco.id)
     if espaco.plan_state == "bloqueado" and not _livre_no_bloqueio(request.url.path):
         raise HTTPException(
             403, {"code": "conta_bloqueada",

@@ -27,6 +27,8 @@ ALLOWLIST = {
     ("DELETE", "/api/v1/sessao"): "sair sem sessão responde 204",
     ("GET", "/api/v1/saude"): "monitor externo (sem dado)",
     ("HEAD", "/api/v1/saude"): "monitor externo (sem dado)",
+    ("GET", "/api/v1/monitoramento/config"): "o navegador precisa saber se manda erros ao Sentry (sem dado)",
+    ("POST", "/api/v1/monitoramento/sentry"): "erros da tela Entrar também contam; repassa só ao projeto do SENTRY_DSN_FRONT",
     ("GET", "/api/v1/sessao/opcoes"): "a tela Entrar precisa saber o que mostrar (sem dado)",
     ("GET", "/api/v1/sessao/google/inicio"): "é o início do login com Google",
     ("GET", "/api/v1/sessao/google/retorno"): "é a volta do login com Google",

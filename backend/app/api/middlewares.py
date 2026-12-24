@@ -27,6 +27,7 @@ import uuid
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.logs import request_id_atual
+from app.core.monitoramento import marcar_requisicao
 
 log_acesso = logging.getLogger("agro_mro.acesso")
 log_erro = logging.getLogger("agro_mro.erro")
@@ -125,6 +126,7 @@ class RequestId:
         recebido = dict(scope.get("headers", [])).get(b"x-request-id", b"").decode("latin-1")
         rid = recebido if _ID_VALIDO.fullmatch(recebido) else uuid.uuid4().hex
         marca = request_id_atual.set(rid)
+        marcar_requisicao(rid)
         inicio = time.perf_counter()
         status = {"codigo": 500, "comecou": False}
 

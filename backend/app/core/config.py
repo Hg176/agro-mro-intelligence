@@ -22,6 +22,9 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   LEITURA_TEMPO_SEGUNDOS (100), tetos da leitura da planilha num processo separado;
   IMPORTACAO_RECUSADOS_DIAS (0 = desligado), prazo para apagar arquivos recusados.
   Painel da equipe (24/12/2026): ESTADO_DIR (pasta com a anotação do último backup; opcional).
+  Sentry do navegador (24/12/2026): SENTRY_DSN_FRONT (opcional; a API repassa os envios).
+- Todas as classes (24/12/2026): SENTRY_DSN, SENTRY_AMOSTRA_DESEMPENHO (padrão 0.1) e SENTRY_RELEASE,
+  opcionais. Sem SENTRY_DSN nada vai para o Sentry (app/core/monitoramento.py).
 - ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
   DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
   EMAIL_REMETENTE e, no modo smtp, SMTP_HOST, SMTP_PORTA, SMTP_SEGURANCA, SMTP_USUARIO e
@@ -90,6 +93,48 @@ class _Base(BaseSettings):
     )
 
     APP_ENV: Literal["dev", "test", "prod"]
+    # Sentry (app/core/monitoramento.py; docs/operacao/monitoramento.md). Vazio = desligado.
+    # DSN do projeto FastAPI no Sentry; vale para a API e para os serviços calculo e email.
+    SENTRY_DSN: SecretStr | None = None
+    # Fração das requisições com medição de tempo (0 = só erros; 0.1 = 1 em cada 10).
+    SENTRY_AMOSTRA_DESEMPENHO: float = Field(default=0.1, ge=0.0, le=1.0)
+    # Versão no ar (ex.: o commit), para saber em qual deploy o erro começou. Opcional.
+    SENTRY_RELEASE: str | None = None
+
+    @field_validator("SENTRY_DSN", mode="before")
+    @classmethod
+    def sentry_vazio(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("SENTRY_DSN")
+    @classmethod
+    def valida_sentry_dsn(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        return SecretStr(_check_sentry_dsn(value.get_secret_value()))
+
+    @field_validator("SENTRY_RELEASE")
+    @classmethod
+    def valida_release(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not re.fullmatch(r"[A-Za-z0-9._@+-]{1,64}", value.strip()):
+            raise ValueError("use só letras, números e . _ @ + - (ex.: o hash do commit)")
+        return value.strip()
+
+    def sentry_ativo(self) -> bool:
+        return self.SENTRY_DSN is not None
+
+
+# DSN do Sentry: https://<chave pública>@<host>/<id do projeto>. A mensagem nunca repete o valor.
+_SENTRY_DSN = re.compile(r"^https://[A-Za-z0-9]{16,64}@[A-Za-z0-9.-]+(?::\d{1,5})?/\d{1,20}$")
+
+
+def _check_sentry_dsn(value: str) -> str:
+    valor = value.strip()
+    if not _SENTRY_DSN.fullmatch(valor):
+        raise ValueError("esperado https://<chave>@<host>/<número do projeto> (copie de Settings > Client Keys)")
+    return valor
 
 
 def _check_upload_dir(value: Path) -> Path:
@@ -184,6 +229,20 @@ class AppSettings(_Base):
     # Pasta onde o backup_diario.sh anota o último backup completo (arquivo "backup"), só leitura
     # aqui. Vazia ou sem o arquivo = o painel da equipe mostra "sem informação".
     ESTADO_DIR: Path | None = None
+    # Sentry do front (projeto React no Sentry). Vazio = o navegador não manda nada. O navegador
+    # não fala com o Sentry: manda para /api/v1/monitoramento/sentry e a API repassa (sem o IP de
+    # quem usa e sem precisar abrir o CSP). Público por natureza (vai para o navegador).
+    SENTRY_DSN_FRONT: str | None = None
+
+    @field_validator("SENTRY_DSN_FRONT")
+    @classmethod
+    def valida_sentry_front(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return _check_sentry_dsn(value)
+
+    def sentry_front_ativo(self) -> bool:
+        return self.SENTRY_DSN_FRONT is not None
 
     @field_validator("ESTADO_DIR", mode="before")
     @classmethod

@@ -119,6 +119,13 @@ services:
       BUNNY_STREAM_CHAVE_TOKEN: ${BUNNY_STREAM_CHAVE_TOKEN:-}
       # Painel da equipe (docs/operacao/painel-admin.md): anotação do último backup completo.
       ESTADO_DIR: /data/estado
+      # Sentry (docs/operacao/monitoramento.md). Vazias = nada vai ao Sentry. SENTRY_DSN = projeto
+      # FastAPI; SENTRY_DSN_FRONT = projeto React (a API repassa os envios do navegador).
+      # SENTRY_RELEASE vem do deploy.sh (commit no ar).
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_DSN_FRONT: ${SENTRY_DSN_FRONT:-}
+      SENTRY_AMOSTRA_DESEMPENHO: ${SENTRY_AMOSTRA_DESEMPENHO:-0.1}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"
@@ -156,6 +163,10 @@ services:
       APP_ENV: prod
       DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL no .env}
       LOG_FORMATO: json
+      # Erros do cálculo no Sentry (mesmo projeto da API; amostra 0 = só erros).
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_AMOSTRA_DESEMPENHO: "0"
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     command: ["python", "-m", "app.calculo.worker"]
     # docker stop: espera o cálculo em andamento terminar (um espaço grande leva ~80 s).
     stop_grace_period: 120s
@@ -204,6 +215,10 @@ services:
       SMTP_USUARIO: ${SMTP_USUARIO:-}
       SMTP_SENHA: ${SMTP_SENHA:-}
       LOG_FORMATO: json
+      # Erros do worker de e-mail no Sentry (mesmo projeto da API; amostra 0 = só erros).
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_AMOSTRA_DESEMPENHO: "0"
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     command: ["python", "-m", "app.correio.worker"]
     # Vivo = gravou /tmp/agro-email-vivo nos últimos 60 s (o laço grava a cada volta).
     healthcheck:

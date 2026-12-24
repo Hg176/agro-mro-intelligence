@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import CalculoWorkerSettings, load_calculo_worker_settings
 from app.core.logs import configurar_logs
+from app.core.monitoramento import iniciar_sentry
 from app.db.base import make_engine, make_sessionmaker
 from app.models import CalculoFila
 from app.services import fila_calculo, visao_geral
@@ -65,10 +66,12 @@ class Worker:
         extra = {"workspace_id": workspace_id, "tentativa": tentativa}
         inicio = time.monotonic()
         erro: str | None = None
+        falha: Exception | None = None
         try:
             self.calcular(self.fabrica, workspace_id)
         except Exception as exc:  # registra e segue para o próximo pedido
             erro = type(exc).__name__
+            falha = exc
         duracao_ms = int((time.monotonic() - inicio) * 1000)
         with self.fabrica() as db:
             linha = db.get(CalculoFila, pedido_id, with_for_update=True)
@@ -84,7 +87,9 @@ class Worker:
                 db.commit()
                 log.log(logging.WARNING if vai_tentar else logging.ERROR, "cálculo da visão geral falhou (%s)",
                         "vai tentar de novo" if vai_tentar else "desistiu",
-                        extra={**extra, "duracao_ms": duracao_ms, "estado": "falhou", "erro_tipo": erro})
+                        extra={**extra, "duracao_ms": duracao_ms, "estado": "falhou", "erro_tipo": erro},
+                        # Na desistência vai o traceback (log e Sentry); nas tentativas, só o tipo.
+                        exc_info=None if vai_tentar else falha)
         return True
 
     def rodar(self) -> None:
@@ -121,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = load_calculo_worker_settings()
     configurar_logs(settings)
+    iniciar_sentry(settings, "calculo")
     engine = make_engine(settings, nome="agro-mro-calculo")
     worker = Worker(settings, make_sessionmaker(engine))
     try:
