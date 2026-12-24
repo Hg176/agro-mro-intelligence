@@ -16,11 +16,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.api import (admin, academia, armazenamento, cadastro, casos_controle, conta, google, health, importacao, materiais, material_images, materials, me, notificacoes, pagamentos,
+from app.api import (admin, academia, armazenamento, cadastro, casos_controle, conta, google, health, importacao, materiais, material_images, materials, me, monitoramento, notificacoes, pagamentos,
                      nivel_servico, planejamento, plano, regras, saude, saude_dados, senha, sessao, suporte, visao_geral)
 from app.api.middlewares import CachePrivado, ProtecaoCsrf, RequestId
 from app.core.config import AppSettings, load_settings
 from app.core.logs import configurar_logs
+from app.core.monitoramento import iniciar_sentry
 from app.importacao import leitura_isolada
 from app.db.base import make_engine, make_sessionmaker
 from app.db.migrations import code_head
@@ -31,6 +32,7 @@ API_PREFIX = "/api/v1"
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     settings = settings or load_settings()
     configurar_logs(settings)
+    iniciar_sentry(settings, "api")
     leitura_isolada.configurar(ativa=settings.LEITURA_ISOLADA, memoria_mb=settings.LEITURA_MEMORIA_MB,
                                tempo_segundos=settings.LEITURA_TEMPO_SEGUNDOS)
 
@@ -70,6 +72,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(saude.router, prefix=API_PREFIX)
+    app.include_router(monitoramento.router, prefix=API_PREFIX)
     app.include_router(sessao.router, prefix=API_PREFIX)
     app.include_router(google.router, prefix=API_PREFIX)
     app.include_router(senha.router, prefix=API_PREFIX)

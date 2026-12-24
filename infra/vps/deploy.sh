@@ -40,6 +40,8 @@ main() {
   if git rev-parse --verify -q "refs/remotes/origin/$REF" >/dev/null; then ALVO="origin/$REF"; fi
   git checkout -q --detach "$ALVO"
   log "1/8 git: $(git log -1 --format='%h %s (%cI)')"
+  # Versão no ar para o Sentry (o compose lê do ambiente; docs/operacao/monitoramento.md).
+  SENTRY_RELEASE="$(git rev-parse --short=12 HEAD)"; export SENTRY_RELEASE
 
   # 2) Imagem da API
   log "2/8 build da API"

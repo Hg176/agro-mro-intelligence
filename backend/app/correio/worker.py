@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import EmailWorkerSettings, load_email_worker_settings
 from app.core.logs import configurar_logs
+from app.core.monitoramento import iniciar_sentry
 from app.correio import fila
 from app.correio.envio import Enviador, ErroDeEnvio, Mensagem, enviador_da_config
 from app.correio.modelos import montar
@@ -129,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = load_email_worker_settings()
     configurar_logs(settings)
+    iniciar_sentry(settings, "email")
     engine = make_engine(settings, nome="agro-mro-email")
     worker = Worker(settings, make_sessionmaker(engine), enviador_da_config(settings))
     try:

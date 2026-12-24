@@ -24,8 +24,11 @@ openpyxl==3.1.5
 # defusedxml: o openpyxl passa a usá-lo sozinho ao ler XML (bloqueia entidades externas e
 # expansão de entidades num .xlsx malicioso). Conferido em tests/importacao/test_leitor_arquivo_malicioso.py.
 defusedxml==0.7.1
+# Erros e lentidão no Sentry (app/core/monitoramento.py). Desligado sem SENTRY_DSN.
+sentry-sdk==3.1.0
 # Transitivas
 argon2-cffi-bindings==26.2.0
+certifi==2026.11.20
 cffi==2.1.1
 annotated-doc==0.0.7
 annotated-types==0.8.0
@@ -45,3 +48,4 @@ python-dotenv==1.2.4
 starlette==1.10.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
+urllib3==2.8.1
