@@ -73,6 +73,15 @@ describe("Acesso ao painel", () => {
   });
 
   it.each([
+    ["da equipe", "?painel=fechado", "Confirme que é você"],
+    ["comum", "?painel=cliente", "Página não encontrada"],
+  ])("link que chegou cortado, conta %s: não fica em branco", async (_quem, pagina, esperado) => {
+    abrir("/admin/confirmar#token=abc", pagina);
+    expect(await titulo(esperado)).toBeInTheDocument();
+    expect(rota()).toHaveTextContent(/^\/admin\/chamados$/);
+  });
+
+  it.each([
     ["vencido", "Não foi possível abrir", "Este link venceu"],
     ["outro", "Abra no mesmo navegador", "no mesmo navegador em que você pediu"],
   ])("link %s: explica e oferece outro", async (link, h1, texto) => {
