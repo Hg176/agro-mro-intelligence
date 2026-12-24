@@ -196,7 +196,7 @@ export function TelaUso() {
                 formatar={(v) => (v === null ? "—" : v === "1" ? "1 pessoa" : `${v} pessoas`)}
               />
             </Cartao>
-            <div className="grid gap-5 sm:gap-7 lg:grid-cols-2">
+            <div className="grid items-start gap-5 sm:gap-7 lg:grid-cols-2">
               <Telas telas={uso.telas} janela={uso.janela_dias} />
               <Funil funil={uso.funil} janela={uso.janela_dias} />
             </div>
