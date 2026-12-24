@@ -20,7 +20,8 @@
 #     guardando sempre as 7 pastas de dump mais recentes);
 #   * alerta: sai com código 3 se o bucket do backup passar de R2_ALERTA_GB (padrão 8).
 # - R2 NÃO configurado: os arquivos vão num tar.gz completo ao lado do dump (como antes).
-# - Só grava /srv/agro-mro/backups/ULTIMO_OK quando TUDO deu certo.
+# - Só grava /srv/agro-mro/backups/ULTIMO_OK quando TUDO deu certo, com cópia em
+#   /srv/agro-mro/estado/backup (o que o painel da equipe lê).
 # Falhou qualquer passo: sai != 0, sem nova tentativa automática. Rodar de novo é seguro: o
 # incremental compara o que existe dos dois lados.
 set -euo pipefail
@@ -242,6 +243,11 @@ fi
 
 date -u +%Y-%m-%dT%H:%M:%SZ > "$BACKUPS/ULTIMO_OK.novo"
 echo "motivo=$MOTIVO pasta=$DIA${R2_BYTES:+ r2_bytes=$R2_BYTES}" >> "$BACKUPS/ULTIMO_OK.novo"
+# Cópia só destas duas linhas para o painel da equipe (/admin, "Saúde"): o contêiner da API não
+# enxerga $BACKUPS (700, tem os dumps); enxerga só $ESTADO, em leitura.
+mkdir -p "$ESTADO"; chmod 755 "$ESTADO"
+install -m 644 "$BACKUPS/ULTIMO_OK.novo" "$ESTADO/.backup.novo"
+mv "$ESTADO/.backup.novo" "$ESTADO/backup"
 mv "$BACKUPS/ULTIMO_OK.novo" "$BACKUPS/ULTIMO_OK"
 log "backup ($MOTIVO): OK -> ${NOMES[*]}"
 

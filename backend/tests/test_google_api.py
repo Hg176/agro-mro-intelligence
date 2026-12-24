@@ -218,6 +218,12 @@ def test_inativo_ou_sem_espaco_nao_entra_e_nao_liga(c: TestClient, falso: Google
         assert db.scalars(select(EmailOutbox)).all() == []
 
 
+def test_volta_para_o_painel_da_equipe(c: TestClient, pessoa: Pessoa, falso: GoogleFalso) -> None:
+    q = _iniciar(c, volta="/admin/chamados/3")
+    _preparar(falso, q, pessoa.email)
+    assert _voltar(c, q).headers["location"] == "/admin/chamados/3"
+
+
 def test_varios_espacos_vai_escolher_com_a_volta(c: TestClient, pessoa: Pessoa, falso: GoogleFalso,
                                                  app_engine: Engine) -> None:
     with Session(app_engine) as db:
@@ -229,7 +235,7 @@ def test_varios_espacos_vai_escolher_com_a_volta(c: TestClient, pessoa: Pessoa, 
 
 
 @pytest.mark.parametrize("volta", ["https://mal.exemplo.test/app/", "//mal.exemplo.test/app/x", "/app//mal",
-                                   "/app/\\mal", "/entrar", "/app/x\r\nLocation: y", "javascript:alert(1)"])
+                                   "/app/\\mal", "/entrar", "/administrar/x", "/admin//mal", "/app/x\r\nLocation: y", "javascript:alert(1)"])
 def test_volta_insegura_vira_visao_geral(c: TestClient, pessoa: Pessoa, falso: GoogleFalso, volta: str) -> None:
     q = _iniciar(c, volta=volta)
     _preparar(falso, q, pessoa.email)

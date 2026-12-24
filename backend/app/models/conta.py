@@ -51,7 +51,7 @@ from app.db.types import DataHoraUTC
 
 TIPOS_EMAIL = ("redefinir_senha", "senha_alterada", "google_vinculado", "confirmar_cadastro", "conta_existente",
                "demo_aviso", "demo_apagada", "confirmar_email", "email_alterado", "exclusao_pedida", "conta_apagada",
-               "suporte_equipe", "suporte_resposta")
+               "suporte_equipe", "suporte_resposta", "painel_acesso")
 ESTADOS_EMAIL = ("pendente", "enviando", "enviado", "falhou", "expirado")
 
 
@@ -60,7 +60,8 @@ class EmailOutbox(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('redefinir_senha', 'senha_alterada', 'google_vinculado', 'confirmar_cadastro', "
                         "'conta_existente', 'demo_aviso', 'demo_apagada', 'confirmar_email', 'email_alterado', "
-                        "'exclusao_pedida', 'conta_apagada', 'suporte_equipe', 'suporte_resposta')", name="kind_valido"),
+                        "'exclusao_pedida', 'conta_apagada', 'suporte_equipe', 'suporte_resposta', "
+                        "'painel_acesso')", name="kind_valido"),
         CheckConstraint("status IN ('pendente', 'enviando', 'enviado', 'falhou', 'expirado')",
                         name="status_valido"),
         # Enquanto vai ser enviado, precisa do destinatário e do conteúdo.

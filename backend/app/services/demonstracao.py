@@ -22,11 +22,12 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import Table, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.correio import fila
 from app.db.base import Base
-from app.models import User, Workspace, WorkspaceMember
+from app.models import ClosedAccount, Subscription, User, Workspace, WorkspaceMember
 from app.services.cobranca import guardar_pagamentos, tem_assinatura_aberta
 
 LOG = logging.getLogger("agro_mro.demonstracao")
@@ -76,15 +77,34 @@ def _tabelas_do_espaco() -> list[Table]:
     return list(reversed(tabelas))
 
 
-def apagar_espaco(db: Session, upload_dir: Path, ws: Workspace, *, agora: datetime, avisar: bool = True) -> int:
+def _registrar_encerrada(db: Session, ws: Workspace, *, agora: datetime) -> None:
+    """Só as datas, sem nada da pessoa: os números do painel continuam certos depois do apagamento
+    (services/painel.numeros). Conta da equipe não entra nos números."""
+    da_equipe = db.scalar(select(func.count()).select_from(WorkspaceMember).join(
+        User, User.id == WorkspaceMember.user_id).where(WorkspaceMember.workspace_id == ws.id, User.is_staff.is_(True)))
+    if da_equipe:
+        return
+    pago, cancelou = db.execute(select(func.min(Subscription.first_paid_at), func.max(Subscription.canceled_at)).where(
+        Subscription.workspace_id == ws.id, Subscription.first_paid_at.is_not(None))).one()
+    db.execute(insert(ClosedAccount).values(
+        account_ref=ws.id, opened_at=ws.created_at, first_paid_on=pago,
+        canceled_at=(cancelou or agora) if pago is not None else None, closed_at=agora,
+    ).on_conflict_do_nothing(index_elements=["account_ref"]))
+
+
+def apagar_espaco(db: Session, upload_dir: Path, ws: Workspace, *, agora: datetime, avisar: bool = True,
+                  registrar: bool = True) -> int:
     """Apaga o espaço e as contas que ficam sem espaço. Devolve quantas contas foram apagadas.
     Não faz commit. Os arquivos só são apagados depois do commit (``apagar_arquivos``).
-    ``avisar=False``: sem o e-mail "sua demonstração foi apagada" (comando ``apagar-espaco``)."""
+    ``avisar=False``: sem o e-mail "sua demonstração foi apagada" (comando ``apagar-espaco``).
+    ``registrar=False``: fora dos números do negócio (espaço de teste, comando ``apagar-espaco``)."""
     membros = list(db.scalars(select(WorkspaceMember.user_id).where(WorkspaceMember.workspace_id == ws.id)))
     for dono in (_donos(db, ws.id) if avisar else []):
         fila.enfileirar(db, tipo="demo_apagada", para=dono.email, user_id=None, agora=agora,
                         dados={"nome": dono.name, "espaco": ws.name},
                         chave=f"demo_apagada:{ws.id}", expira_em=agora + timedelta(days=3))
+    if registrar:
+        _registrar_encerrada(db, ws, agora=agora)
     guardar_pagamentos(db, ws.id, agora=agora)  # faturas pagas ficam 5 anos (decisão de 12/12/2026)
     for tabela in _tabelas_do_espaco():
         db.execute(delete(tabela).where(tabela.c.workspace_id == ws.id))

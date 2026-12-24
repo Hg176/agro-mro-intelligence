@@ -65,6 +65,11 @@ class DadosInvalidos(ValueError):
         self.mensagem = mensagem
 
 
+class ContaDaEquipe(Exception):
+    """Quem abre o painel da equipe não troca o e-mail pela tela: o link de acesso do painel vai para
+    esse e-mail, e a senha sozinha não pode mudar para onde ele vai."""
+
+
 class SenhaAtualIncorreta(Exception):
     """A senha atual não confere (a tentativa já foi registrada para o bloqueio)."""
 
@@ -223,7 +228,7 @@ def mascarar_email(email: str) -> str:
 def pedir_troca_email(db: Session, user_id: int, email_novo: str, senha_atual: str, ip: str, *,
                       agora: datetime) -> bool:
     """Devolve se enfileirou o link (só para log e teste; a rota responde igual).
-    Erros: DadosInvalidos, auth.Bloqueado, SenhaAtualIncorreta, MuitosPedidos."""
+    Erros: DadosInvalidos, ContaDaEquipe, auth.Bloqueado, SenhaAtualIncorreta, MuitosPedidos."""
     email_novo = email_novo.strip()
     if len(email_novo) > 254 or not _EMAIL.fullmatch(email_novo):
         raise DadosInvalidos("email_invalido", "Confira o e-mail: falta o @ ou o domínio (ex.: voce@empresa.com).")
@@ -231,6 +236,8 @@ def pedir_troca_email(db: Session, user_id: int, email_novo: str, senha_atual: s
     assert usuario is not None
     if auth.normalizar_email(email_novo) == auth.normalizar_email(usuario.email):
         raise DadosInvalidos("email_igual", "Este já é o seu e-mail de acesso.")
+    if usuario.is_staff:
+        raise ContaDaEquipe()
     _conferir_senha_atual(db, usuario, senha_atual, ip, agora=agora)
 
     hora = db.execute(select(func.count(), func.min(EmailChangeRequest.created_at)).where(
@@ -274,7 +281,8 @@ def confirmar_troca_email(db: Session, token: str, *, agora: datetime) -> int:
     if linha is None:
         raise LinkInvalido()
     pedido, usuario = linha
-    if pedido.used_at is not None or pedido.expires_at <= agora or not usuario.is_active:
+    # Virou da equipe com um pedido de troca em aberto: o pedido não vale mais (ContaDaEquipe).
+    if pedido.used_at is not None or pedido.expires_at <= agora or not usuario.is_active or usuario.is_staff:
         raise LinkInvalido()
     em_uso = db.scalar(select(func.count()).select_from(User).where(
         func.lower(User.email) == auth.normalizar_email(pedido.new_email), User.id != usuario.id)) or 0

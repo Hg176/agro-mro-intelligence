@@ -112,12 +112,16 @@ services:
       # Vídeos da Academia no Bunny Stream (docs/operacao/academia.md). Vazias = aulas "em breve".
       BUNNY_STREAM_BIBLIOTECA: ${BUNNY_STREAM_BIBLIOTECA:-}
       BUNNY_STREAM_CHAVE_TOKEN: ${BUNNY_STREAM_CHAVE_TOKEN:-}
+      # Painel da equipe (docs/operacao/painel-admin.md): anotação do último backup completo.
+      ESTADO_DIR: /data/estado
     ports:
       # Só na interface local. Nunca 0.0.0.0.
       - "127.0.0.1:8000:8000"
     volumes:
       # Pasta do host com dono 10001:10001 (o UID da API na imagem), modo 750.
       - /srv/agro-mro/uploads:/data/uploads
+      # Só a data do último backup (backup_diario.sh cria a pasta e o arquivo). Nunca os dumps.
+      - /srv/agro-mro/estado:/data/estado:ro
     read_only: true
     tmpfs:
       - /tmp

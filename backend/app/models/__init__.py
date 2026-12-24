@@ -13,6 +13,7 @@ from app.models.conta import (
     PasswordResetToken,
     SignupRequest,
 )
+from app.models.equipe import ClosedAccount, StaffAccessToken, StaffLog
 from app.models.importacao import (
     CalculoFila,
     PosicaoClasses,
@@ -45,6 +46,9 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "AccountDeletion",
+    "ClosedAccount",
+    "StaffAccessToken",
+    "StaffLog",
     "AlertState",
     "News",
     "NewsRead",

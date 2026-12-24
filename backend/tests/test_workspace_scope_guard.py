@@ -90,11 +90,14 @@ def test_allowlist_explicita_e_minima() -> None:
     # Conta (0006): fila de e-mail, redefinição de senha e ida ao Google são da pessoa.
     # Minha conta (0012): troca de e-mail é da pessoa; o registro de exclusão fica sem pessoa nem espaço.
     # Cobrança (0016/0017): o webhook chega sem sessão; o pagamento guardado sobrevive ao espaço.
+    # Painel da equipe (0021): o acesso é da pessoa da equipe; o registro e a conta encerrada
+    # sobrevivem ao espaço apagado.
     # Notificações (0019): as novidades do Agro MRO são para todos, de nenhum espaço.
     assert ALLOWLIST.keys() == {"workspaces", "users", "user_sessions", "login_attempts", "email_outbox",
                                 "password_reset_tokens", "password_reset_requests", "google_login_requests",
                                 "signup_requests", "email_change_requests", "account_deletions",
-                                "payment_webhook_events", "payment_records", "news", "news_reads"}
+                                "payment_webhook_events", "payment_records", "news", "news_reads",
+                                "staff_access_tokens", "staff_log", "closed_accounts"}
     assert all(motivo.strip() for motivo in ALLOWLIST.values())
     # O vínculo usuário × workspace é dado do workspace: passa pelo guarda.
     assert "workspace_members" not in ALLOWLIST

@@ -32,11 +32,16 @@ Ligar o aviso da equipe, no `.env` da VPS (precisa de `EMAIL_ATIVO=true`):
 SUPORTE_EMAIL=comercial@agromro.com
 ```
 
-Depois rode `infra/vps/deploy.sh`. Vazia, o chamado é gravado do mesmo jeito e só aparece em `listar-chamados`.
+Depois rode `infra/vps/deploy.sh`. Vazia, o chamado é gravado do mesmo jeito e só aparece na fila do painel.
 
-## Responder (na VPS)
+## Responder
 
-Como `deploy`, na pasta do app:
+Pelo painel da equipe, em `/admin/chamados` ([painel-admin.md](painel-admin.md)): a fila começa por quem espera há mais tempo.
+
+- A resposta vai na hora e não tem como editar. Errou: responda de novo.
+- Nunca peça senha ou dados de cartão. Se o cliente mandar, peça para ele trocar a senha.
+
+Se o painel não abrir (ex.: envio de e-mail desligado), dá para responder por comando. Como `deploy`, na pasta do app:
 
 ```bash
 cd /srv/agro-mro/app
@@ -48,10 +53,6 @@ infra/vps/dc run --rm -T --no-deps api python -m app.cli resolver-chamado --id 1
 
 - `listar-chamados` mostra os que esperam resposta; com `--todos`, os 100 mais recentes.
 - Resposta com várias linhas: troque `--texto` por `--texto-stdin` e envie um arquivo (`< resposta.txt`).
-- A resposta vai na hora e não tem como editar. Errou: responda de novo.
-- Nunca peça senha ou dados de cartão. Se o cliente mandar, peça para ele trocar a senha.
-
-Por que comando e não uma tela: a tela da equipe precisa ler chamados de todos os clientes, e hoje nenhuma rota do sistema atravessa espaços. Ela entra junto do painel admin.
 
 ## Dados (migração 0020)
 

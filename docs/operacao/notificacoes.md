@@ -28,7 +28,7 @@ Para mudar prazos e marcos: `app/services/notificacoes.py` (`MARCOS_VENCIMENTO`,
 
 ## Publicar uma novidade para todos
 
-Na VPS, como `deploy`, na pasta do app:
+Pelo painel da equipe, em `/admin/novidades` ([painel-admin.md](painel-admin.md)). Ou na VPS, como `deploy`, na pasta do app:
 
 ```bash
 cd /srv/agro-mro/app

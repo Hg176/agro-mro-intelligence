@@ -141,7 +141,6 @@ describe("Analisar material", () => {
     expect(
       screen.getByText("Informe zero ou um nível de 50% a menos de 100%, com até duas casas."),
     ).toBeInTheDocument();
-    // O campo é recriado no erro (a tremida recomeça): busca de novo.
     expect(screen.getByLabelText("NS simulado (%)")).toHaveAttribute("aria-invalid", "true");
     expect(corpos).toEqual([]);
   });

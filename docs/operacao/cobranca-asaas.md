@@ -88,7 +88,8 @@ Use uma conta de sandbox (`https://sandbox.asaas.com`) com `ASAAS_AMBIENTE=sandb
 
 ## 5. Desbloquear depois de um estorno
 
-Depois de resolver com o cliente (o estorno foi indevido, ou ele pagou de outra forma):
+Depois de resolver com o cliente (o estorno foi indevido, ou ele pagou de outra forma), pelo painel da equipe, na conta
+do cliente ([painel-admin.md](painel-admin.md)), ou por comando:
 
 ```bash
 ssh agro-deploy

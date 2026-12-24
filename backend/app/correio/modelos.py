@@ -287,13 +287,10 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
         assunto = str(dados["assunto"])
         titulo = f"Chamado {numero} aberto" if dados["novo"] else f"Mensagem nova no chamado {numero}"
         rodape = "Aviso interno da equipe Agro MRO. Não responda: esta caixa não é lida."
-        ler = f"python -m app.cli ver-chamado --id {numero}"
-        texto = (f"{titulo}. Assunto: {assunto}.\n\n"
-                 f"Para ler e responder, na VPS: {ler} (docs/operacao/suporte.md).\n\n{rodape}\n")
-        corpo = _html(titulo, [
-            f"Assunto: <strong>{html.escape(assunto)}</strong>.",
-            f"Para ler e responder, na VPS: <code>{html.escape(ler)}</code> (docs/operacao/suporte.md).",
-        ], None, rodape)
+        link = f"{url_publica}/admin/chamados/{numero}"
+        texto = f"{titulo}. Assunto: {assunto}.\n\nPara ler e responder: {link}\n\n{rodape}\n"
+        corpo = _html(titulo, [f"Assunto: <strong>{html.escape(assunto)}</strong>."],
+                      ("Abrir no painel", link), rodape)
         return Conteudo(f"[Suporte] {titulo}", texto, corpo)
 
     if tipo == "suporte_resposta":
@@ -308,5 +305,23 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
             html.escape(resposta).replace("\n", "<br>"),
         ], ("Abrir a conversa", link), RODAPE_SUPORTE)
         return Conteudo(f"Suporte Agro MRO: resposta do chamado {int(dados['chamado'])}", texto, corpo)
+
+    if tipo == "painel_acesso":
+        link = f"{url_publica}/admin/confirmar#token={dados['token']}"
+        minutos = int(dados["minutos"])
+        quando = _quando(str(dados["quando"]), fuso)
+        titulo = "Abrir o painel da equipe"
+        alerta = ("Se não foi você, alguém tem a sua senha: não abra o link e troque a senha agora em "
+                  f"{url_publica}/esqueci-senha.")
+        texto = (f"Olá, {nome}.\n\nPediram acesso ao painel da equipe com a sua conta em {quando}.\n"
+                 f"Abra o link no mesmo navegador em que você pediu. Ele vale {minutos} minutos e funciona uma "
+                 f"vez só:\n\n{link}\n\n{alerta}\n")
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            f"Pediram acesso ao painel da equipe com a sua conta em {html.escape(quando)}.",
+            f"Abra o link <strong>no mesmo navegador</strong> em que você pediu. Ele vale {minutos} minutos e "
+            "funciona uma vez só.",
+        ], ("Abrir o painel", link), html.escape(alerta))
+        return Conteudo("Abrir o painel da equipe Agro MRO", texto, corpo)
 
     raise ValueError(f"tipo de e-mail desconhecido: {tipo}")

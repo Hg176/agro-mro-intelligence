@@ -66,6 +66,8 @@ const TelaPlano = lazy(() => import("@/telas/plano/TelaPlano"));
 const TelaDocumentoLegal = lazy(() => import("@/telas/conta/TelaDocumentoLegal"));
 const TelaAnaliseMaterial = lazy(() => import("@/telas/analise-material/TelaAnaliseMaterial"));
 const TelaFichaMaterial = lazy(() => import("@/telas/ficha-material/TelaFichaMaterial"));
+/** Painel da equipe: fora de /app, porque não depende do plano nem dos dados de quem entra. */
+const RotasPainel = lazy(() => import("@/telas/painel/RotasPainel"));
 
 /** /_fundamentos só existe no dev: o import some do build de produção. */
 const TelaFundamentos = import.meta.env.DEV
@@ -189,6 +191,15 @@ export function AppRotas() {
               <TelaEscolherEspaco />
             </Suspense>
           </ComTitulo>
+        }
+      />
+
+      <Route
+        path="/admin/*"
+        element={
+          <Suspense fallback={<CarregandoPagina />}>
+            <RotasPainel />
+          </Suspense>
         }
       />
 

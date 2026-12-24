@@ -10,6 +10,8 @@ workspace em nenhum ambiente, nem atalho de teste aqui.
   membro): 409 ``espaco_nao_escolhido``. Devolve o ``Contexto`` (user, workspace, papel, plano,
   permissões).
 - ``exigir(permissao)``: 403 ``sem_permissao`` quando o papel ou o plano não permitem.
+- ``equipe_confirmada``: painel da equipe (app/api/admin.py). Quem não é da equipe recebe 404, como se
+  a rota não existisse; quem é e não confirmou pelo e-mail nesta sessão, 403 ``confirmar_acesso``.
 - ``relogio``: o "agora" das rotas de autenticação (os testes trocam por dependency_overrides).
 
 Cada dependência termina a própria transação (commit da renovação ou rollback): as rotas de
@@ -56,6 +58,8 @@ class SessaoAtual:
     workspace_id: int | None
     nome: str
     email: str
+    equipe: bool = False  # users.is_staff: pode abrir o painel /admin
+    painel_ate: datetime | None = None  # confirmação por e-mail desta sessão (services/equipe.py)
 
 
 @dataclass(frozen=True)
@@ -82,7 +86,8 @@ def sessao_atual(
     sessao, usuario = lido
     request.state.user_id = usuario.id  # linha de acesso (agro_mro.acesso); nada de e-mail ou nome
     renovou = auth.renovar(sessao, agora=agora)
-    dados = SessaoAtual(sessao.id, usuario.id, sessao.workspace_id, usuario.name, usuario.email)
+    dados = SessaoAtual(sessao.id, usuario.id, sessao.workspace_id, usuario.name, usuario.email,
+                        equipe=usuario.is_staff, painel_ate=sessao.staff_until)
     if renovou:
         db.commit()
     else:
@@ -129,3 +134,21 @@ def exigir(permissao: str) -> Callable[[Contexto], Contexto]:
         return contexto
 
     return dependencia
+
+
+def da_equipe(sessao: Annotated[SessaoAtual, Depends(sessao_atual)]) -> SessaoAtual:
+    """Só a marca de equipe, sem a confirmação: usada para pedir e confirmar o acesso."""
+    if not sessao.equipe:
+        raise HTTPException(404, {"code": "nao_encontrado", "message": "Página não encontrada."})
+    return sessao
+
+
+def equipe_confirmada(
+    sessao: Annotated[SessaoAtual, Depends(da_equipe)],
+    agora: Annotated[datetime, Depends(relogio)],
+) -> SessaoAtual:
+    if sessao.painel_ate is None or sessao.painel_ate <= agora:
+        raise HTTPException(
+            403, {"code": "confirmar_acesso", "message": "Confirme que é você pelo link enviado ao seu e-mail."}
+        )
+    return sessao

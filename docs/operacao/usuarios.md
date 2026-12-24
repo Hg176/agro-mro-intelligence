@@ -119,7 +119,8 @@ e-mail "sua conta foi apagada". Os backups somem sozinhos em até 45 dias.
 **O timer precisa estar ligado na VPS** (`systemctl list-timers 'agro-demos*'`). Sem ele, a conta
 fica só bloqueada e nada é apagado.
 
-Desfazer um pedido antes dos 15 dias (a pessoa mudou de ideia e falou com o suporte):
+Desfazer um pedido antes dos 15 dias (a pessoa mudou de ideia e falou com o suporte): pelo painel da equipe, na conta
+do cliente (`painel-admin.md`), ou por comando:
 
 ```bash
 infra/vps/dc run --rm -T --no-deps api python -m app.cli cancelar-exclusao --email voce@exemplo.test

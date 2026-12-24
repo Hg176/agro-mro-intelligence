@@ -54,7 +54,7 @@ VALIDADE = timedelta(minutes=10)
 TEMPO_LIMITE_S = 10
 FOLGA_RELOGIO = timedelta(minutes=2)
 DESTINO_PADRAO = "/app/visao-geral"
-_VOLTA = re.compile(r"^/app/[A-Za-z0-9/_\-.?=&%+]*$")
+_VOLTA = re.compile(r"^/(?:app|admin)/[A-Za-z0-9/_\-.?=&%+]*$")
 
 
 class GoogleRecusado(Exception):
