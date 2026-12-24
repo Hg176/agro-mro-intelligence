@@ -27,10 +27,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import relogio
+from app.api.deps import concluir_login, relogio
 from app.api.sessao import _gravar_cookie
 from app.db.base import get_db
-from app.services import autenticacao as auth
 from app.services import google
 
 router = APIRouter(prefix="/sessao/google", tags=["sessão"])
@@ -85,7 +84,7 @@ def retorno(request: Request, db: Banco, agora: Agora, code: str | None = None, 
     try:
         entrada = google.concluir(db, settings, _cliente(request), state_cookie=request.cookies.get(COOKIE_GOOGLE),
                                   state=state, codigo=None if error else code, agora=agora)
-        auth.rotular_sessao(db, entrada.login.token, request.headers.get("user-agent"))
+        concluir_login(db, request, entrada.login.token, agora=agora)
         db.commit()
     except google.GoogleRecusado as exc:
         db.rollback()

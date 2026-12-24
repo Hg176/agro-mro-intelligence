@@ -35,6 +35,10 @@
     python -m app.cli desmarcar-equipe --email E            (tira o acesso ao painel, na hora)
     python -m app.cli listar-equipe                         (quem abre o painel;
                                                               docs/operacao/painel-admin.md)
+    python -m app.cli consultar-acessos --email E --responsavel "Nome" --motivo "Processo nº..." \\
+        [--de AAAA-MM-DD] [--ate AAAA-MM-DD]                (registros de acesso de uma conta, em CSV; só com
+                                                              ordem judicial; a consulta fica anotada;
+                                                              docs/operacao/registros-acesso.md)
     python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
                                                             (apaga o espaço inteiro, sem volta e sem
                                                               e-mail; ex.: espaços de teste)
@@ -55,7 +59,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TextIO
 
 from sqlalchemy import func, select
@@ -70,7 +74,7 @@ from app.core.permissoes import ESTADOS_PLANO, PAPEIS
 ESTADOS_DA_CLI = tuple(e for e in ESTADOS_PLANO if e != "bloqueado")
 from app.correio import fila
 from app.models import User, Workspace, WorkspaceMember
-from app.services.autenticacao import agora_utc, normalizar_email, revogar_todas_do_usuario
+from app.services.autenticacao import agora_utc, hash_email, normalizar_email, revogar_todas_do_usuario
 
 
 class ErroDoComando(Exception):
@@ -207,7 +211,7 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     agora = agora_utc()
     r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
     x = conta.apagar_contas_excluidas(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
-    from app.services import cobranca, equipe, notificacoes
+    from app.services import cobranca, equipe, notificacoes, registros_acesso
 
     with Session(motor) as s2:
         encerradas = cobranca.encerrar_periodos_pagos(s2, hoje=_hoje_local(agora))
@@ -217,13 +221,17 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
         sino = notificacoes.rotina_diaria(s3, hoje=_hoje_local(agora), agora=agora)
         registros = equipe.apagar_antigos(s3, agora=agora)
         s3.commit()
+    with Session(motor) as s4:
+        acessos = registros_acesso.apagar_antigos(s4, agora=agora)
+        s4.commit()
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s). "
              f"Exclusões pedidas: {x.contas} conta(s) apagada(s), {len(x.espacos)} espaço(s). "
              f"Assinaturas canceladas que passaram a somente leitura: {encerradas}. "
              f"Registros de pagamento com mais de 5 anos apagados: {vencidos}. "
              f"Sino: {sino.vencimentos} aviso(s) de vencimento, {sino.apagadas} aviso(s) antigo(s) apagado(s). "
-             f"Painel: {registros} registro(s) de acesso com mais de 1 ano apagado(s).")
+             f"Painel: {registros} registro(s) de acesso com mais de 1 ano apagado(s). "
+             f"Registros de acesso com mais de 6 meses apagados: {acessos}.")
     if r.falhas or x.falhas:
         raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto
@@ -452,6 +460,33 @@ def limpar_importacoes(db: Session, args: argparse.Namespace, _entrada: TextIO) 
     return "\n".join(linhas)
 
 
+def _dia(valor: str) -> datetime:
+    try:
+        return datetime.strptime(valor, "%Y-%m-%d").replace(tzinfo=UTC)
+    except ValueError:
+        raise argparse.ArgumentTypeError("use AAAA-MM-DD") from None
+
+
+def consultar_acessos(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    """CSV na saída. O main grava o inventário (commit) ANTES de imprimir."""
+    from app.services import registros_acesso
+
+    responsavel, motivo = " ".join(args.responsavel.split()), " ".join(args.motivo.split())
+    if not 2 <= len(responsavel) <= 120 or not 5 <= len(motivo) <= 500:
+        raise ErroDoComando("Diga quem consulta (2 a 120 letras) e o motivo (5 a 500), ex.: o número do processo.")
+    ate = args.ate + timedelta(days=1) if args.ate else None
+    if args.de and ate and args.de >= ate:
+        raise ErroDoComando("O período está invertido: --de vem depois de --ate.")
+    linhas = registros_acesso.consultar(db, email=args.email, responsavel=responsavel, motivo=motivo, de=args.de,
+                                        ate=ate, agora=agora_utc())
+    pedido = hash_email(args.email)
+    saida = ["conta;sessao;email_confere;ip;porta;primeiro_uso_utc;ultimo_uso_utc"]
+    saida += [f"{r.user_ref};{r.session_ref};{'sim' if r.email_hash == pedido else 'nao'};{r.ip};"
+              f"{r.port if r.port is not None else ''};{r.first_at.isoformat()};{r.last_at.isoformat()}"
+              for r in linhas]
+    return "\n".join(saida)
+
+
 def migrar_fotos_r2(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
     """Copia cada foto (completa e miniatura) do disco para o R2, com a MESMA chave.
 
@@ -585,6 +620,13 @@ def _parser() -> argparse.ArgumentParser:
     li.add_argument("--dias", type=int, default=None, help="prazo em dias (padrão: IMPORTACAO_RECUSADOS_DIAS)")
     li.set_defaults(funcao=limpar_importacoes)
 
+    ac = sub.add_parser("consultar-acessos", help="registros de acesso de uma conta (só com ordem judicial)")
+    ac.add_argument("--email", required=True)
+    ac.add_argument("--responsavel", required=True, help="nome de quem está consultando")
+    ac.add_argument("--motivo", required=True, help="ex.: número do processo")
+    ac.add_argument("--de", type=_dia, help="primeiro dia (AAAA-MM-DD, UTC)")
+    ac.add_argument("--ate", type=_dia, help="último dia, incluído (AAAA-MM-DD, UTC)")
+    ac.set_defaults(funcao=consultar_acessos)
     r2 = sub.add_parser("migrar-fotos-r2", help="copia as fotos do disco para o R2 (mesma chave)")
     r2.add_argument("--apagar-do-disco", action="store_true",
                     help="depois de conferir que está no R2, apaga do disco (só com FOTOS_ARMAZENAMENTO=r2)")

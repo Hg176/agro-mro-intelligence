@@ -359,7 +359,7 @@ def test_exportar_so_o_proprio_espaco(app_engine: Engine) -> None:
         assert segunda.status_code == 429 and segunda.json()["detail"]["code"] == "muitos_pedidos"
         assert "daqui a 5 minutos" in segunda.json()["detail"]["message"]
     z = zipfile.ZipFile(io.BytesIO(r.content))
-    assert {"LEIA-ME.txt", "conta.csv", "plano.csv", *exportacao_conta.NA_COPIA} == set(z.namelist())
+    assert {"LEIA-ME.txt", "conta.csv", "plano.csv", "acessos.csv", *exportacao_conta.NA_COPIA} == set(z.namelist())
     materiais = _csv(z, "materiais.csv")
     assert "workspace_id" not in materiais[0]
     assert len(materiais) == 2 and materiais[1][materiais[0].index("code")] == "000123"

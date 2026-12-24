@@ -31,7 +31,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import COOKIE_SESSAO, SessaoAtual, relogio, sessao_atual
+from app.api.deps import COOKIE_SESSAO, SessaoAtual, concluir_login, relogio, sessao_atual
 from app.db.base import get_db
 from app.models import UserSession
 from app.services import autenticacao as auth
@@ -85,7 +85,7 @@ def entrar(corpo: EntrarIn, request: Request, response: Response, db: Banco, ago
     ip = request.client.host if request.client else "desconhecido"
     try:
         login = auth.entrar(db, corpo.email, corpo.senha, ip, manter_conectado=corpo.manter_conectado, agora=agora)
-        auth.rotular_sessao(db, login.token, request.headers.get("user-agent"))
+        concluir_login(db, request, login.token, agora=agora)
         db.commit()
     except auth.Bloqueado as exc:
         db.rollback()

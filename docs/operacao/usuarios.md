@@ -113,7 +113,8 @@ O `limpar-demos` (timer `agro-demos`, 1 vez por dia, ver `cadastro.md`) também 
 exclusão pedida há 15 dias ou mais: os espaços de que a pessoa é dona (com dados, cargas, arquivos
 e fotos), o vínculo com outros espaços e a conta. Fica só o registro mínimo em
 `account_deletions` (sha256 do e-mail, termos aceitos e datas), por 5 anos, e as faturas pagas ou
-estornadas em `payment_records` (sem nome nem e-mail; `cobranca-asaas.md`), também por 5 anos. A pessoa recebe o
+estornadas em `payment_records` (sem nome nem e-mail; `cobranca-asaas.md`), também por 5 anos. Os
+registros de acesso ficam até completar 6 meses (`registros-acesso.md`). A pessoa recebe o
 e-mail "sua conta foi apagada". Os backups somem sozinhos em até 45 dias.
 
 **O timer precisa estar ligado na VPS** (`systemctl list-timers 'agro-demos*'`). Sem ele, a conta
@@ -140,6 +141,7 @@ infra/vps/dc run --rm -T --no-deps api python -m app.cli cancelar-exclusao --ema
 - Bloqueio: 5 senhas erradas do mesmo e-mail em 15 min bloqueiam o e-mail por 15 min; 30 falhas
   do mesmo IP em 15 min bloqueiam o IP. Para liberar antes do prazo (só em desenvolvimento), apague
   as tentativas: `DELETE FROM login_attempts;` como `agro_owner`.
+- Registros de acesso (IP, porta, data e hora de uso) guardados por 6 meses: `registros-acesso.md`.
 - Tirar alguém de um espaço (`DELETE FROM workspace_members ...`) vale na próxima requisição.
 
 ## Atrás do Nginx (produção, ainda não configurado)

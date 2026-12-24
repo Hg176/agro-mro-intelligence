@@ -26,11 +26,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import relogio
+from app.api.deps import concluir_login, relogio
 from app.api.sessao import _espacos, _gravar_cookie
 from app.core import senhas
 from app.db.base import get_db
-from app.services import autenticacao as auth
 from app.services import cadastro
 from app.services.autenticacao import hash_email
 
@@ -113,7 +112,7 @@ def confirmar(corpo: TokenIn, request: Request, response: Response, db: Banco, a
     _exigir_ligado(request)
     try:
         login = cadastro.confirmar(db, corpo.token, agora=agora)
-        auth.rotular_sessao(db, login.token, request.headers.get("user-agent"))
+        concluir_login(db, request, login.token, agora=agora)
         db.commit()
     except cadastro.LinkInvalido:
         db.rollback()
