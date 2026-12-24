@@ -25,7 +25,7 @@ import uuid
 from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -33,7 +33,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.importacao import campos as C
-from app.importacao import leitor
+from app.importacao import leitor, leitura_isolada
 from app.importacao.normalizar import LinhaNormalizada, normalizar, texto_exibicao
 from app.models import (
     ImportColumnMapping,
@@ -252,8 +252,9 @@ def planilha_do_arquivo(disco: Armazenamento, arq: ImportFile) -> leitor.Planilh
         raise ErroImportacao(409, "arquivo_indisponivel",
                              "O arquivo guardado não confere com o recebido. Envie a planilha de novo.")
     try:
-        planilha = leitor.ler(arq.storage_key, dados)
-    except leitor.LeituraRecusada as exc:  # pragma: no cover - já foi lido no envio
+        planilha = leitura_isolada.ler(arq.storage_key, dados)
+    except leitor.LeituraRecusada as exc:
+        # Já foi lido no envio; aqui só recusa se o teto da leitura isolada mudou ou estourou.
         raise ErroImportacao(409, "arquivo_recusado", exc.motivo) from None
     CACHE.guardar(chave, planilha)
     return planilha
@@ -275,7 +276,7 @@ def receber(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, 
             raise ErroImportacao(409, "cota_cheia", exc.mensagem) from None
     original = nome_original(nome)
     try:
-        planilha: leitor.Planilha | None = leitor.ler(original, dados)
+        planilha: leitor.Planilha | None = leitura_isolada.ler(original, dados)
         motivo = None
     except leitor.ArquivoGrande:
         registrar_recusa(workspace_id, user_id, "arquivo_grande")
@@ -311,6 +312,34 @@ def receber(db: Session, disco: Armazenamento, workspace_id: int, user_id: int, 
     CACHE.guardar((workspace_id, public_id, sha), planilha)
     return {"arquivo_id": public_id, "nome": original, "tamanho_bytes": len(dados),
             "linhas": len(planilha.linhas), "abas": planilha.abas}
+
+
+def limpar_recusados(db: Session, disco: Armazenamento, dias: int, *, apagar: bool,
+                     quando: datetime | None = None) -> list[dict[str, Any]]:
+    """Arquivos recusados na leitura há mais de ``dias``: lista ou apaga (arquivo + registro).
+
+    Etapa 3 da segurança da importação (24/12/2026). Arquivo recusado nunca vira carga (não tem
+    recibo, correção nem mapeamento), então apagar o registro não perde histórico; ele só ocupava
+    disco, backup e cota do espaço. Apaga o arquivo antes do registro: se o registro falhar, sobra
+    um registro sem arquivo, inofensivo (recusado nunca é relido). Um por vez, cada um no seu commit.
+    Devolve id público, espaço, tamanho e data (nunca o nome do arquivo).
+    """
+    if dias <= 0:
+        return []
+    limite = (quando or agora()) - timedelta(days=dias)
+    velhos = db.scalars(select(ImportFile).where(ImportFile.estado == "recusado", ImportFile.created_at < limite)
+                        .order_by(ImportFile.id)).all()
+    saida = [{"arquivo_id": a.public_id, "workspace_id": a.workspace_id, "tamanho_bytes": a.size_bytes,
+              "enviado_em": iso_utc(a.created_at)} for a in velhos]
+    if not apagar:
+        db.rollback()
+        return saida
+    for arq in velhos:
+        disco.apagar(arq.storage_key)
+        db.delete(arq)
+        db.commit()
+        LOG.info("arquivo recusado apagado", extra={"arquivo_id": arq.public_id, "estado": "recusado_apagado"})
+    return saida
 
 
 def carga_confirmada(db: Session, arq: ImportFile) -> str | None:

@@ -40,6 +40,27 @@ pior caso para em ~35 s e ~300 MB (medido em 09/12/2026). A `dimension` declarad
 .xlsx é ignorada (não cria células vazias). Testes: `backend/tests/importacao/test_leitor_arquivo_malicioso.py`.
 O cache de planilhas lidas também tem teto de 5 milhões de células somadas (sai a mais antiga).
 
+### Leitura num processo separado (24/12/2026)
+
+A planilha (no envio, e quando a prévia relê o arquivo do disco) é lida num **processo filho**
+(`python -m app.importacao.leitura_filho`, código em `app/importacao/leitura_isolada.py`), não na
+API. Se a leitura estourar, morre só o filho; a API e as outras pessoas seguem normais.
+
+| Teto do filho | Padrão (`.env`) | O que acontece acima |
+|---|---|---|
+| Memória (RLIMIT_AS) | `LEITURA_MEMORIA_MB=768` | recusado: "grande demais depois de aberta" (arquivo guardado como recusado) |
+| Tempo | `LEITURA_TEMPO_SEGUNDOS=100` (o Nginx desiste em 120) | filho morto; recusado: "demorou demais para abrir" |
+
+- Medido em 24/12/2026 no container de desenvolvimento: uma planilha legítima de 160 mil linhas ×
+  25 colunas (14 MB, perto do limite de 15 MB) leva ~50 s e usa ~600 MB para abrir. Por isso o
+  teto é 768 MB, e o `mem_limit` da API subiu de 1 GB para 1,5 GB: API + cache de planilhas lidas
+  + filho precisam caber juntos.
+- A API só monta a planilha depois que o filho saiu: os dois picos de memória não se somam.
+- O filho recebe só `PATH` e idioma no ambiente (nenhuma senha) e nunca é repetido sozinho.
+- `LEITURA_ISOLADA=false`, ou fora do Linux (PC com Windows), lê na própria API como antes.
+- Log: `agro_mro.importacao` com `estado` = `tempo_esgotado`, `memoria` ou `morto` (sem conteúdo).
+- Testes: `backend/tests/importacao/test_leitura_isolada.py`.
+
 ### Freios contra abuso (10/12/2026)
 
 | Freio | Valor | Resposta |
@@ -74,8 +95,21 @@ Para medir de novo, use `tools/sintetico/medir_importacao.py`.
 cliente, com dado real**: mesmo cuidado das fotos e do dump do banco.
 - Entram no backup de `UPLOAD_DIR`.
 - Nunca vão para issue, log, print ou teste.
-- Não há exclusão automática. A retenção segue a regra de "preservar até revisão explícita"
-  (CONTEXTO §9.5).
+- Não há exclusão automática de planilha lida ou confirmada. A retenção segue a regra de
+  "preservar até revisão explícita" (CONTEXTO §9.5); na demonstração o original é apagado depois
+  da carga.
+- **Planilhas recusadas na leitura** (24/12/2026): o comando `limpar-importacoes` apaga o arquivo
+  e o registro das recusadas há mais de `IMPORTACAO_RECUSADOS_DIAS` dias. Recusada nunca vira
+  carga (sem recibo, correção ou mapeamento), então nada do histórico se perde; ela só ocupa
+  disco, backup e cota do espaço. **Padrão 0 = desligado**, até a decisão do prazo (sugestão:
+  30 dias). Sem `--apagar`, só lista:
+
+  ```bash
+  infra/vps/dc run --rm -T --no-deps api python -m app.cli limpar-importacoes --dias 30
+  infra/vps/dc run --rm -T --no-deps api python -m app.cli limpar-importacoes --dias 30 --apagar
+  ```
+
+  Testes: `backend/tests/test_importacao_limpeza.py`.
 - Os logs (`agro_mro.importacao`) só levam `arquivo_id`, `carga_id`, `dataset`, número de linhas
   e estado. Nunca conteúdo de célula, nome de material ou nome do arquivo.
 

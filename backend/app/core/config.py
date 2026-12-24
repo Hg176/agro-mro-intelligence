@@ -18,6 +18,9 @@ Duas classes, uma por processo, para cada um receber só a credencial de que pre
   R2_FOTOS_CHAVE_ID e R2_FOTOS_CHAVE_SECRETA (token só deste bucket; não é o do backup).
   Academia (23/12/2026): BUNNY_STREAM_BIBLIOTECA + BUNNY_STREAM_CHAVE_TOKEN (os dois ou nenhum).
   Sem eles, todas as aulas aparecem como "em breve".
+  Importação (24/12/2026): LEITURA_ISOLADA (padrão true), LEITURA_MEMORIA_MB (768) e
+  LEITURA_TEMPO_SEGUNDOS (100), tetos da leitura da planilha num processo separado;
+  IMPORTACAO_RECUSADOS_DIAS (0 = desligado), prazo para apagar arquivos recusados.
   Painel da equipe (24/12/2026): ESTADO_DIR (pasta com a anotação do último backup; opcional).
 - ``EmailWorkerSettings`` (worker da fila de e-mail, ``python -m app.email.worker``):
   DATABASE_URL, APP_URL_PUBLICA, EMAIL_MODO (smtp | console; console é recusado em prod),
@@ -149,6 +152,14 @@ class AppSettings(_Base):
     # Cota por espaço: fotos + planilhas guardadas (app/services/cota.py).
     COTA_ESPACO_GB: int = Field(default=10, ge=1, le=1000)
     COTA_DEMONSTRACAO_MB: int = Field(default=500, ge=10, le=100_000)
+    # Leitura da planilha num processo separado (app/importacao/leitura_isolada.py): teto de
+    # memória do processo de leitura (MB) e de tempo (s). False = lê na própria API (só PC).
+    LEITURA_ISOLADA: bool = True
+    LEITURA_MEMORIA_MB: int = Field(default=768, ge=128, le=4096)
+    LEITURA_TEMPO_SEGUNDOS: int = Field(default=100, ge=5, le=600)
+    # Arquivos de importação recusados na leitura são apagados (arquivo e registro) depois de N
+    # dias pelo comando limpar-importacoes. 0 = nunca apaga (padrão até a decisão de retenção).
+    IMPORTACAO_RECUSADOS_DIAS: int = Field(default=0, ge=0, le=3650)
     # Onde ficam as fotos: disco (UPLOAD_DIR) ou r2 (bucket privado, link assinado).
     FOTOS_ARMAZENAMENTO: Literal["disco", "r2"] = "disco"
     R2_FOTOS_CONTA: str | None = None

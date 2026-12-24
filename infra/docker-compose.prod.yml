@@ -99,6 +99,11 @@ services:
       # R2_FOTOS_* é só do bucket das fotos (leitura e escrita); não é o token do backup.
       COTA_ESPACO_GB: ${COTA_ESPACO_GB:-10}
       COTA_DEMONSTRACAO_MB: ${COTA_DEMONSTRACAO_MB:-500}
+      # Importação (docs/operacao/importacao.md §2): a planilha é lida num processo filho com teto
+      # de memória e de tempo; recusados apagados depois de N dias (0 = desligado).
+      LEITURA_MEMORIA_MB: ${LEITURA_MEMORIA_MB:-768}
+      LEITURA_TEMPO_SEGUNDOS: ${LEITURA_TEMPO_SEGUNDOS:-100}
+      IMPORTACAO_RECUSADOS_DIAS: ${IMPORTACAO_RECUSADOS_DIAS:-0}
       FOTOS_ARMAZENAMENTO: ${FOTOS_ARMAZENAMENTO:-disco}
       R2_FOTOS_CONTA: ${R2_FOTOS_CONTA:-}
       R2_FOTOS_BUCKET: ${R2_FOTOS_BUCKET:-agro-mro-fotos}
@@ -128,7 +133,9 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    mem_limit: 1g
+    # 1,5 GB (era 1 GB até 24/12/2026): a API + o cache de planilhas lidas (até 5 milhões de
+    # células) + o processo filho da leitura (teto LEITURA_MEMORIA_MB) precisam caber juntos.
+    mem_limit: 1536m
     pids_limit: 256
     networks: [agro]
     logging: *logging
