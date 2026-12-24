@@ -241,7 +241,8 @@ def test_todo_tipo_de_email_tem_modelo() -> None:
     from app.models.conta import TIPOS_EMAIL
 
     dados = {"nome": "Ana", "token": "t", "minutos": 30, "horas": 24, "quando": "2026-12-10T14:00:00+00:00",
-             "apagar_em": "2026-12-25T14:00:00+00:00", "espaco": "E", "novo_mascarado": "a•••@x.test"}
+             "apagar_em": "2026-12-25T14:00:00+00:00", "espaco": "E", "novo_mascarado": "a•••@x.test",
+             "chamado": 7, "assunto": "Outro assunto", "novo": True, "titulo": "T", "texto": "R"}
     for tipo in TIPOS_EMAIL:
         c = montar(tipo, dados, url_publica=URL_PUBLICA, fuso="America/Cuiaba")
         assert c.assunto

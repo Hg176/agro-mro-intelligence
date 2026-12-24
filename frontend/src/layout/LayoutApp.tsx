@@ -13,9 +13,9 @@ export const ID_CONTEUDO = "conteudo";
 
 /**
  * Conta bloqueada (estorno ou contestação no cartão): o backend responde 403 em tudo que não é
- * sessão, plano e conta. A casca leva direto para Seu plano, onde está o motivo e o contato.
+ * sessão, plano, conta e suporte. A casca leva direto para Seu plano, onde está o motivo e o contato.
  */
-const LIVRES_NO_BLOQUEIO = ["/app/plano", "/app/conta"];
+const LIVRES_NO_BLOQUEIO = ["/app/plano", "/app/conta", "/app/suporte"];
 
 /** Pular para o conteúdo: primeiro elemento focável da página. */
 export function PularParaConteudo() {

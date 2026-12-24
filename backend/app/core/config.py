@@ -139,6 +139,8 @@ class AppSettings(_Base):
     # Conta (opcionais). Sem APP_URL_PUBLICA não há link de e-mail nem retorno do Google.
     APP_URL_PUBLICA: str | None = None
     EMAIL_ATIVO: bool = False
+    # Quem recebe o aviso de chamado novo (app/services/suporte.py). Vazia = sem aviso por e-mail.
+    SUPORTE_EMAIL: str | None = None
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_CLIENT_SECRET: SecretStr | None = None
     CADASTRO_ABERTO: bool = False
@@ -177,6 +179,15 @@ class AppSettings(_Base):
     @classmethod
     def valida_url_publica(cls, value: str | None) -> str | None:
         return _check_url_publica(value)
+
+    @field_validator("SUPORTE_EMAIL")
+    @classmethod
+    def valida_suporte_email(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not re.fullmatch(r"[^@\s<>,;]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", value.strip()):
+            raise ValueError("use um endereço só, sem nome (ex.: suporte@dominio.com)")
+        return value.strip()
 
     @field_validator("GOOGLE_CLIENT_ID")
     @classmethod
@@ -274,6 +285,10 @@ class AppSettings(_Base):
 
     def recuperar_senha_ativa(self) -> bool:
         return self.EMAIL_ATIVO and self.APP_URL_PUBLICA is not None
+
+    def email_da_equipe(self) -> str | None:
+        """Endereço que recebe os avisos do suporte; None com o e-mail desligado."""
+        return self.SUPORTE_EMAIL if self.EMAIL_ATIVO else None
 
     def google_ativo(self) -> bool:
         return self.GOOGLE_CLIENT_ID is not None and self.APP_URL_PUBLICA is not None

@@ -1,6 +1,7 @@
 """Notificações do sino (migração 0019). Escopo escolhido pelo Hugo em 23/12/2026: só no app, sem e-mail.
 
-- ``notifications``: o aviso de UMA pessoa dentro de UM espaço (casos de controle, plano). A
+- ``notifications``: o aviso de UMA pessoa dentro de UM espaço (casos de controle, plano,
+  resposta do suporte desde a 0020). A
   ``key`` impede o mesmo aviso duas vezes (webhook repetido, recálculo da mesma versão).
 - ``alert_states``: as posições (material_id) que estavam em cada alerta no último cálculo do
   espaço. O próximo cálculo compara com isto para saber quais posições ENTRARAM no alerta.
@@ -22,7 +23,7 @@ from app.db.base import Base
 from app.db.mixins import WorkspaceScoped
 from app.db.types import DataHoraUTC
 
-TIPOS_NOTIFICACAO = ("casos", "plano")
+TIPOS_NOTIFICACAO = ("casos", "plano", "suporte")
 TAMANHO_TITULO = 120
 TAMANHO_TEXTO = 1000
 
@@ -30,7 +31,7 @@ TAMANHO_TEXTO = 1000
 class Notification(WorkspaceScoped, Base):
     __tablename__ = "notifications"
     __table_args__ = (
-        CheckConstraint("kind IN ('casos', 'plano')", name="tipo_valido"),
+        CheckConstraint("kind IN ('casos', 'plano', 'suporte')", name="tipo_valido"),
         UniqueConstraint("workspace_id", "user_id", "key"),
         Index("ix_notifications_workspace_id_user_id_created_at", "workspace_id", "user_id", "created_at"),
     )

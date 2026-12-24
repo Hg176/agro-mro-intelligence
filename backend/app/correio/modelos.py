@@ -67,6 +67,9 @@ RODAPE = ("Você recebeu este e-mail porque tem uma conta no Agro MRO Intelligen
 RODAPE_CADASTRO = ("Você recebeu este e-mail porque ele foi usado no Agro MRO Intelligence. "
                    "Não responda: esta caixa não é lida.")
 
+RODAPE_SUPORTE = ("Você recebeu este e-mail porque abriu um chamado no Agro MRO Intelligence. "
+                  "Não responda por aqui: esta caixa não é lida. Para continuar, abra a conversa.")
+
 
 def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> Conteudo:
     nome = _primeiro_nome(str(dados.get("nome", "")))
@@ -278,5 +281,32 @@ def montar(tipo: str, dados: dict[str, Any], *, url_publica: str, fuso: str) -> 
             "dados. As cópias de segurança somem em até 45 dias.",
         ], None, RODAPE_CADASTRO)
         return Conteudo("Sua conta do Agro MRO foi apagada", texto, corpo)
+
+    if tipo == "suporte_equipe":
+        numero = int(dados["chamado"])
+        assunto = str(dados["assunto"])
+        titulo = f"Chamado {numero} aberto" if dados["novo"] else f"Mensagem nova no chamado {numero}"
+        rodape = "Aviso interno da equipe Agro MRO. Não responda: esta caixa não é lida."
+        ler = f"python -m app.cli ver-chamado --id {numero}"
+        texto = (f"{titulo}. Assunto: {assunto}.\n\n"
+                 f"Para ler e responder, na VPS: {ler} (docs/operacao/suporte.md).\n\n{rodape}\n")
+        corpo = _html(titulo, [
+            f"Assunto: <strong>{html.escape(assunto)}</strong>.",
+            f"Para ler e responder, na VPS: <code>{html.escape(ler)}</code> (docs/operacao/suporte.md).",
+        ], None, rodape)
+        return Conteudo(f"[Suporte] {titulo}", texto, corpo)
+
+    if tipo == "suporte_resposta":
+        link = f"{url_publica}/app/suporte?chamado={int(dados['chamado'])}"
+        chamado, resposta = str(dados["titulo"]), str(dados["texto"])
+        titulo = "Respondemos seu chamado"
+        texto = (f"Olá, {nome}.\n\nSobre o chamado \"{chamado}\":\n\n{resposta}\n\n"
+                 f"Para continuar a conversa: {link}\n\n{RODAPE_SUPORTE}\n")
+        corpo = _html(titulo, [
+            f"Olá, {nome_html}.",
+            f"Sobre o chamado <strong>{html.escape(chamado)}</strong>:",
+            html.escape(resposta).replace("\n", "<br>"),
+        ], ("Abrir a conversa", link), RODAPE_SUPORTE)
+        return Conteudo(f"Suporte Agro MRO: resposta do chamado {int(dados['chamado'])}", texto, corpo)
 
     raise ValueError(f"tipo de e-mail desconhecido: {tipo}")

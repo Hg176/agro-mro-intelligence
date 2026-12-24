@@ -25,6 +25,11 @@
                                                               pessoas, por 180 dias)
     python -m app.cli listar-novidades                      (as publicadas, com o id)
     python -m app.cli remover-novidade --id N               (tira do sino de todos)
+    python -m app.cli listar-chamados [--todos]             (suporte: os que esperam resposta, com o id)
+    python -m app.cli ver-chamado --id N                    (a conversa inteira)
+    python -m app.cli responder-chamado --id N --texto "T"  (ou --texto-stdin; avisa a pessoa no sino e
+                                                              por e-mail; docs/operacao/suporte.md)
+    python -m app.cli resolver-chamado --id N               (fecha sem escrever)
     python -m app.cli apagar-espaco --workspace-id N --confirmar-nome "Nome exato"
                                                             (apaga o espaço inteiro, sem volta e sem
                                                               e-mail; ex.: espaços de teste)
@@ -297,6 +302,58 @@ def remover_novidade(db: Session, args: argparse.Namespace, _entrada: TextIO) ->
     return f"Novidade {n.id} removida do sino: {n.title}"
 
 
+def _limpo(texto: str) -> str:
+    """Texto escrito por cliente, sem caractere de controle: não pode mexer no terminal de quem lê."""
+    return "".join(c if c == "\n" or c.isprintable() else "?" for c in texto)
+
+
+def listar_chamados(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import suporte
+
+    lista = suporte.listar_da_equipe(db, todos=args.todos)
+    if not lista:
+        return "Nenhum chamado." if args.todos else "Nenhum chamado esperando resposta."
+    return "\n".join(f"{t.id}  {t.updated_at:%Y-%m-%d %H:%M} UTC  {t.status}  [{suporte.ROTULOS[t.topic]}]  "
+                     f"{_limpo(t.title)}  ({_limpo(u.name)})" for t, u in lista)
+
+
+def ver_chamado(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import suporte
+
+    try:
+        t, pessoa, mensagens = suporte.ler_da_equipe(db, args.id)
+    except suporte.NaoEncontrado:
+        raise ErroDoComando(f"Chamado {args.id} não encontrado.") from None
+    partes = [f"Chamado {t.id} ({t.status})  [{suporte.ROTULOS[t.topic]}]  {_limpo(t.title)}",
+              f"{_limpo(pessoa.name)} <{_limpo(pessoa.email)}>, espaço {t.workspace_id}"]
+    partes += [f"\n--- {m.author}, {m.created_at:%Y-%m-%d %H:%M} UTC ---\n{_limpo(m.body)}" for m in mensagens]
+    return "\n".join(partes)
+
+
+def responder_chamado(db: Session, args: argparse.Namespace, entrada: TextIO) -> str:
+    from app.services import suporte
+
+    por_email = _settings().EMAIL_ATIVO
+    try:
+        t = suporte.responder(db, args.id, texto=entrada.read() if args.texto_stdin else args.texto,
+                              por_email=por_email, agora=agora_utc())
+    except suporte.NaoEncontrado:
+        raise ErroDoComando(f"Chamado {args.id} não encontrado.") from None
+    except suporte.EntradaInvalida as exc:
+        raise ErroDoComando(f"{exc} Nada foi enviado.") from None
+    return f"Resposta gravada no chamado {t.id}. Aviso: sino" + (" e e-mail." if por_email else " (e-mail desligado).")
+
+
+def resolver_chamado(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    from app.services import suporte
+
+    try:
+        t = suporte.resolver_pela_equipe(db, args.id, agora=agora_utc())
+    except suporte.NaoEncontrado:
+        raise ErroDoComando(f"Chamado {args.id} não encontrado.") from None
+    return f"Chamado {t.id} resolvido."
+
+
 def _settings():  # noqa: ANN202
     from app.core.config import ConfigError, load_settings
 
@@ -493,6 +550,25 @@ def _parser() -> argparse.ArgumentParser:
     rn = sub.add_parser("remover-novidade", help="tira uma novidade do sino de todos")
     rn.add_argument("--id", type=int, required=True)
     rn.set_defaults(funcao=remover_novidade)
+
+    lc = sub.add_parser("listar-chamados", help="chamados de suporte esperando resposta")
+    lc.add_argument("--todos", action="store_true", help="os 100 mais recentes, em qualquer estado")
+    lc.set_defaults(funcao=listar_chamados)
+
+    vc = sub.add_parser("ver-chamado", help="mostra a conversa de um chamado")
+    vc.add_argument("--id", type=int, required=True)
+    vc.set_defaults(funcao=ver_chamado)
+
+    rc = sub.add_parser("responder-chamado", help="responde um chamado e avisa a pessoa")
+    rc.add_argument("--id", type=int, required=True)
+    origem = rc.add_mutually_exclusive_group(required=True)
+    origem.add_argument("--texto", help="até 4000 caracteres")
+    origem.add_argument("--texto-stdin", action="store_true", help="lê a resposta da entrada (várias linhas)")
+    rc.set_defaults(funcao=responder_chamado)
+
+    fc = sub.add_parser("resolver-chamado", help="marca um chamado como resolvido")
+    fc.add_argument("--id", type=int, required=True)
+    fc.set_defaults(funcao=resolver_chamado)
     return p
 
 

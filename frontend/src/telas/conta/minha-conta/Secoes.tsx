@@ -104,7 +104,11 @@ export function BlocoEmail({ conta }: { conta: DadosConta }) {
 
       {!conta.troca_email_disponivel && (
         <p className="m-0 text-corpo-s text-tinta-500">
-          Para trocar o e-mail de acesso, fale com o suporte.
+          Para trocar o e-mail de acesso,{" "}
+          <Link to="/app/suporte" className="font-semibold text-verde-700">
+            fale com o suporte
+          </Link>
+          .
         </p>
       )}
 

@@ -24,6 +24,7 @@ import { assinarPlano, cancelarAssinatura, obterPlano } from "@/api/plano";
 import { obterRegras } from "@/api/regras";
 import { obterSaudeDados } from "@/api/saudeDados";
 import { obterOpcoesEntrar, obterSessao } from "@/api/sessao";
+import { obterChamado, obterSuporte } from "@/api/suporte";
 import type { Decimal, FiltroPlanejamento, NovoMaterial, OpcoesAnalise } from "@/api/tipos";
 import { calculando, obterVisaoGeral } from "@/api/visaoGeral";
 
@@ -345,5 +346,20 @@ export function useArmazenamento() {
     queryKey: chaves.armazenamento,
     queryFn: ({ signal }) => obterArmazenamento(signal),
     staleTime: 60_000,
+  });
+}
+
+/** Chamados da pessoa e os assuntos do formulário. */
+export function useSuporte() {
+  return useQuery({ queryKey: chaves.suporte, queryFn: ({ signal }) => obterSuporte(signal) });
+}
+
+/** Uma conversa. Confere de minuto em minuto: a resposta da equipe chega sem a tela pedir. */
+export function useChamado(id: string) {
+  return useQuery({
+    queryKey: chaves.chamado(id),
+    queryFn: ({ signal }) => obterChamado(id, signal),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 }

@@ -88,6 +88,8 @@ services:
       # A API NÃO recebe a senha do SMTP (só o serviço "email").
       APP_URL_PUBLICA: ${APP_URL_PUBLICA:-}
       EMAIL_ATIVO: ${EMAIL_ATIVO:-false}
+      # Quem recebe o aviso de chamado de suporte (docs/operacao/suporte.md). Vazia = sem aviso.
+      SUPORTE_EMAIL: ${SUPORTE_EMAIL:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       CADASTRO_ABERTO: ${CADASTRO_ABERTO:-false}

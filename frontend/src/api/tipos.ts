@@ -1642,8 +1642,8 @@ export type Academia = {
 /** Endereço do player já assinado pelo backend. Vale por pouco tempo: nunca guardar. */
 export type VideoAula = { url: string; expira_em: DataHoraIso };
 
-/** Origem do aviso do sino: alerta de Casos de controle, plano (fatura, vencimento) ou novidade do Agro MRO. */
-export type TipoNotificacao = "casos" | "plano" | "novidade";
+/** Origem do aviso do sino: alerta de Casos de controle, plano (fatura, vencimento), resposta do suporte ou novidade do Agro MRO. */
+export type TipoNotificacao = "casos" | "plano" | "suporte" | "novidade";
 
 export type Notificacao = {
   /** "a12" (aviso da pessoa) ou "n3" (novidade): é o que vai em POST /notificacoes/{id}/lida. */
@@ -1667,3 +1667,42 @@ export type PreferenciasNotificacao = {
   /** Alertas de Casos de controle que avisam no sino (ligado é o padrão). */
   casos: { codigo: string; nome: string; ligado: boolean }[];
 };
+
+/* ------------------------------------------------------------------------------------------
+ * Suporte (backend/app/api/suporte.py)
+ * ---------------------------------------------------------------------------------------- */
+
+export type AssuntoChamado =
+  "importacao" | "calculo" | "cobranca" | "acesso" | "sugestao" | "outro";
+
+/** aberto = com a equipe; respondido = a equipe respondeu; resolvido = encerrado (escrever reabre). */
+export type EstadoChamado = "aberto" | "respondido" | "resolvido";
+
+export type ResumoChamado = {
+  id: number;
+  assunto: AssuntoChamado;
+  assunto_rotulo: string;
+  titulo: string;
+  estado: EstadoChamado;
+  criado_em: DataHoraIso;
+  atualizado_em: DataHoraIso;
+};
+
+export type MensagemChamado = {
+  id: number;
+  autor: "cliente" | "equipe";
+  texto: string;
+  criada_em: DataHoraIso;
+};
+
+export type Chamado = ResumoChamado & { mensagens: MensagemChamado[] };
+
+export type Suporte = {
+  /** Os 50 mais recentes, só os da própria pessoa. */
+  chamados: ResumoChamado[];
+  abertos: number;
+  respondidos: number;
+  assuntos: { codigo: AssuntoChamado; rotulo: string }[];
+};
+
+export type NovoChamado = { assunto: AssuntoChamado; titulo: string; mensagem: string };

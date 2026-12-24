@@ -14,6 +14,7 @@
  */
 import { Check, CreditCard, LockKeyhole, Mail, Minus, ShieldAlert } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { ApiErro } from "@/api/cliente";
 import { useAssinarPlano, useCancelarAssinatura, usePlano } from "@/api/hooks";
@@ -357,7 +358,11 @@ function AvisoBloqueado() {
         </h2>
         <p className="mt-1 text-corpo-m text-tinta-900">
           Um pagamento foi estornado ou contestado no cartão. Seus dados estão guardados. Para
-          liberar o acesso, fale com a gente em{" "}
+          liberar o acesso,{" "}
+          <Link to="/app/suporte" className="font-semibold text-verde-700">
+            abra um chamado no Suporte
+          </Link>{" "}
+          ou fale com a gente em{" "}
           <a
             href={`mailto:${EMAIL_COMERCIAL}?subject=${encodeURIComponent("Acesso bloqueado")}`}
             className="font-semibold text-verde-700"

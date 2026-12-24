@@ -1,6 +1,6 @@
 # Notificações (sino): o que avisa e como publicar novidades
 
-Desde 23/12/2026. Só dentro do sistema, no sino da barra de cima (no celular, na barra verde). **Sem e-mail** por enquanto (decisão do Hugo, 23/12/2026).
+Desde 23/12/2026. Só dentro do sistema, no sino da barra de cima (no celular, na barra verde). **Sem e-mail** por enquanto (decisão do Hugo, 23/12/2026); a única exceção é a resposta do suporte, desde 24/12/2026.
 
 ## O que a pessoa recebe
 
@@ -10,6 +10,7 @@ Desde 23/12/2026. Só dentro do sistema, no sino da barra de cima (no celular, n
 | Fatura vencida | donos | webhook do Asaas (`PAYMENT_OVERDUE`) |
 | Pagamento confirmado | donos | webhook do Asaas (fatura paga) |
 | "Sua assinatura vence em 5 dias" / "vence amanhã" | donos | rotina diária, 5 dias e 1 dia antes do vencimento (assinatura ativa, já paga uma vez, sem fatura vencida) |
+| "A equipe respondeu seu chamado" | quem abriu o chamado | quando a equipe responde (`docs/operacao/suporte.md`); este também vai por e-mail |
 | Novidade do Agro MRO | todas as pessoas, em qualquer espaço | quando a equipe publica (comando abaixo); fica 180 dias |
 
 Regras:
@@ -51,7 +52,7 @@ infra/vps/dc run --rm -T --no-deps api python -m app.cli remover-novidade --id 3
 
 | Tabela | O que guarda |
 |---|---|
-| `notifications` | aviso de uma pessoa num espaço (tipo `casos` ou `plano`), lido ou não |
+| `notifications` | aviso de uma pessoa num espaço (tipo `casos`, `plano` ou, desde a migração 0020, `suporte`), lido ou não |
 | `alert_states` | posições em cada alerta no último cálculo do espaço |
 | `notification_preferences` | alerta desligado por pessoa (sem linha = ligado) |
 | `news`, `news_reads` | novidades e quem já leu (globais, fora do escopo de espaço) |

@@ -25,6 +25,7 @@ const TELAS: Record<string, ComponentType> = {
   "/app/nivel-servico": lazy(() => import("@/telas/nivel-servico/TelaNivelServico")),
   "/app/academia": lazy(() => import("@/telas/academia/TelaAcademia")),
   "/app/casos-controle": lazy(() => import("@/telas/casos-controle/TelaCasosControle")),
+  "/app/suporte": lazy(() => import("@/telas/suporte/TelaSuporte")),
 };
 
 /** Enquanto o código da tela chega: o mesmo skeleton de cabeçalho das telas. */
