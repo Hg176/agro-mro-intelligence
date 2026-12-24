@@ -25,6 +25,20 @@ function listar(dir) {
   });
 }
 
+/** Tira o hash que o Vite põe no nome (assets/Nome-AbC12_x-.js -> assets/Nome.js). */
+export function semHash(rel) {
+  return rel.replace(/-[A-Za-z0-9_-]{8}(\.[a-z0-9]+)$/, "$1");
+}
+
+/** Tira do texto as citações aos arquivos do build (o hash delas pode conter "msw"). */
+export function semNomesDeAssets(conteudo, nomes) {
+  let limpo = conteudo;
+  for (const nome of nomes) {
+    if (nome !== semHash(nome)) limpo = limpo.split(nome).join("");
+  }
+  return limpo;
+}
+
 /**
  * Verifica a pasta do build e devolve a lista de problemas (vazia = ok).
  * @param {string} pasta caminho absoluto da pasta do build
@@ -38,6 +52,7 @@ export function verificarDist(pasta) {
   if (arquivos.length === 0) {
     return [`pasta do build vazia: ${pasta}`];
   }
+  const nomesDoBuild = arquivos.map((a) => a.split(sep).at(-1));
   const problemas = [];
   for (const arquivo of arquivos) {
     const rel = relative(pasta, arquivo).split(sep).join("/");
@@ -45,12 +60,14 @@ export function verificarDist(pasta) {
       problemas.push(`${rel}: o worker do MSW não pode estar no build`);
       continue;
     }
-    const nomeProibido = PROIBIDOS.find((p) => rel.includes(p));
+    const nomeProibido = PROIBIDOS.find((p) => semHash(rel).includes(p));
     if (nomeProibido) {
       problemas.push(`${rel}: nome contém "${nomeProibido}"`);
       continue;
     }
-    const conteudo = readFileSync(arquivo).toString("latin1");
+    // Sem os nomes de arquivo do próprio build citados no código (import("./X-<hash>.js")): o
+    // hash é sorteado e pode conter "msw" por acaso (24/12/2026: RotasPainel-As4vgmsw.js).
+    const conteudo = semNomesDeAssets(readFileSync(arquivo).toString("latin1"), nomesDoBuild);
     const achado = PROIBIDOS.find((p) => conteudo.includes(p));
     if (achado) {
       problemas.push(`${rel}: conteúdo contém "${achado}"`);
