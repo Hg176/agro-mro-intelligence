@@ -1,7 +1,7 @@
 """Uso do sistema: o que é contado e a tela Uso do painel da equipe (migração 0023).
 
-Feito em casa, sem Google Analytics, sem cookie novo e sem IP (decisão de 24/12/2026: a Política de
-privacidade promete um cookie só, o da sessão).
+Feito em casa, sem Google Analytics, sem cookie novo e sem IP (24/12/2026: a Política de privacidade
+descreve esta contagem própria e não admite cookie novo nem ferramenta de terceiros).
 
 O que é contado:
 - **Dia de uso** (``usage_days``): a pessoa logada usou o sistema naquele dia (horário de Cuiabá).
