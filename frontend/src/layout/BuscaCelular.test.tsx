@@ -1,5 +1,5 @@
 /** Busca geral no celular: some da barra superior e abre pela lupa da barra verde. */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderizarApp } from "../../tests/utils/renderizar";
@@ -54,5 +54,21 @@ describe("Busca geral no celular", () => {
     await usuario.click(lupa);
     await usuario.click(screen.getByRole("button", { name: "Fechar busca" }));
     expect(lupa).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // Bug visto pelo Hugo no celular (24/12/2026): o sino aparecia sobre o campo e abria as
+  // notificações. O jsdom não desenha camadas, então o teste confere quem fica por cima: o sino é
+  // posicionado e vem depois no HTML, logo o painel da busca precisa de z-index próprio.
+  it("a busca aberta fica por cima do sino", async () => {
+    simularTela(false);
+    const usuario = userEvent.setup();
+    renderizarApp("/app/visao-geral");
+    await usuario.click(await screen.findByRole("button", { name: "Abrir busca" }));
+
+    const painel = screen.getByRole("search", { name: "Busca geral" });
+    const barra = painel.parentElement!;
+    const sino = within(barra).getByRole("button", { name: /^Notificações/ });
+    expect(painel).toHaveClass("absolute", "z-10");
+    expect(sino.className).not.toMatch(/(^|\s)z-/);
   });
 });

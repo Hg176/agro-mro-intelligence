@@ -67,14 +67,17 @@ export function BuscaCelular({ busca }: { busca: ReactNode }) {
         role="search"
         aria-label="Busca geral"
         className={cn(
-          "absolute inset-y-2 right-2 left-2 flex items-center gap-1 bg-verde-900",
+          // z-10: o sino e o avatar vêm depois no HTML e o sino é posicionado; sem isso ele fica por
+          // cima do campo e rouba o toque. Cobre a barra inteira para o contador do sino, que sai um
+          // pouco do botão, não aparecer na borda. O topo desconta o relógio no app instalado.
+          "absolute inset-x-0 top-[env(safe-area-inset-top)] bottom-0 z-10 flex items-center gap-1 bg-verde-900 pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))]",
           // Revela da direita (onde fica a lupa) para a esquerda. A borda de baixo do recorte vai
           // longe para não cortar a lista de resultados, que abre abaixo do campo.
           "motion-safe:duration-300 motion-safe:ease-out",
           // Ao abrir, visibility muda na hora (o campo precisa aceitar o foco já no 1º quadro);
           // ao fechar, ela espera o fim da animação.
           aberta
-            ? "visible [clip-path:inset(0_0_-100vh_0_round_8px)] opacity-100 motion-safe:transition-[clip-path,opacity]"
+            ? "visible [clip-path:inset(0_0_-100vh_0_round_0px)] opacity-100 motion-safe:transition-[clip-path,opacity]"
             : "invisible [clip-path:inset(0_0_-100vh_calc(100%-44px)_round_8px)] opacity-0 motion-safe:transition-[clip-path,opacity,visibility]",
         )}
       >
