@@ -21,6 +21,7 @@ from app.api import (admin, academia, armazenamento, cadastro, casos_controle, c
 from app.api.middlewares import CachePrivado, ProtecaoCsrf, RequestId
 from app.core.config import AppSettings, load_settings
 from app.core.logs import configurar_logs
+from app.importacao import leitura_isolada
 from app.db.base import make_engine, make_sessionmaker
 from app.db.migrations import code_head
 
@@ -30,6 +31,8 @@ API_PREFIX = "/api/v1"
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     settings = settings or load_settings()
     configurar_logs(settings)
+    leitura_isolada.configurar(ativa=settings.LEITURA_ISOLADA, memoria_mb=settings.LEITURA_MEMORIA_MB,
+                               tempo_segundos=settings.LEITURA_TEMPO_SEGUNDOS)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

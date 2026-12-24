@@ -434,6 +434,24 @@ def limpar_fotos_orfas(db: Session, args: argparse.Namespace, _entrada: TextIO) 
     return "\n".join(linhas)
 
 
+def limpar_importacoes(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
+    """Planilhas recusadas na leitura há mais de N dias (IMPORTACAO_RECUSADOS_DIAS ou --dias)."""
+    from app.services import importacao
+    from app.services.imagens_material import Armazenamento
+
+    settings = _settings()
+    dias = args.dias if args.dias is not None else settings.IMPORTACAO_RECUSADOS_DIAS
+    if dias <= 0:
+        return ("Limpeza desligada (IMPORTACAO_RECUSADOS_DIAS=0). Defina o prazo no .env ou use --dias N.")
+    lista = importacao.limpar_recusados(db, Armazenamento(settings.UPLOAD_DIR), dias, apagar=args.apagar)
+    linhas = [f"{'apagado' if args.apagar else 'recusado'}: arquivo {a['arquivo_id']} espaço {a['workspace_id']} "
+              f"{a['tamanho_bytes']} bytes, enviado em {a['enviado_em']}" for a in lista]
+    total = sum(a["tamanho_bytes"] for a in lista)
+    acao = "apagado(s)" if args.apagar else "encontrado(s) (use --apagar para remover)"
+    linhas.append(f"{len(lista)} arquivo(s) recusado(s) há mais de {dias} dia(s), {total} bytes, {acao}.")
+    return "\n".join(linhas)
+
+
 def migrar_fotos_r2(db: Session, args: argparse.Namespace, _entrada: TextIO) -> str:
     """Copia cada foto (completa e miniatura) do disco para o R2, com a MESMA chave.
 
@@ -561,6 +579,11 @@ def _parser() -> argparse.ArgumentParser:
     o.add_argument("--idade-minima", type=float, default=60,
                    help="minutos (padrão 60: protege envios em andamento)")
     o.set_defaults(funcao=limpar_fotos_orfas)
+
+    li = sub.add_parser("limpar-importacoes", help="lista (ou apaga) planilhas recusadas na leitura há mais de N dias")
+    li.add_argument("--apagar", action="store_true", help="apaga arquivo e registro (sem isso, só lista)")
+    li.add_argument("--dias", type=int, default=None, help="prazo em dias (padrão: IMPORTACAO_RECUSADOS_DIAS)")
+    li.set_defaults(funcao=limpar_importacoes)
 
     r2 = sub.add_parser("migrar-fotos-r2", help="copia as fotos do disco para o R2 (mesma chave)")
     r2.add_argument("--apagar-do-disco", action="store_true",

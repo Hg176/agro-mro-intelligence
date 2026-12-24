@@ -20,6 +20,9 @@ produto:
   - .xlsx e .csv: toda linha lida conta, vazia ou não (teto ``LIMITE_LINHAS_LIDAS``), e toda
     célula lida conta, vazia ou não (teto ``LIMITE_CELULAS``).
 
+- Falta de memória (MemoryError, por exemplo no teto da leitura isolada,
+  ``leitura_isolada.py``) vira a mesma recusa de "grande demais depois de aberta".
+
 Nenhuma exceção crua sai daqui: tudo vira ``LeituraRecusada(motivo)``, com o motivo em português
 dizendo o que fazer. O motivo nunca repete conteúdo de célula.
 """
@@ -111,11 +114,16 @@ def ler(nome_arquivo: str | None, conteudo: bytes) -> Planilha:
         raise LeituraRecusada("Formato não aceito. Salve como .xlsx ou .csv e envie de novo.")
     if not conteudo:
         raise LeituraRecusada("O arquivo está vazio. Confira se salvou a planilha antes de enviar.")
-    if ext == ".xlsx":
-        brutas, abas = _ler_xlsx(conteudo)
-    else:
-        brutas, abas = _ler_texto(conteudo), []
-    return _montar(brutas, abas)
+    try:
+        if ext == ".xlsx":
+            brutas, abas = _ler_xlsx(conteudo)
+        else:
+            brutas, abas = _ler_texto(conteudo), []
+        return _montar(brutas, abas)
+    except MemoryError:
+        # Teto de memória da leitura isolada (leitura_isolada.py) ou falta de memória: a
+        # planilha é grande demais para abrir aqui.
+        raise _grande_demais() from None
 
 
 # --- xlsx -----------------------------------------------------------------------------------
@@ -164,6 +172,8 @@ def _conferir_zip(conteudo: bytes) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(conteudo)) as z:
             partes = z.infolist()
+    except MemoryError:
+        raise
     except Exception:  # BadZipFile, NotImplementedError (versão de zip desconhecida), OSError...
         raise LeituraRecusada(
             "Não foi possível abrir o arquivo como planilha Excel. Abra no Excel, salve como .xlsx e envie de novo."
@@ -181,6 +191,8 @@ def _ler_xlsx(conteudo: bytes) -> tuple[list[tuple[int, list[str]]], list[str]]:
     _conferir_zip(conteudo)
     try:
         livro = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
+    except MemoryError:
+        raise
     except Exception:  # openpyxl levanta vários tipos para arquivo corrompido ou não-xlsx
         raise LeituraRecusada(
             "Não foi possível abrir o arquivo como planilha Excel. Abra no Excel, salve como .xlsx e envie de novo."
@@ -206,7 +218,7 @@ def _ler_xlsx(conteudo: bytes) -> tuple[list[tuple[int, list[str]]], list[str]]:
             if dados > LIMITE_LINHAS + 1:  # + cabeçalho
                 break
         return brutas, abas
-    except LeituraRecusada:
+    except (LeituraRecusada, MemoryError):
         raise
     except Exception:
         raise LeituraRecusada(
