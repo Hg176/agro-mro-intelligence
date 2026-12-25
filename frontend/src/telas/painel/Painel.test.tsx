@@ -343,7 +343,7 @@ describe("Cobrança, saúde, números, registro e novidades", () => {
     const { unmount } = abrir("/admin/uso");
     const online = await screen.findByRole("list", { name: "Pessoas online" });
     expect(online).toHaveTextContent("Marina Campos");
-    expect(online).toHaveTextContent("há 2 min");
+    expect(online).toHaveTextContent("há 1 min");
     expect(screen.getByRole("list", { name: "Telas mais usadas" })).toHaveTextContent(
       "Visão geral412 · 38%",
     );
@@ -355,7 +355,7 @@ describe("Cobrança, saúde, números, registro e novidades", () => {
     unmount();
     abrir("/admin/uso", "?mock=vazio");
     expect(
-      await screen.findByText(/Ninguém usou o sistema nos últimos 10 minutos/),
+      await screen.findByText(/Ninguém usou o sistema nos últimos 2 minutos/),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ninguém parou de entrar" })).toBeInTheDocument();
     expect(screen.getByText("Nenhuma tela aberta no período.")).toBeInTheDocument();

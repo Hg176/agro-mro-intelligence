@@ -59,3 +59,10 @@ export function contarVisita(pagina: PaginaContada): void {
     ignorar401: true,
   }).catch(() => undefined);
 }
+
+/** A aba está aberta e visível ("Online agora" do painel). Não renova a sessão no servidor. */
+export function marcarPresenca(): void {
+  request<void>("/uso/presenca", { metodo: "POST", timeoutMs: TEMPO_MS, ignorar401: true }).catch(
+    () => undefined,
+  );
+}

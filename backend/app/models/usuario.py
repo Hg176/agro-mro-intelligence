@@ -101,6 +101,8 @@ class UserSession(Base):
     device_label: Mapped[str | None] = mapped_column(Text)
     # Painel da equipe (0021): até quando o acesso confirmado pelo link do e-mail vale NESTA sessão.
     staff_until: Mapped[datetime | None] = mapped_column(DataHoraUTC)
+    # "Online agora" (0024): último sinal da aba aberta e visível (a cada 30 s). Não renova a sessão.
+    presence_at: Mapped[datetime | None] = mapped_column(DataHoraUTC)
 
 
 class LoginAttempt(Base):
