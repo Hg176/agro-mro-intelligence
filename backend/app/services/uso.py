@@ -14,8 +14,10 @@ O que é contado:
 As contas da equipe não são contadas (nem gravadas, nem somadas). Tudo é guardado 13 meses e o
 ``limpar-demos`` apaga o resto, 1 vez por dia. Nenhuma função faz commit.
 
-"Online agora" não precisa de tabela: é a sessão que renovou nos últimos 10 minutos
-(``user_sessions.last_seen_at`` anda no máximo a cada 5).
+"Online agora" (migração 0024): a aba do app aberta e visível avisa a cada 30 segundos
+(``POST /uso/presenca``), que grava ``user_sessions.presence_at``. Online = sinal nos últimos 2 minutos
+(ou a sessão renovou nesse tempo, para quem acabou de entrar). O sinal não renova a sessão nem conta
+como uso: aba esquecida aberta não segura a sessão viva nem vira dia de uso.
 """
 
 from __future__ import annotations
@@ -34,7 +36,8 @@ from app.services.importacao import iso_utc
 from app.services.painel import _contas, _nome, _tem_equipe, duracao
 
 GUARDAR = timedelta(days=400)  # 13 meses: dá para comparar com o mesmo mês do ano anterior
-ONLINE = timedelta(minutes=10)
+ONLINE = timedelta(minutes=2)
+PRESENCA_MINIMA = timedelta(seconds=20)  # sinais mais próximos que isso não gravam de novo
 PAROU = timedelta(days=14)
 JANELA_DIAS = 30
 MAXIMO_NA_LISTA = 50
@@ -97,6 +100,14 @@ def contar_visita(db: Session, pagina: str, *, agora: datetime, fuso: ZoneInfo) 
     _somar(db, SiteVisitDay, "page", pagina, agora=agora, fuso=fuso)
 
 
+def marcar_presenca(db: Session, sessao: UserSession, *, agora: datetime) -> bool:
+    """A aba está aberta e visível. True se gravou (no máximo a cada 20 s por sessão)."""
+    if sessao.presence_at is not None and agora - sessao.presence_at < PRESENCA_MINIMA:
+        return False
+    sessao.presence_at = agora
+    return True
+
+
 def apagar_antigos(db: Session, *, hoje: date) -> int:
     """Diário (limpar-demos): o que passou de 13 meses."""
     limite = hoje - GUARDAR
@@ -109,17 +120,17 @@ def apagar_antigos(db: Session, *, hoje: date) -> int:
 # --- tela Uso -------------------------------------------------------------------------------------
 
 def _online(db: Session, *, agora: datetime) -> list[dict[str, Any]]:
-    """Quem tem sessão viva que renovou nos últimos 10 minutos. Uma linha por pessoa: a sessão mais
-    recente dela."""
+    """Quem tem sessão viva com sinal (ou renovação) nos últimos 2 minutos. Uma linha por pessoa: a
+    sessão mais recente dela."""
+    visto_em = func.greatest(UserSession.presence_at, UserSession.last_seen_at)  # NULL é ignorado
     linhas = db.execute(
-        select(UserSession.user_id, User.name, UserSession.workspace_id, Workspace.plan_state,
-               UserSession.last_seen_at)
+        select(UserSession.user_id, User.name, UserSession.workspace_id, Workspace.plan_state, visto_em)
         .join(User, User.id == UserSession.user_id)
         .outerjoin(Workspace, Workspace.id == UserSession.workspace_id)
-        .where(UserSession.last_seen_at >= agora - ONLINE, UserSession.revoked_at.is_(None),
+        .where(visto_em >= agora - ONLINE, UserSession.revoked_at.is_(None),
                UserSession.idle_expires_at > agora, UserSession.absolute_expires_at > agora,
                User.is_staff.is_(False), User.is_active.is_(True))
-        .order_by(UserSession.last_seen_at.desc())).all()
+        .order_by(visto_em.desc())).all()
     vistos: dict[int, dict[str, Any]] = {}
     for user_id, nome, ws_id, plano, visto in linhas:
         if user_id not in vistos:

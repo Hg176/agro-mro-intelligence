@@ -158,7 +158,7 @@ export function TelaUso() {
     <>
       <Cabecalho
         titulo="Uso do sistema"
-        contexto="Atualiza a cada minuto. As contas da equipe ficam de fora."
+        contexto="Atualiza a cada 15 segundos. As contas da equipe ficam de fora."
       />
       <Consultada consulta={useUso()} oQue="o uso do sistema">
         {(uso) => (

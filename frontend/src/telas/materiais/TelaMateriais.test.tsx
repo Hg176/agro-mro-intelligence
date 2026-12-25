@@ -297,7 +297,8 @@ describe("Materiais: janela Adicionar material", () => {
     );
     let corpo: unknown = null;
     servidorMock.events.on("request:start", ({ request }) => {
-      if (request.method === "POST")
+      // A contagem de uso (api/uso.ts; a presença vai sem corpo) não é o cadastro do material.
+      if (request.method === "POST" && !request.url.includes("/api/v1/uso/"))
         void request
           .clone()
           .json()

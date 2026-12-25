@@ -56,7 +56,7 @@ Os comandos antigos (`responder-chamado`, `desbloquear-conta`, `cancelar-exclusa
 
 Feita em casa: sem Google Analytics, sem cookie novo e sem IP. Código: `backend/app/services/uso.py`.
 
-- **Online agora:** sessão viva que renovou nos últimos 10 minutos (`user_sessions.last_seen_at` anda no máximo a cada 5).
+- **Online agora (migração 0024):** a aba do app aberta e visível avisa a cada 30 s (`POST /api/v1/uso/presenca`, grava `user_sessions.presence_at`). Online = sinal ou renovação da sessão nos últimos 2 minutos. O sinal não renova a sessão (aba esquecida aberta não segura o login), não vira dia de uso nem registro de acesso. A tela relê a cada 15 s. Carga: ~1 gravação pequena a cada 30 s por pessoa online (600 online ≈ 20 por segundo).
 - **Ativos:** pessoas diferentes que usaram o sistema logadas no dia (horário de Cuiabá). Tabela `usage_days`: uma linha por pessoa por dia, sem hora e sem tela. Grava no login e na renovação da sessão. Some quando a pessoa apaga a conta (FK em cascata) e vai no "Baixar meus dados" (`dias_de_uso.csv`).
 - **Telas mais usadas:** o app avisa a cada troca de tela (`POST /api/v1/uso/tela`, só a chave da tela). `screen_views_daily` guarda o total por tela e por dia, sem dizer quem abriu.
 - **Da página inicial até a assinatura:** a landing e Criar conta avisam ao abrir (`POST /api/v1/uso/visita`, sem login). `site_visits_daily` guarda só o total do dia: sem cookie, a mesma pessoa voltando conta de novo. Contas criadas e "pagaram a 1ª fatura" vêm das tabelas de sempre.

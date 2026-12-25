@@ -380,21 +380,21 @@ const ATIVOS_POR_DIA = [
 const USO: UsoPainel = {
   online: {
     total: 2,
-    minutos: 10,
+    minutos: 2,
     pessoas: [
       {
         conta_id: 21,
         nome: "Marina Campos",
         plano: "ativo",
         visto_em: iso("2026-12-24T11:30:00Z"),
-        visto_ha: "2 min",
+        visto_ha: "agora",
       },
       {
         conta_id: 22,
         nome: "Otávio Reis",
         plano: "demonstracao",
         visto_em: iso("2026-12-24T11:25:00Z"),
-        visto_ha: "7 min",
+        visto_ha: "1 min",
       },
     ],
   },
@@ -440,7 +440,7 @@ const USO: UsoPainel = {
 
 const SEM_USO: UsoPainel = {
   ...USO,
-  online: { total: 0, minutos: 10, pessoas: [] },
+  online: { total: 0, minutos: 2, pessoas: [] },
   ativos: { hoje: 0, dias_7: 0, dias_30: 0 },
   por_dia: USO.por_dia.map(({ dia: d0 }) => ({ dia: d0, ativos: 0 })),
   telas: [],

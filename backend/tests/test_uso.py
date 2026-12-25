@@ -152,7 +152,7 @@ def _preparar_tela(engine: Engine, cliente: Acesso) -> tuple[int, int]:
     """Cliente online, uma demonstração parada há 20 dias e uma assinatura paga ontem."""
     with Session(engine) as db:
         db.execute(update(UserSession).where(UserSession.user_id == cliente.pessoa.user_id)
-                   .values(last_seen_at=AGORA - timedelta(minutes=3)))
+                   .values(last_seen_at=AGORA - timedelta(minutes=30), presence_at=AGORA - timedelta(seconds=90)))
         db.execute(update(Workspace).where(Workspace.id == cliente.workspace_id)
                    .values(last_access_at=AGORA, created_at=AGORA - timedelta(days=3)))
         parada = Workspace(name="Parada", plan_state="demonstracao", created_at=AGORA - timedelta(days=60),
@@ -195,7 +195,7 @@ def test_tela_uso_mostra_online_ativos_telas_parados_e_funil(app: FastAPI, app_e
     d = r.json()
     assert d["online"]["total"] == 1
     assert [p["conta_id"] for p in d["online"]["pessoas"]] == [cliente.workspace_id]
-    assert d["online"]["pessoas"][0]["visto_ha"] == "3 min"
+    assert d["online"]["pessoas"][0]["visto_ha"] == "1 min"
     assert d["ativos"] == {"hoje": 1, "dias_7": 1, "dias_30": 2}
     assert len(d["por_dia"]) == 30 and d["por_dia"][-1] == {"dia": "2026-12-23", "ativos": 1}
     assert d["desde"] == "2026-11-24"
@@ -222,3 +222,56 @@ def test_tela_uso_vazia_nao_quebra(app: FastAPI, app_engine: Engine) -> None:
     assert d["online"]["total"] == 0 and d["telas"] == [] and d["pararam"]["itens"] == []
     assert d["funil"] == {"visitas_landing": 0, "visitas_criar_conta": 0, "contas_novas": 0, "assinaram": 0}
     assert d["ativos"] == {"hoje": 0, "dias_7": 0, "dias_30": 0}
+
+
+# --- online quase ao vivo (0024) ------------------------------------------------------------------
+
+def _sessao(engine: Engine, acesso: Acesso) -> UserSession:
+    """A sessão do cookie (o helper de login deixa outra, mais antiga, para trás)."""
+    from app.services.autenticacao import hash_token
+
+    with Session(engine) as db:
+        return db.scalars(select(UserSession).where(UserSession.token_hash == hash_token(acesso.token))).one()
+
+
+def test_presenca_marca_online_sem_renovar_a_sessao(app_engine: Engine, relogio: Relogio,
+                                                    cliente: Acesso) -> None:
+    antes = _sessao(app_engine, cliente)
+    assert antes.presence_at is None
+    relogio.agora = AGORA + timedelta(minutes=40)  # a sessão renovaria num pedido comum
+    assert cliente.cliente.post(f"{URL}/presenca").status_code == 204
+    depois = _sessao(app_engine, cliente)
+    assert depois.presence_at == relogio.agora
+    assert (depois.last_seen_at, depois.idle_expires_at) == (antes.last_seen_at, antes.idle_expires_at)
+    assert _dias(app_engine) == []  # sinal não é dia de uso
+    # Sinais seguidos em menos de 20 s não gravam de novo.
+    relogio.agora += timedelta(seconds=10)
+    assert cliente.cliente.post(f"{URL}/presenca").status_code == 204
+    assert _sessao(app_engine, cliente).presence_at == AGORA + timedelta(minutes=40)
+
+
+def test_presenca_sem_sessao_e_da_equipe(app: FastAPI, app_engine: Engine) -> None:
+    from fastapi.testclient import TestClient
+
+    with TestClient(app, headers=CABECALHO_CSRF) as anonimo:
+        r = anonimo.post(f"{URL}/presenca")
+        assert r.status_code == 401 and r.json()["detail"]["code"] == "sessao_expirada"
+    equipe = _equipe(app, app_engine)
+    with equipe.cliente:
+        assert equipe.cliente.post(f"{URL}/presenca").status_code == 204
+    assert _sessao(app_engine, equipe).presence_at is None
+
+
+def test_online_conta_so_sinal_dos_ultimos_2_minutos(app: FastAPI, app_engine: Engine, relogio: Relogio,
+                                                     cliente: Acesso) -> None:
+    with Session(app_engine) as db:
+        db.execute(update(UserSession).values(last_seen_at=AGORA - timedelta(minutes=30)))
+        db.commit()
+    equipe = _equipe(app, app_engine)
+    with equipe.cliente:
+        assert equipe.cliente.get("/api/v1/admin/uso").json()["online"]["total"] == 0
+        assert cliente.cliente.post(f"{URL}/presenca").status_code == 204
+        d = equipe.cliente.get("/api/v1/admin/uso").json()["online"]
+        assert (d["total"], d["minutos"], d["pessoas"][0]["visto_ha"]) == (1, 2, "agora")
+        relogio.agora = AGORA + timedelta(minutes=2, seconds=1)  # fechou a aba
+        assert equipe.cliente.get("/api/v1/admin/uso").json()["online"]["total"] == 0

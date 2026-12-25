@@ -6,7 +6,7 @@ import { AvisoSomenteLeitura } from "@/layout/AvisoSomenteLeitura";
 import { BarraSuperior } from "@/layout/BarraSuperior";
 import { BarraAbasCelular } from "@/layout/BarraAbasCelular";
 import { BarraMenuCelular, MenuLateral, useGaveta } from "@/layout/MenuLateral";
-import { useContarTela } from "@/lib/contarUso";
+import { useContarTela, usePresenca } from "@/lib/contarUso";
 import { useTelaLarga } from "@/lib/telaLarga";
 import { useSessao } from "@/sessao/contexto";
 
@@ -45,6 +45,7 @@ export function LayoutApp({ busca = <BuscaGlobal /> }: { busca?: ReactNode }) {
   const gaveta = useGaveta();
   // Tela Uso do painel: quantas vezes cada tela abre (só o total do dia, sem dizer quem).
   useContarTela();
+  usePresenca();
   if (
     plano.estado === "bloqueado" &&
     !LIVRES_NO_BLOQUEIO.some((c) => pathname === c || pathname.startsWith(`${c}/`))
