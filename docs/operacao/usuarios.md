@@ -134,6 +134,10 @@ infra/vps/dc run --rm -T --no-deps api python -m app.cli cancelar-exclusao --ema
   conectado": **7 dias sem uso e teto de 30 dias desde o login** (usar desliza os 7 dias, mas
   nunca passa dos 30; depois disso, entrar de novo). Sem JWT e sem refresh token (decisão do
   Hugo, 02/12/2026).
+- **Sessão encerrada é apagada 30 dias depois do fim** (saída, prazo sem uso ou teto, o que vier
+  primeiro), pelo `limpar-demos` diário. Sessão aberta nunca sai. Prazo: `GUARDAR_ENCERRADAS` em
+  `backend/app/services/autenticacao.py`; mudou, mude também a Política de privacidade. Os registros
+  de acesso continuam os 6 meses deles.
 - **Trocar a senha** (`trocar-senha`, acima) encerra todas as sessões, em qualquer aparelho.
 - **Sair de todos os aparelhos:** no app, o link abaixo de "Sair" no menu lateral chama
   `DELETE /api/v1/sessao/todas`, que encerra todas as sessões da pessoa (inclusive a atual). Pelo

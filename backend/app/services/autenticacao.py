@@ -6,6 +6,8 @@ Decisões do Hugo (01/12/2026; prazos revistos em 02/12/2026), não reabrir:
 - Expiração: sem "manter conectado", 12 h sem uso e no máximo 7 dias; com "manter conectado",
   7 dias sem uso e teto de 30 dias desde o login (usar a sessão desliza os 7 dias, mas nunca
   passa do teto). last_seen_at é atualizado no máximo a cada 5 minutos.
+- A linha da sessão que terminou é apagada 30 dias depois do fim (GUARDAR_ENCERRADAS), na rotina
+  diária: o rótulo do aparelho e os horários não ficam até a conta ser apagada.
 - Bloqueio: 5 falhas do mesmo e-mail em 15 min bloqueiam o e-mail por 15 min; 30 falhas do mesmo
   IP em 15 min bloqueiam o IP por 15 min. E-mail inexistente conta igual. Login certo zera só o
   contador do e-mail. O e-mail é guardado como sha256 do e-mail normalizado.
@@ -36,6 +38,8 @@ MAXIMA_NORMAL = timedelta(days=7)
 OCIOSA_PERSISTENTE = timedelta(days=7)
 MAXIMA_PERSISTENTE = timedelta(days=30)
 RENOVAR_A_CADA = timedelta(minutes=5)
+# Mudou aqui, mude também o prazo na Política de privacidade (§2, linha "Sessão").
+GUARDAR_ENCERRADAS = timedelta(days=30)
 
 JANELA_BLOQUEIO = timedelta(minutes=15)
 LIMITE_POR_EMAIL = 5
@@ -155,6 +159,14 @@ def revogar_todas_do_usuario(db: Session, user_id: int, *, agora: datetime) -> i
     for sessao in sessoes:
         sessao.revoked_at = agora
     return len(sessoes)
+
+
+def apagar_sessoes_encerradas(db: Session, *, agora: datetime) -> int:
+    """Diário (limpar-demos): sessões que terminaram há mais de GUARDAR_ENCERRADAS. O fim é o que veio
+    primeiro: saída, prazo sem uso ou teto. Sessão aberta nunca sai. Os registros de acesso (6 meses)
+    não dependem desta linha e continuam."""
+    fim = func.least(UserSession.revoked_at, UserSession.idle_expires_at, UserSession.absolute_expires_at)
+    return db.execute(delete(UserSession).where(fim < agora - GUARDAR_ENCERRADAS)).rowcount or 0
 
 
 # --- tentativas e bloqueio -------------------------------------------------------------------

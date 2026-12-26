@@ -211,7 +211,7 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     agora = agora_utc()
     r = demonstracao.limpar_demonstracoes(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
     x = conta.apagar_contas_excluidas(lambda: Session(motor), Path(pasta), agora=agora, fotos_r2=fotos_r2)
-    from app.services import cobranca, equipe, notificacoes, registros_acesso, uso
+    from app.services import autenticacao, cobranca, equipe, notificacoes, registros_acesso, uso
 
     with Session(motor) as s2:
         encerradas = cobranca.encerrar_periodos_pagos(s2, hoje=_hoje_local(agora))
@@ -224,6 +224,7 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
     with Session(motor) as s4:
         acessos = registros_acesso.apagar_antigos(s4, agora=agora)
         contagens = uso.apagar_antigos(s4, hoje=_hoje_local(agora))
+        sessoes = autenticacao.apagar_sessoes_encerradas(s4, agora=agora)
         s4.commit()
     texto = (f"Demonstrações: {r.avisos} aviso(s) na fila, {len(r.apagados)} apagada(s), "
              f"{r.contas_apagadas} conta(s) apagada(s). "
@@ -233,7 +234,8 @@ def limpar_demos(db: Session, _args: argparse.Namespace, _entrada: TextIO) -> st
              f"Sino: {sino.vencimentos} aviso(s) de vencimento, {sino.apagadas} aviso(s) antigo(s) apagado(s). "
              f"Painel: {registros} registro(s) de acesso com mais de 1 ano apagado(s). "
              f"Registros de acesso com mais de 6 meses apagados: {acessos}. "
-             f"Contagens de uso com mais de 13 meses apagadas: {contagens}.")
+             f"Contagens de uso com mais de 13 meses apagadas: {contagens}. "
+             f"Sessões encerradas há mais de {autenticacao.GUARDAR_ENCERRADAS.days} dias apagadas: {sessoes}.")
     if r.falhas or x.falhas:
         raise ErroDoComando(f"{texto} {r.falhas + x.falhas} falha(s): veja o log.")
     return texto
