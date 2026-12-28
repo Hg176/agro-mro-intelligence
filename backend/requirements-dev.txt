@@ -4,13 +4,13 @@
 # Diretas
 pytest==9.2.0
 # httpx2: cliente do TestClient do Starlette 1.x (httpx 0.x está depreciado nele).
-httpx2==2.16.2
+httpx2==2.18.2
 # Transitivas
-httpcore2==2.16.2
+httpcore2==2.18.2
 iniconfig==2.3.1
-packaging==26.3
+packaging==26.4
 pluggy==1.7.0
-Pygments==2.21.0
+Pygments==2.21.1
 truststore==0.10.5
 # Só no Windows (dependência do pytest/click nessa plataforma).
 colorama==0.4.6 ; sys_platform == "win32"
