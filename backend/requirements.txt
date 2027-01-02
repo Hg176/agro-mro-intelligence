@@ -15,7 +15,7 @@ psycopg[binary]==3.3.8
 tzdata==2026.6
 # Imagens do material: Pillow reabre e regrava a foto (D09 material_images);
 # python-multipart lê o upload multipart do FastAPI (UploadFile).
-pillow==13.0.0
+pillow==13.1.0
 python-multipart==0.0.34
 # Senha: Argon2id (login com workspace, 01/12/2026).
 argon2-cffi==25.1.0
